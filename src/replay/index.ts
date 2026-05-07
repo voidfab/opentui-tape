@@ -22,3 +22,8 @@ export {
   readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
   type ReadTicksJsonlOptions,
 } from "./jsonl.ts"
+export {
+  writeBookSnapshotsJsonl, appendBookSnapshotsJsonl,
+  encodeBookSnapshotsJsonl, decodeBookSnapshotsJsonl,
+  readBookSnapshotsJsonl, loadBookSnapshotsJsonl,
+} from "./book-jsonl.ts"

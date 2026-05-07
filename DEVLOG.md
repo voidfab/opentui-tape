@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
-2. Depth polish: book-stream recording + crossed-book guardrails
-3. Demo timeframe control: rebuild candles when interval changes
-4. OptionChain polish: call/put split, cursor, Greeks tooltip
-5. tape-store polish: stale-lock recovery + index compaction
+1. Depth polish: crossed-book guardrails + replay recorded book streams
+2. Demo timeframe control: rebuild candles when interval changes
+3. OptionChain polish: call/put split, cursor, Greeks tooltip
+4. tape-store polish: stale-lock recovery + index compaction
+5. Demo replay: consume sibling `.book.jsonl` when present
 
 ## Recent (≤5)
 
+- CP33: OrderBook snapshot JSONL + demo sibling book recording
 - CP32: TapeStore timestamp sidecar index + seek-backed iteration
 - CP31: TapeStore lockfile coordination for single-writer safety
 - CP30: OptionChain shell atop Heatmap (IV/OI strike × expiry grid)
 - CP29: LivePriceLine overlay with dotted guide + right-edge label
-- CP28: Depth v2 with cumulative view, grouping, outward synthetic book
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,62 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 33 — Book stream recording
+
+**Trigger**
+
+With tick recording/replay becoming more durable, the next roadmap item
+was capturing the L2 order-book stream alongside ticks so depth views can
+eventually replay real book states instead of synthetic reconstruction.
+
+**What landed**
+
+- Added `OrderBookSnapshot` as a public type: timestamp, optional symbol,
+  asks, and bids.
+- Added book snapshot JSONL helpers:
+  `encodeBookSnapshotsJsonl`, `decodeBookSnapshotsJsonl`,
+  `writeBookSnapshotsJsonl`, `appendBookSnapshotsJsonl`,
+  `readBookSnapshotsJsonl`, and `loadBookSnapshotsJsonl`.
+- The live demo recorder now creates a sibling `.book.jsonl` file next to
+  the tick tape and appends synthetic book snapshots in batches.
+- Demo recording close flushes the book buffer before reporting the tick
+  and book snapshot counts.
+- Root replay exports now expose the book-stream helpers for downstream
+  fixtures and future replay wiring.
+
+**Hurdles / notes**
+
+- This checkpoint records book state but does not yet make `demos/replay.ts`
+  consume it. Replay still derives a synthetic book from ticks. That is now
+  explicit in the Next queue rather than hidden as a vague future idea.
+- The book recorder is intentionally demo-local batching, not a second
+  full `TapeStore` clone. If book streams become first-class persisted
+  artefacts, they should probably share the lock/index/store machinery
+  instead of growing a parallel implementation.
+- Crossed-book validation is still pending. The JSONL layer preserves what
+  it is given; the guardrail checkpoint should decide whether invalid
+  books are rejected, normalized, or rendered with warnings.
+
+**Tests**
+
+- `tests/book-jsonl.test.ts` covers pure encode/decode, missing trailing
+  newline tolerance, filesystem write/read, append-without-overwrite, and
+  early-stop async iteration.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/book-jsonl.test.ts` → typecheck clean; 5 pass, 0 fail,
+  9 expect() calls.
+- `env -u FORCE_COLOR bun test tests/` → 403 pass, 0 fail,
+  106 snapshots, 35 735 expect() calls.
+- `bun run build` → build complete; 45 source files, 10 JS artefacts,
+  37 declaration files rewritten.
+- Smoke: `timeout 2 env -u FORCE_COLOR bun run demos/desk.ts` →
+  expected timeout exit 124, error log 0 bytes.
 
 ---
 

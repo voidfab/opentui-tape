@@ -1,5 +1,8 @@
 // ─── Core types ──────────────────────────────────────────────────────────────
-export type { CellOp, Scale, Rect, Tick, OHLC, DepthLevel, CandleTheme, SparkTheme } from "./types.ts"
+export type {
+  CellOp, Scale, Rect, Tick, OHLC, DepthLevel, OrderBookSnapshot,
+  CandleTheme, SparkTheme,
+} from "./types.ts"
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
 export { TapeError, InvalidSeriesError, InvalidScaleError, InvalidRectError } from "./errors.ts"
@@ -92,6 +95,9 @@ export {
   writeTicksJsonl, encodeTicksJsonl,
   readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
   type ReadTicksJsonlOptions,
+  writeBookSnapshotsJsonl, appendBookSnapshotsJsonl,
+  encodeBookSnapshotsJsonl, decodeBookSnapshotsJsonl,
+  readBookSnapshotsJsonl, loadBookSnapshotsJsonl,
 } from "./replay/index.ts"
 
 // ─── tape-store v0 — durable append-only persistence ────────────────────────

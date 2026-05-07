@@ -68,6 +68,16 @@ export interface DepthLevel {
   readonly side: "bid" | "ask"
 }
 
+/** One timestamped L2 order-book snapshot. */
+export interface OrderBookSnapshot {
+  readonly ts: number
+  readonly symbol?: string
+  /** Asks sorted highest-price first; best ask is the last entry. */
+  readonly asks: ReadonlyArray<DepthLevel>
+  /** Bids sorted highest-price first; best bid is the first entry. */
+  readonly bids: ReadonlyArray<DepthLevel>
+}
+
 /** Theme overrides for a Candle renderable. */
 export interface CandleTheme {
   readonly bull: RGBA

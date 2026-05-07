@@ -30,7 +30,7 @@
  *   d              toggle depth mode (per-level ↔ cumulative)
  *   g              cycle depth price grouping (raw / 0.01 / 0.1 / 1)
  *   r              reset panels and replay the current seed
- *   c              toggle tape-store recording → screenshots/tape-{seed}-{ts}.jsonl
+ *   c              toggle tick + book recording → screenshots/tape-{seed}-{ts}.jsonl
  *   + / -          adjust order book maxSize (auto by default)
  *   p              pause / resume the synthetic tick stream
  *   s              save current frame as PNG into screenshots/
@@ -91,10 +91,11 @@ import {
   classify,
   syntheticTicks, syntheticBookEvolver,
   TapeStore,
+  appendBookSnapshotsJsonl,
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, CandleStyle, PatternMatch,
+  Tick, CandleStyle, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
 
 const INTERVALS_MS = [250, 500, 1000] as const
@@ -145,6 +146,11 @@ let depthPriceGroupIdx = 0
 // CP18 still applies whenever new state participates in label rendering.
 let recorder: TapeStore | null = null
 let recorderPath: string | null = null
+let bookRecorderPath: string | null = null
+let bookRecorderBuffer: OrderBookSnapshot[] = []
+let bookRecorderInflight: Promise<void> | null = null
+let bookRecorderCount = 0
+const BOOK_RECORD_BATCH = 200
 
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
@@ -241,8 +247,11 @@ function shutdown(exitCode: number): void {
   // small (≤ flushThreshold) so this is sub-millisecond in practice.
   if (recorder !== null) {
     const r = recorder
+    const bookPath = bookRecorderPath
     recorder = null
     r.close().catch((err) => logFatal("recorder.close on shutdown", err))
+    flushBookRecorder().catch((err) => logFatal("bookRecorder.close on shutdown", err))
+    bookRecorderPath = bookPath
   }
   try { renderer.destroy() } catch { /* destroy is idempotent in spirit */ }
   process.exit(exitCode)
@@ -262,34 +271,72 @@ async function toggleRecording(): Promise<void> {
     const seedHex = SEED_TABLE[seedIdx]!.toString(16).toUpperCase()
     const stamp = new Date().toISOString().replace(/[:.]/g, "-")
     recorderPath = join(dir, `tape-${seedHex}-${stamp}.jsonl`)
+    bookRecorderPath = recorderPath.replace(/\.jsonl$/, ".book.jsonl")
+    bookRecorderBuffer = []
+    bookRecorderCount = 0
     try {
+      writeFileSync(bookRecorderPath, "")
       recorder = await TapeStore.open(recorderPath, {
         flushIntervalMs: 250,
         flushThreshold: 200,
       })
-      flashTitle(`recording → ${recorderPath}`, DESK_THEMES[themeIdx]!.candle.bull)
+      flashTitle(`recording → ${recorderPath} + book`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.open", err)
       recorder = null
       recorderPath = null
+      bookRecorderPath = null
+      bookRecorderBuffer = []
     }
   } else {
     const r = recorder
     const path = recorderPath
+    const bookPath = bookRecorderPath
     recorder = null
     recorderPath = null
+    bookRecorderPath = null
     try {
       // Capture count BEFORE close — count() includes buffered ticks
       // that close() will flush, so the returned number is exactly
       // what ends up on disk.
       const count = await r.count()
+      await flushBookRecorder(bookPath)
       await r.close()
-      flashTitle(`recorded ${count} ticks → ${path}`, DESK_THEMES[themeIdx]!.candle.bull)
+      flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${path}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.close", err)
     }
   }
   refreshLabels()
+}
+
+function recordBookSnapshot(snapshot: OrderBookSnapshot): void {
+  if (bookRecorderPath === null) return
+  bookRecorderBuffer.push(snapshot)
+  if (bookRecorderBuffer.length >= BOOK_RECORD_BATCH) {
+    void flushBookRecorder().catch((err) => logFatal("bookRecorder.flush", err))
+  }
+}
+
+async function flushBookRecorder(pathOverride?: string | null): Promise<void> {
+  if (bookRecorderInflight !== null) await bookRecorderInflight
+  const path = pathOverride ?? bookRecorderPath
+  if (path === null || bookRecorderBuffer.length === 0) return
+
+  const pending = bookRecorderBuffer
+  bookRecorderBuffer = []
+  bookRecorderInflight = (async () => {
+    try {
+      await appendBookSnapshotsJsonl(path, pending)
+      bookRecorderCount += pending.length
+    } catch (err) {
+      bookRecorderBuffer = pending.concat(bookRecorderBuffer)
+      throw err
+    } finally {
+      bookRecorderInflight = null
+    }
+  })()
+  await bookRecorderInflight
 }
 
 process.on("SIGINT",  () => shutdown(0))
@@ -349,7 +396,14 @@ function runTick(): void {
   infoBar.setBars(liveBars)
   xAxis.setBars(liveBars)
   volume.setBars(liveBars)
-  book.setBook(bookEvolver.next(tick.price))
+  const liveBook = bookEvolver.next(tick.price)
+  book.setBook(liveBook)
+  recordBookSnapshot({
+    ts: tick.ts,
+    symbol: tick.symbol,
+    asks: liveBook.asks,
+    bids: liveBook.bids,
+  })
   // TradeTape side inference: ticks above the previous print are
   // buyer-initiated (took the ask), ticks below are seller-initiated
   // (took the bid), unchanged are neutral. The synthetic generator
