@@ -75,6 +75,54 @@ export const CANDLE: Charset = buildCharset([
 ])
 
 /**
+ * CANDLE_BOX charset — heavy/light Unicode box-drawing variant.
+ *
+ * Mirrors the rendering vocabulary used by `cli-candlestick-chart` and
+ * `py-candlestick-chart`: bodies render as HEAVY box-drawing characters,
+ * wicks as LIGHT box-drawing characters, and the body↔wick boundary uses
+ * mixed-weight transition glyphs (`╽` / `╿`) for a smoother visual fade.
+ *
+ * Members:
+ *   - `─` true doji (open == close, fallback wick-weight horizontal)
+ *   - `━` heavy horizontal (heavy doji marker for tight bodies)
+ *   - `┃` heavy full body
+ *   - `╻` heavy bottom (body in lower half of cell)
+ *   - `╹` heavy top    (body in upper half of cell)
+ *   - `╽` light top + heavy bottom (wick above, body below — smooth join)
+ *   - `╿` heavy top + light bottom (body above, wick below — smooth join)
+ *   - `│` light full wick
+ *   - `╷` light bottom (wick endpoint, lower half)
+ *   - `╵` light top    (wick endpoint, upper half)
+ *
+ * IMPORTANT: most of these characters share IDENTICAL ShapeVectors at our
+ * 2×3 sample resolution (e.g. ┃ and │ both quantise to a centred vertical
+ * line). The charset matcher cannot disambiguate them. `candleCells` in
+ * `style: "box"` mode bypasses the matcher and emits cells with the
+ * explicit codepoint via `CellOp.cp`. The charset is exported primarily
+ * for documentation / round-trip codepoint→sv lookups.
+ */
+const HEAVY_VERT:   ShapeVector = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+const HEAVY_DOWN:   ShapeVector = [0,   0,   0.5, 0.5, 0.5, 0.5]
+const HEAVY_UP:     ShapeVector = [0.5, 0.5, 0.5, 0.5, 0,   0  ]
+const HEAVY_HORIZ:  ShapeVector = [0,   0,   0.5, 0.5, 0,   0  ]
+const LIGHT_DOWN:   ShapeVector = [0,   0,   0.5, 0.5, 0.5, 0.5]
+const LIGHT_UP:     ShapeVector = [0.5, 0.5, 0.5, 0.5, 0,   0  ]
+
+export const CANDLE_BOX: Charset = buildCharset([
+  0x0020,                  //   space
+  [0x2500, HSTRIPE],       // ─ light horizontal — light doji marker
+  [0x2501, HEAVY_HORIZ],   // ━ heavy horizontal — heavy doji marker
+  [0x2503, HEAVY_VERT],    // ┃ heavy vertical   — full body
+  [0x257b, HEAVY_DOWN],    // ╻ heavy down       — body lower half
+  [0x2579, HEAVY_UP],      // ╹ heavy up         — body upper half
+  [0x257d, HEAVY_DOWN],    // ╽ light top + heavy bottom (wick above body)
+  [0x257f, HEAVY_UP],      // ╿ heavy top + light bottom (body above wick)
+  [0x2502, VSTRIPE],       // │ light vertical   — full wick
+  [0x2577, LIGHT_DOWN],    // ╷ light down       — wick lower half
+  [0x2575, LIGHT_UP],      // ╵ light up         — wick upper half
+])
+
+/**
  * Sparkline charset: lower-eighth blocks ordered so canonical shapes win
  * matcher ties.
  *

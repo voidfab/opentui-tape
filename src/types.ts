@@ -13,6 +13,11 @@ export type { ShapeVector }
  * Cell-math generators reuse one mutable CellOp per emission for zero
  * per-cell allocation — callers MUST consume each yielded op before
  * advancing the iterator.
+ *
+ * `cp` is an optional explicit Unicode codepoint. When set, `drawShapeCells`
+ * draws it directly and skips the charset matcher — used by alternate
+ * candle styles (e.g. CANDLE_BOX heavy/light variants) where multiple
+ * characters share the same coverage SV but differ in stroke weight.
  */
 export interface CellOp {
   x: number
@@ -20,6 +25,7 @@ export interface CellOp {
   sv: ShapeVector
   fg: RGBA
   bg: RGBA
+  cp?: number
 }
 
 /** A vertical price scale: prices `min..max` map to rows `top..bottom`. */

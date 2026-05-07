@@ -1,7 +1,16 @@
 {
   "name": "opentui-tape",
-  "version": "0.1.0",
-  "description": "Realtime financial visualisations for OpenTUI: candles, sparklines, depth ladders, option chains, and ticker tables with sub-cell precision",
+  "version": "0.2.0-alpha.0",
+  "description": "Realtime financial visualisations for OpenTUI: candles, sparklines, depth ladders, info bars, axes, volume panes, pattern classifier, and a composite Chart with sub-cell precision",
+  "homepage": "https://github.com/voidfab/opentui-tape#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/voidfab/opentui-tape.git"
+  },
+  "bugs": {
+    "url": "https://github.com/voidfab/opentui-tape/issues"
+  },
+  "author": "voidfab",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -50,7 +59,7 @@
   ],
   "scripts": {
     "build": "bun scripts/build.ts",
-    "prepublishOnly": "bun run build && bun test",
+    "prepublishOnly": "bun run build && bun test tests/",
     "test": "bun test tests/",
     "test:watch": "bun test --watch tests/",
     "typecheck": "tsc --noEmit",

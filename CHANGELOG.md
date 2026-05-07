@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (CP 16 — alpha publish setup)
+- New `scripts/build.ts` mirrors `opentui-glyphfit`'s build pipeline:
+  ESM-only output via `bun build` with `.ts` import suffixes rewritten
+  to `.js`, then `tsc --emitDeclarationOnly` for `.d.ts` siblings (also
+  rewritten). `@opentui/core` and `opentui-glyphfit` are marked
+  external so consumers provide their own peer at runtime.
+- `bun run build` produces `dist/` with the four entry points wired
+  in `package.json`'s `exports` map: `.`, `./cell-math`, `./charsets`,
+  `./patterns`. Each has both `.js` and `.d.ts` siblings.
+- `prepublishOnly` is now scoped to `tests/` so vendored test files
+  in `_ref/charting/` don't leak into the publish gate.
+- Version bumped to `0.2.0-alpha.0` ahead of first npm publish under
+  the `alpha` dist-tag. README's "Status" header (rewritten in CP15)
+  already anticipates this version and now matches package.json.
+- `package.json` now carries `homepage`, `repository`, `bugs`, and
+  `author` so npm picks them up: home and issues link back to
+  github.com/voidfab/opentui-tape.
+- README embeds `docs/media/demo.gif` via a raw GitHub URL so it
+  resolves on the npmjs.com landing page (where relative links to
+  paths outside the published `files` list would 404). The GIF
+  itself is committed to the repo for GitHub viewing but excluded
+  from the npm tarball via the `files` allow-list — tarball stays
+  167 KB.
+
 ### Added (CP 15 — Phase 2.5 chrome pass: Y-axis, X-axis, InfoBar, VolumePane, Chart)
 - New cell-math primitives:
   - `yAxisTicks(scale, height, options)` → `{ row, price, label }[]`.

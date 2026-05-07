@@ -5,6 +5,211 @@ hurdles, future ideas, things to keep in mind.
 
 ---
 
+## 2026-05-07 · Checkpoint 17 — CANDLE_BOX charset + OrderBook composite
+
+**Trigger**
+
+Two follow-ons from CP16's "next obvious steps": the heavy/light box-
+drawing candle variant from `cli-candlestick-chart` / `py-candlestick-chart`,
+and the user-visible `OrderBook` composite renderable building on the
+existing `DepthLadder` primitive.
+
+**What landed — CANDLE_BOX**
+
+- `src/types.ts` — added optional `cp?: number` (Unicode codepoint) to
+  `CellOp`. When set, `drawShapeCells` emits the codepoint directly and
+  bypasses the charset matcher. Necessary because heavy and light
+  box-drawing characters (e.g. `┃` and `│`) share identical 2×3
+  ShapeVectors at glyphfit's quantisation — the matcher cannot
+  disambiguate weight, so cell-math must specify the codepoint when
+  weight matters.
+- `src/draw.ts` — `drawShapeCells` honours `op.cp` when present;
+  otherwise runs the matcher as before. Single-line change.
+- `src/charsets/index.ts` — new `CANDLE_BOX` charset:
+  `─━┃╻╹╽╿│╷╵`. Documented inline that most glyphs collapse to the
+  same SV; the charset is exported primarily for direct codepoint
+  lookups (e.g. `findCharFor(0x2503)` round-trips), not for matcher use.
+- `src/cell-math/candle.ts` — added `style?: "block" | "box"` option
+  to `candleCells`. The classification pass (body / body-thin / wick)
+  is unchanged; the emit pass branches on style:
+  - `block`: same as before (block characters via SV matching)
+  - `box`: emits explicit codepoints based on body coverage and
+    adjacency. Body↔wick boundaries use `╽` (wick over body) and
+    `╿` (body over wick) for smooth-join transitions. Wick endpoints
+    where the wick ink lives only in upper or lower half of the cell
+    use `╵` / `╷`. True dojis use `━` (heavy horizontal).
+- `src/renderables/Candle.ts` — `style` flows through `CandleOptions`
+  to a `setStyle()` setter and into `renderSelf` which picks the
+  matching charset (`CANDLE` vs `CANDLE_BOX`).
+
+**Visual delta**
+
+Same OHLC → block style vs box style:
+
+```
+block:        box:
+█             ╿
+█             ┃
+▀             ╽
+│             │
+```
+
+The box variant reads as lighter / more line-like; block reads as
+heavier / more bar-like. Same geometry; different visual weight.
+
+**What landed — OrderBook**
+
+- `src/renderables/OrderBook.ts` — new composite Renderable. Stacks
+  asks above bids with an optional spread/mid separator row in the
+  middle. Each row is `[price] [bar] [size]` where the bar is rendered
+  by the same `depthLadderCells` primitive that drives `DepthLadder`,
+  and the price/size labels use `buffer.drawText`.
+- `OrderBookTheme` extends `DepthTheme` with `bidPrice`, `askPrice`,
+  `size`, `separator` colours.
+- API:
+  - `setBook({ asks, bids })`, `setAsks(...)`, `setBids(...)` for
+    streaming updates
+  - `setMaxSize(n | null)` — explicit override or auto-derive
+  - `getBestAsk()`, `getBestBid()`, `getSpread()` accessors
+  - `pricePrecision`, `showSpread`, `showPriceLabels`, `showSizeLabels`
+    options for layout control
+- Layout:
+  - asks rendered top-down with the BEST ask (lowest price) at the
+    bottom of the asks section, closest to the spread separator
+  - bids rendered top-down with the BEST bid (highest price) at the
+    top of the bids section
+  - When asks count exceeds visible asks rows, the highest entries
+    are dropped first so the best ask survives at the bottom
+  - When the spread label doesn't fit (`label.length + 2 > width`),
+    the row degrades to a plain `─────` rule
+  - Per-side ladder uses a one-side-only theme so callers passing a
+    level with the wrong `side` field still get the correct colour
+
+**Tests**
+
+- `tests/candle-cells-box.test.ts` — 6 unit tests covering: default
+  (block) mode emits no `cp`; box mode emits a `cp` per cell; doji
+  emits `━`; body↔wick boundary emits `╽`/`╿`; wick endpoints emit
+  `╵`/`╷`; pure-body bars (no wick) never emit join glyphs.
+- `tests/visual/candle-box.visual.test.ts` — 4 snapshots: bull/bear
+  bars, sub-cell wick precision, flat doji series, body↔wick
+  transition (single bar exercising every join glyph).
+- `tests/order-book.test.ts` — 6 unit tests for accessors
+  (`getBestAsk`, `getBestBid`, `getSpread`) and mutation API
+  (`setBook`, `setAsks`, `setBids`, empty-side handling).
+- `tests/visual/order-book.visual.test.ts` — 5 snapshots: symmetric
+  book with spread, asymmetric (bids dominate), spread separator off,
+  excess asks truncate (best ask survives at bottom), labels off.
+
+**Test count**: 281 pass (was 260 at CP16, +21 new). 83 snapshots.
+Typecheck clean. Build emits 10 JS artefacts + 23 d.ts.
+
+**Hurdles**
+
+- TypeScript's `exactOptionalPropertyTypes: true` rejected
+  `scratch.cp = undefined` for re-using the scratch CellOp across
+  yields. Switched to `delete scratch.cp` per row before assignment
+  in box mode. Costs a `delete` op per cell but the alternative
+  (separate scratch per style) doubles the per-renderable scratch
+  bookkeeping.
+- First-cut spread label was getting truncated when the OrderBook's
+  width was narrower than the formatted label. Fixed by checking
+  `label.length + 2 > width` and falling back to a plain rule line
+  when there isn't room for at least one `─` cell on each side.
+- First-cut box-style rendering for full-coverage body cells emitted
+  smooth-join transitions when an adjacent cell was a wick — but if
+  the body fills the cell entirely, the wick lives in an *adjacent*
+  cell, not this one. Plain `┃` is correct. Removed the over-eager
+  branch and the rendered output cleaned up immediately.
+
+**Cleanup punch list (carried forward)**
+
+- TextBuffer-destroyed teardown race on `q` quit at process exit.
+  Pre-existing.
+
+**Next obvious steps**
+
+1. `tape-store` v0 — durable ring buffer (DESIGN §8). Now the most
+   complete chrome / chart / book composite surface, store unblocks
+   deterministic replay across all of it.
+2. Wire `OrderBook` into the demo as a third pane (alongside the
+   chart and ticker). Will surface any sizing / theming gaps before
+   external consumers hit them.
+3. Optional: `style: "box"` toggle in the demo's theme cycle so the
+   visual difference is reachable without code changes.
+
+---
+
+## 2026-05-07 · Checkpoint 16 — Alpha publish setup
+
+**Trigger**
+
+User asked to "set up the repo for publishing similar to opentui-glyphfit"
+once the chrome pass landed. Mirror that package's build pipeline so
+both org packages have a consistent ESM-first publishable shape.
+
+**What landed**
+
+- `scripts/build.ts` — direct port of glyphfit's build script with
+  the entrypoint list adjusted for our four sub-exports (`.`,
+  `./cell-math`, `./charsets`, `./patterns`). Marks `@opentui/core`
+  AND `opentui-glyphfit` external since both are runtime peers.
+- `package.json` cleanup:
+  - Bumped to `0.2.0-alpha.0` for first publish (CP10–CP15 is enough
+    new surface to justify a minor bump from 0.1.0; alpha tag keeps
+    pre-1.0 churn obvious to consumers).
+  - Description rewritten to mention the chrome + classifier surface.
+  - `prepublishOnly` scoped to `tests/` so the publish gate doesn't
+    pick up vendored test files in `_ref/charting/`.
+  - Added `homepage`, `repository`, `bugs`, `author` so npm + GitHub
+    surface the project home and issue tracker. All point at
+    `github.com/voidfab/opentui-tape` (the org repo, not the
+    accidentally-created personal one — fixed in this checkpoint).
+- `docs/media/demo.gif` (committed for GitHub display, excluded from
+  the npm tarball via the `files` allow-list). README embeds it via
+  a `raw.githubusercontent.com/voidfab/opentui-tape/master/...` URL
+  so the demo also renders on the npmjs.com landing page where
+  relative paths outside the published file list would 404. Tarball
+  size is unaffected (still 167 KB across 96 files).
+- `.gitignore` no longer excludes `docs/media/` — the demo GIF is
+  small enough (2.6 MB) to track via git, and `npm pack` honours the
+  `files` allow-list so it does not bloat the published artefact.
+  jj's per-repo `snapshot.max-new-file-size` was bumped to 5 MB to
+  let the demo through.
+- `README.md` refresh (carried in CP15 since it documents the chrome
+  surface): Status badge "0.2.0-alpha — Phase 2.5", Quick Start
+  leading with the composite `Chart`, full Renderable inventory,
+  classifier API summary, expanded cell-math export list, and an
+  updated phase status table reflecting CP1–CP15 actually shipped.
+
+**Build verification**
+
+- `bun run build` → 10 JS artefacts (4 entries + chunks), 22 .d.ts
+  files. `dist/index.js`, `dist/cell-math/index.js`,
+  `dist/charsets/index.js`, `dist/patterns/index.js` all exist with
+  matching `.d.ts`.
+- `bun run prepublishOnly` runs the full build + 260 tests, all
+  pass.
+- `npm pack --dry-run` reports 96 files, 166 KB packed, 731 KB
+  unpacked. Includes `dist/` + `src/` + `README.md` + `DESIGN.md` +
+  `CHANGELOG.md` + `LICENSE` per the `files` map.
+
+**Cleanup punch list (carried forward)**
+
+- TextBuffer-destroyed teardown race on `q` quit shows up at process
+  exit. Pre-existing, not from this work; needs a separate fix.
+
+**Next obvious steps**
+
+1. `tape-store` v0 — durable ring buffer (DESIGN §8). The chrome
+   makes deterministic replay much more useful than it was before.
+2. `CANDLE_BOX` charset variant — cli/py's `┃╻╹╽╿╷╵` set as an opt-in
+   alternative to our default `█▀▄│` set. ~½ day standalone.
+3. `OrderBook` composite — DepthLadder × 2 mirrored + trade tape
+   area, building on the CP15 chrome.
+
+---
+
 ## 2026-05-07 · Checkpoint 15 — Phase 2.5 chrome pass: Y-axis, X-axis, InfoBar, VolumePane, Chart
 
 **Trigger**

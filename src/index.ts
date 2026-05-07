@@ -8,11 +8,12 @@ export { TapeError, InvalidSeriesError, InvalidScaleError, InvalidRectError } fr
 export { drawShapeCells, type DrawTarget } from "./draw.ts"
 
 // ─── Curated charsets ────────────────────────────────────────────────────────
-export { CANDLE, SPARK, DEPTH } from "./charsets/index.ts"
+export { CANDLE, CANDLE_BOX, SPARK, DEPTH } from "./charsets/index.ts"
 
 // ─── Cell-math (pure) ────────────────────────────────────────────────────────
 export {
-  candleCells, sparkCells,
+  candleCells, type CandleStyle, type CandleCellsOptions,
+  sparkCells,
   horizontalBarCells, depthLadderCells, type DepthTheme,
   priceToRow, validateScale, autoScale,
   verticalFill, horizontalFill, verticalWick,
@@ -25,6 +26,10 @@ export {
 export { Candle, CandleRenderable, type CandleOptions } from "./renderables/Candle.ts"
 export { Sparkline, SparklineRenderable, type SparklineOptions } from "./renderables/Sparkline.ts"
 export { DepthLadder, DepthLadderRenderable, type DepthLadderOptions } from "./renderables/DepthLadder.ts"
+export {
+  OrderBook, OrderBookRenderable, type OrderBookOptions,
+  type OrderBookTheme, defaultOrderBookTheme, type OrderBookSide,
+} from "./renderables/OrderBook.ts"
 export {
   YAxis, YAxisRenderable, type YAxisRenderableOptions,
   type YAxisTheme, defaultYAxisTheme,

@@ -1,10 +1,10 @@
 import type { OptimizedBuffer, RenderContext } from "@opentui/core"
 import { Renderable, type RenderableOptions } from "@opentui/core"
 import type { OHLC, Scale, Tick, CandleTheme } from "../types.ts"
-import { candleCells } from "../cell-math/candle.ts"
+import { candleCells, type CandleStyle } from "../cell-math/candle.ts"
 import { autoScale } from "../cell-math/scale.ts"
 import { drawShapeCells } from "../draw.ts"
-import { CANDLE } from "../charsets/index.ts"
+import { CANDLE, CANDLE_BOX } from "../charsets/index.ts"
 import { defaultCandleTheme } from "../themes/index.ts"
 
 export interface CandleOptions extends RenderableOptions<CandleRenderable> {
@@ -16,6 +16,14 @@ export interface CandleOptions extends RenderableOptions<CandleRenderable> {
   barInterval?: number
   /** Theme overrides. */
   theme?: Partial<CandleTheme>
+  /**
+   * Visual style. `"block"` (default) uses solid block characters
+   * (`█▀▄│`) — strong contrast, heavier visual weight. `"box"` uses
+   * heavy/light box-drawing characters (`┃╻╹╽╿│╷╵`) for a lighter,
+   * more line-like presentation matching `cli-candlestick-chart` and
+   * `py-candlestick-chart`.
+   */
+  style?: CandleStyle
 }
 
 /**
@@ -33,16 +41,30 @@ export class CandleRenderable extends Renderable {
   private explicitScale: Scale | null
   private theme: CandleTheme
   private barInterval: number
+  private style: CandleStyle
 
   constructor(ctx: RenderContext, options: CandleOptions) {
     super(ctx, options)
     this.bars = options.bars ? [...options.bars] : []
     this.explicitScale = options.scale ?? null
     this.barInterval = options.barInterval ?? 60_000
+    this.style = options.style ?? "block"
     this.theme = {
       ...defaultCandleTheme(),
       ...(options.theme ?? {}),
     }
+  }
+
+  /** Switch between block and box rendering at runtime. */
+  setStyle(style: CandleStyle): void {
+    if (style !== this.style) {
+      this.style = style
+      this.requestRender()
+    }
+  }
+
+  getStyle(): CandleStyle {
+    return this.style
   }
 
   /**
@@ -165,8 +187,13 @@ export class CandleRenderable extends Renderable {
 
     drawShapeCells(
       buffer,
-      candleCells(visible, scale, { x: this.x, y: this.y, width, height }, this.theme),
-      CANDLE,
+      candleCells(
+        visible, scale,
+        { x: this.x, y: this.y, width, height },
+        this.theme,
+        { style: this.style },
+      ),
+      this.style === "box" ? CANDLE_BOX : CANDLE,
     )
   }
 }

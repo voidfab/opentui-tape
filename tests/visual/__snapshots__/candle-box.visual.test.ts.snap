@@ -1,0 +1,59 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Candle visual — box style bull and bear bars render with heavy/light box glyphs 1`] = `
+"
+            
+            
+         ╷  
+         ╽╻ 
+         ┃┃ 
+         ┃┃╻
+         ┃╹╿
+         ╹ ╵
+            
+            
+"
+`;
+
+exports[`Candle visual — box style sub-cell wick precision uses ╷/╵ at endpoints 1`] = `
+"
+        ╷ 
+        │ 
+        │╷
+        ││
+        ││
+        ━━
+        ││
+        │╵
+        │ 
+        ╵ 
+"
+`;
+
+exports[`Candle visual — box style flat doji series renders horizontal heavy line 1`] = `
+"
+                    
+                    
+                    
+                    
+            ━━━━━━━━
+                    
+                    
+                    
+"
+`;
+
+exports[`Candle visual — box style body↔wick boundary uses ╽/╿ smooth-join glyphs 1`] = `
+"
+  ╷
+  │
+  │
+  ╽
+  ┃
+  ┃
+  ╿
+  │
+  │
+  ╵
+"
+`;

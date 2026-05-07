@@ -47,6 +47,29 @@ const FULL_BLOCK_SV:  ShapeVector = [1,   1,   1,   1,   1,   1  ]
 const WICK_SV:        ShapeVector = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
 
 /**
+ * Codepoints for the CANDLE_BOX heavy/light variant (`style: "box"`).
+ * Multiple of these share identical ShapeVectors, so the matcher cannot
+ * pick between e.g. ┃ and │; cells in box mode are emitted with `cp` set
+ * directly to bypass the matcher.
+ */
+const CP_DOJI_HEAVY      = 0x2501 // ━
+const CP_BODY_FULL_BOX   = 0x2503 // ┃
+const CP_BODY_HALF_BOT   = 0x257b // ╻
+const CP_BODY_HALF_TOP   = 0x2579 // ╹
+const CP_BODY_OVER_WICK  = 0x257f // ╿  body top, wick bottom
+const CP_WICK_OVER_BODY  = 0x257d // ╽  wick top, body bottom
+const CP_WICK_FULL       = 0x2502 // │
+const CP_WICK_HALF_BOT   = 0x2577 // ╷
+const CP_WICK_HALF_TOP   = 0x2575 // ╵
+
+/** Visual style for `candleCells`. Default is `"block"`. */
+export type CandleStyle = "block" | "box"
+
+export interface CandleCellsOptions {
+  style?: CandleStyle
+}
+
+/**
  * Yield CellOps for a series of OHLC bars rendered as candlesticks within
  * `rect`. Bars are placed left-to-right at integer column intervals; each
  * bar occupies one column.
@@ -70,10 +93,13 @@ export function* candleCells(
   scale: Scale,
   rect: Rect,
   theme: CandleTheme,
+  options: CandleCellsOptions = {},
 ): Generator<CellOp, void, undefined> {
   validateScale(scale)
   if (rect.width <= 0 || rect.height <= 0)
     throw new InvalidRectError(`rect dims must be positive, got ${rect.width}x${rect.height}`)
+
+  const isBox = options.style === "box"
 
   const scratch: CellOp = {
     x: 0, y: 0,
@@ -150,8 +176,11 @@ export function* candleCells(
       const aboveHasInk = row > 0 && kind[row - 1] !== "empty"
       const belowHasInk = row < rect.height - 1 && kind[row + 1] !== "empty"
 
+      delete scratch.cp
+
       if (k === "body-thin") {
         scratch.sv = [...THIN_BODY_SV] as ShapeVector
+        if (isBox) scratch.cp = CP_DOJI_HEAVY
         scratch.fg = fg
       } else if (k === "body") {
         const [bodyTop, bodyBot] = bodyOverlaps[row]!
@@ -161,22 +190,55 @@ export function* candleCells(
         const coverageMid = (overlapTop + overlapBot) / 2
 
         if (coverage >= FULL_BLOCK_COVERAGE) {
+          // Body fills cell — wick (if any) lives in adjacent cells, not
+          // this one. Plain heavy vertical / full block.
+          if (isBox) scratch.cp = CP_BODY_FULL_BOX
           scratch.sv = [...FULL_BLOCK_SV] as ShapeVector
         } else if (coverageMid < 0.5) {
           // Body in upper half of cell. The empty bottom-half faces
           // downward — if there's ink below (wick or another body cell),
-          // bridge the half-cell gap by filling the cell entirely.
-          scratch.sv = belowHasInk
-            ? ([...FULL_BLOCK_SV] as ShapeVector)
-            : ([...UPPER_HALF_SV] as ShapeVector)
+          // bridge the half-cell gap by filling the cell entirely (block
+          // mode) or by emitting the body-over-wick join (box mode).
+          if (isBox) {
+            scratch.cp = belowHasInk ? CP_BODY_OVER_WICK : CP_BODY_HALF_TOP
+            scratch.sv = [...UPPER_HALF_SV] as ShapeVector
+          } else {
+            scratch.sv = belowHasInk
+              ? ([...FULL_BLOCK_SV] as ShapeVector)
+              : ([...UPPER_HALF_SV] as ShapeVector)
+          }
         } else {
           // Body in lower half of cell. Mirror logic.
-          scratch.sv = aboveHasInk
-            ? ([...FULL_BLOCK_SV] as ShapeVector)
-            : ([...LOWER_HALF_SV] as ShapeVector)
+          if (isBox) {
+            scratch.cp = aboveHasInk ? CP_WICK_OVER_BODY : CP_BODY_HALF_BOT
+            scratch.sv = [...LOWER_HALF_SV] as ShapeVector
+          } else {
+            scratch.sv = aboveHasInk
+              ? ([...FULL_BLOCK_SV] as ShapeVector)
+              : ([...LOWER_HALF_SV] as ShapeVector)
+          }
         }
         scratch.fg = fg
       } else {
+        // Wick row. Box mode picks among full / half-top / half-bottom
+        // based on whether the adjacent rows are also wick cells:
+        //   wick neighbour above + below → │ full
+        //   only above is wick           → ╵ wick continues from above (top half)
+        //   only below is wick           → ╷ wick continues toward below (bottom half)
+        //   isolated                     → │ full (single-cell wick)
+        if (isBox) {
+          const aboveIsAnyInk = aboveHasInk
+          const belowIsAnyInk = belowHasInk
+          if (aboveIsAnyInk && belowIsAnyInk) {
+            scratch.cp = CP_WICK_FULL
+          } else if (aboveIsAnyInk) {
+            scratch.cp = CP_WICK_HALF_TOP
+          } else if (belowIsAnyInk) {
+            scratch.cp = CP_WICK_HALF_BOT
+          } else {
+            scratch.cp = CP_WICK_FULL
+          }
+        }
         scratch.sv = [...WICK_SV] as ShapeVector
         scratch.fg = wickFg
       }

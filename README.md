@@ -13,6 +13,8 @@ ladders, option chains, and ticker tables — with **sub-cell precision** via
 > classifier. Options, tables, and animations land across phases 3–4.
 > See [DESIGN.md](./DESIGN.md).
 
+![demo](https://raw.githubusercontent.com/voidfab/opentui-tape/master/docs/media/demo.gif)
+
 ---
 
 ## Why

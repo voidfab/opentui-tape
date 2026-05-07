@@ -1,4 +1,4 @@
-export { candleCells } from "./candle.ts"
+export { candleCells, type CandleStyle, type CandleCellsOptions } from "./candle.ts"
 export { sparkCells } from "./spark.ts"
 export { horizontalBarCells, depthLadderCells, type DepthTheme } from "./depth.ts"
 export { priceToRow, validateScale, autoScale } from "./scale.ts"

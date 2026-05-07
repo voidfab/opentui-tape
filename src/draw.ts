@@ -43,8 +43,11 @@ export function drawShapeCells(
 ): void {
   const compiled: CompiledCharset = compileCharset(charset)
   for (const op of ops) {
-    const idx = findBestCharIn(op.sv, compiled)
-    const cp = compiled.codepoints[idx]
+    let cp: number | undefined = op.cp
+    if (cp === undefined) {
+      const idx = findBestCharIn(op.sv, compiled)
+      cp = compiled.codepoints[idx]
+    }
     if (cp === undefined) continue
     target.drawChar(cp, op.x, op.y, op.fg, op.bg)
   }
