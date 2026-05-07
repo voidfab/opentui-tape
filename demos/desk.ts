@@ -31,11 +31,13 @@ import {
 import { writeFileSync, mkdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import {
-  Candle, Sparkline, DepthLadder,
+  Candle, Sparkline, DepthLadder, PatternAnnotated,
   captureFrame, renderFrameToPng,
+  classify,
 } from "../src/index.ts"
 import type {
   Tick, DepthLevel, CandleTheme, SparkTheme, DepthTheme,
+  PatternMatch,
 } from "../src/index.ts"
 
 // ─── Theme presets ─────────────────────────────────────────────────────────
@@ -156,6 +158,15 @@ const leftCol = new BoxRenderable(renderer.root.ctx, {
 })
 contentRow.add(leftCol)
 
+const annotation = new PatternAnnotated(renderer.root.ctx, {
+  id: "annotation",
+  width: "100%",
+  height: 1,
+  bars: [],
+  confidenceFloor: 0.50,
+})
+leftCol.add(annotation)
+
 const candle = new Candle(renderer.root.ctx, {
   id: "candle",
   width: "100%",
@@ -194,13 +205,37 @@ let themeIdx = 0
 let intervalIdx = 1
 let depthMaxOverride: number | null = null
 let paused = false
+let lastPattern: PatternMatch | null = null
 
 function applyTheme(): void {
   const t = THEMES[themeIdx]!
   candle.setTheme(t.candle)
   volume.setTheme(t.spark)
   depth.setTheme(t.depth)
+  // Sync the marker colours to the candle's bull/bear/doji palette so
+  // the marker row reads consistently with the chart it sits above.
+  annotation.setTheme({
+    bullish: { glyph: "▲", fg: t.candle.bull, bg: t.candle.bg },
+    bearish: { glyph: "▼", fg: t.candle.bear, bg: t.candle.bg },
+    neutral: { glyph: "◆", fg: t.candle.doji, bg: t.candle.bg },
+    bg:      t.candle.bg,
+  })
   refreshLabels()
+}
+
+/**
+ * Format the top pattern match for display. Returns a short tag like
+ * "▲ bullish-engulfing 0.78" or empty string when no pattern matched
+ * above the per-pattern floor on the latest finalized bar.
+ *
+ * The arrow uses ▲ for bullish, ▼ for bearish, ◆ for neutral (doji
+ * family) so the bias is visible at a glance even before reading the
+ * pattern name.
+ */
+function formatPattern(m: PatternMatch | null): string {
+  if (m === null) return ""
+  const arrow = m.bullish === true ? "▲" : m.bullish === false ? "▼" : "◆"
+  return `${arrow} ${m.name} ${m.confidence.toFixed(2)}`
 }
 
 function refreshLabels(): void {
@@ -208,8 +243,18 @@ function refreshLabels(): void {
   const interval = INTERVALS_MS[intervalIdx]!
   const maxLabel = depthMaxOverride === null ? "auto" : depthMaxOverride.toString()
   const stateBadge = paused ? " · PAUSED" : ""
-  title.content = `tape · DEMO · ${t.name} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}`
-  title.fg = t.title
+  const patternTag = lastPattern ? ` · ${formatPattern(lastPattern)}` : ""
+  title.content = `tape · DEMO · ${t.name} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}${patternTag}`
+  // Tint the title to match the latest pattern's bias (bull / bear /
+  // neutral). Themes' `title` colour is the fallback when no pattern
+  // is active.
+  if (lastPattern && lastPattern.bullish === true) {
+    title.fg = t.candle.bull
+  } else if (lastPattern && lastPattern.bullish === false) {
+    title.fg = t.candle.bear
+  } else {
+    title.fg = t.title
+  }
   help.content = "q quit · t theme · i interval · r reset · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
@@ -301,6 +346,25 @@ const tickTimer = setInterval(() => {
     volume.push(currentVolume, 200)
     currentBar = bucket
     currentVolume = 0
+    // A bar just rolled — the previous bar is finalized. Classify the
+    // tail of the bar series so the title bar reflects whatever pattern
+    // (if any) just printed. Single-bar matches dominate when there's
+    // no multi-bar match; the top result is the most-confident one
+    // because `classify` sorts descending.
+    const bars = candle.getBars()
+    // The bar that JUST rolled is now the second-to-last (the new one is
+    // a freshly-opened bar with O==H==L==C). Slice to exclude it so the
+    // classifier sees the finalized bar at the tail.
+    const finalized = bars.slice(0, -1)
+    if (finalized.length >= 1) {
+      const matches = classify(finalized)
+      lastPattern = matches.length > 0 ? matches[0]! : null
+      refreshLabels()
+    }
+    // The PatternAnnotated overlay shows per-bar bias markers; feed it
+    // the same finalized series so its column-aligned glyphs sit above
+    // the candle's bars.
+    annotation.setBars(finalized)
   }
   currentVolume += tick.size ?? 0
 
@@ -362,10 +426,12 @@ renderer.keyInput.on("keypress", (event) => {
       price = 100.0
       candle.setBars([])
       volume.setData([])
+      annotation.setBars([])
       bookState.asks.fill(BOOK_PEAK_SIZE)
       bookState.bids.fill(BOOK_PEAK_SIZE)
       depthMaxOverride = null
       depth.setMaxSize(null)
+      lastPattern = null
       refreshLabels()
       return
 
