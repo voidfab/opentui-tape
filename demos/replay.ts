@@ -2,7 +2,8 @@
  * Replay demo — feeds a JSONL tick fixture through the same renderables
  * the live `desk.ts` demo uses, at wall-clock pace by default.
  *
- *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...tape.json
+ *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...
+ *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T.../recording.tape.json
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...jsonl
  *   bun run demos/replay.ts <path> --fast      # max-speed (no sleeping)
  *   bun run demos/replay.ts <path> --speed=4   # 4x wall-clock

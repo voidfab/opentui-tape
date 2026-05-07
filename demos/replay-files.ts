@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import type { OrderBookSnapshot } from "../src/index.ts"
 
 export const RECORDING_MANIFEST_KIND = "opentui-tape-recording"
@@ -19,6 +20,14 @@ export interface ReplayTarget {
   readonly manifestPath?: string
   readonly bookPath?: string
   readonly tsIndexPath?: string
+}
+
+export interface RecordingSessionPaths {
+  readonly sessionDir: string
+  readonly manifestPath: string
+  readonly tickPath: string
+  readonly bookPath: string
+  readonly tsIndexPath: string
 }
 
 export class ReplayInputError extends Error {
@@ -44,6 +53,17 @@ export function tsIndexPathForTickPath(tickPath: string): string {
   return `${tickPath}.tsidx`
 }
 
+export function recordingPathsForSessionDir(sessionDir: string): RecordingSessionPaths {
+  const tickPath = join(sessionDir, "recording.jsonl")
+  return {
+    sessionDir,
+    manifestPath: join(sessionDir, "recording.tape.json"),
+    tickPath,
+    bookPath: bookPathForTickPath(tickPath),
+    tsIndexPath: tsIndexPathForTickPath(tickPath),
+  }
+}
+
 export function writeRecordingManifest(
   path: string,
   manifest: Omit<RecordingManifest, "kind" | "version">,
@@ -56,6 +76,17 @@ export function writeRecordingManifest(
 }
 
 export function resolveReplayTarget(path: string): ReplayTarget {
+  if (isDirectory(path)) {
+    const manifestPath = recordingPathsForSessionDir(path).manifestPath
+    if (!existsSync(manifestPath)) {
+      throw new ReplayInputError(
+        `replay: ${path} is a directory, but it does not contain recording.tape.json.\n` +
+        `       Use a recording session directory, .tape.json manifest, or tick JSONL tape.`,
+      )
+    }
+    return readReplayManifest(manifestPath)
+  }
+
   if (path.endsWith(".jsonl.tsidx")) {
     const tickPath = path.slice(0, -".tsidx".length)
     throw new ReplayInputError(
@@ -134,6 +165,14 @@ function readReplayManifest(path: string): ReplayTarget {
 
 function siblingIfPresent(path: string): string | undefined {
   return existsSync(path) ? path : undefined
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
 }
 
 function isRecordingManifest(value: unknown): value is RecordingManifest {

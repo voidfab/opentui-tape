@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Recording packaging: session folders or archive-style handle
-2. Demo timeframe control: rebuild candles when interval changes
-3. OptionChain polish: call/put split, cursor, Greeks tooltip
-4. tape-store polish: stale-lock recovery + index compaction
-5. Replay seek: stream book snapshots instead of full sidecar load
+1. Demo timeframe control: rebuild candles when interval changes
+2. OptionChain polish: call/put split, cursor, Greeks tooltip
+3. tape-store polish: stale-lock recovery + index compaction
+4. Replay seek: stream book snapshots instead of full sidecar load
+5. Recording polish: portable relative paths inside manifests
 
 ## Recent (≤5)
 
+- CP37: Recording session folders + directory replay target
 - CP36: OrderBook crossed-book guardrails and warning separator
 - CP35: Replay consumes recorded `.book.jsonl` via manifest
 - CP34: Replay target validation + `.tape.json` recording manifest
 - CP33: OrderBook snapshot JSONL + demo sibling book recording
-- CP32: TapeStore timestamp sidecar index + seek-backed iteration
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,59 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 37 — Recording session packaging
+
+**Trigger**
+
+The flat `screenshots/` layout made a recording look like three unrelated
+targets: tick JSONL, book JSONL, and timestamp index. CP34 made the manifest
+safe to choose, but the folder still invited accidental sidecar replay.
+
+**What landed**
+
+- New desk recordings now write to a session directory:
+  `screenshots/tape-{seed}-{timestamp}/`.
+- Each session contains:
+  - `recording.tape.json`
+  - `recording.jsonl`
+  - `recording.book.jsonl`
+  - `recording.jsonl.tsidx`
+- Replay accepts the session directory itself and resolves
+  `recording.tape.json` automatically.
+- Old flat `.tape.json` and `.jsonl` recordings remain supported.
+- Directory inputs without `recording.tape.json` fail before OpenTUI starts
+  with a plain replay-target error.
+
+**Hurdles / notes**
+
+- Manifest paths are still written as cwd-relative paths, matching the old
+  flat recordings. A future polish pass should make packaged manifests use
+  relative paths from their own directory so sessions can be moved around
+  without editing JSON.
+- This intentionally stops short of an archive format. A directory is easier
+  to inspect while the recording format is still evolving.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers session path derivation, directory
+  resolution, and directory rejection when the manifest is absent.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 9 pass, 0 fail,
+  15 expect() calls.
+- Smoke: generated a packaged `/tmp/opentui-tape-cp37-session` recording
+  and replayed the directory path directly (2-second timeout exit 124,
+  no error log).
+- `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 414 pass, 0 fail, 107 snapshots,
+  35 759 expect() calls.
+- `bun run build` → build complete; 45 source files, 10 JS artefacts,
+  37 declaration files rewritten.
 
 ---
 

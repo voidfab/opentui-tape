@@ -30,7 +30,7 @@
  *   d              toggle depth mode (per-level ↔ cumulative)
  *   g              cycle depth price grouping (raw / 0.01 / 0.1 / 1)
  *   r              reset panels and replay the current seed
- *   c              toggle tick + book recording → screenshots/tape-{seed}-{ts}.jsonl
+ *   c              toggle recording → screenshots/tape-{seed}-{ts}/
  *   + / -          adjust order book maxSize (auto by default)
  *   p              pause / resume the synthetic tick stream
  *   s              save current frame as PNG into screenshots/
@@ -61,9 +61,7 @@ import {
   formatDepthViewMode,
 } from "./depth-controls.ts"
 import {
-  bookPathForTickPath,
-  manifestPathForTickPath,
-  tsIndexPathForTickPath,
+  recordingPathsForSessionDir,
   writeRecordingManifest,
 } from "./replay-files.ts"
 
@@ -265,8 +263,8 @@ function shutdown(exitCode: number): void {
 }
 
 /**
- * Toggle tape-store recording. First call opens a fresh file at
- * `screenshots/tape-{seedHex}-{ISO}.jsonl`; second call closes it
+ * Toggle tape-store recording. First call opens a fresh session directory at
+ * `screenshots/tape-{seedHex}-{ISO}/`; second call closes it
  * (which flushes the in-memory buffer to disk). The flash on the
  * title bar is intentional — recording is a side-effecting operation
  * and the user should see acknowledgement immediately.
@@ -274,12 +272,13 @@ function shutdown(exitCode: number): void {
 async function toggleRecording(): Promise<void> {
   if (recorder === null) {
     const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     const seedHex = SEED_TABLE[seedIdx]!.toString(16).toUpperCase()
     const stamp = new Date().toISOString().replace(/[:.]/g, "-")
-    recorderPath = join(dir, `tape-${seedHex}-${stamp}.jsonl`)
-    recorderManifestPath = manifestPathForTickPath(recorderPath)
-    bookRecorderPath = bookPathForTickPath(recorderPath)
+    const paths = recordingPathsForSessionDir(join(dir, `tape-${seedHex}-${stamp}`))
+    mkdirSync(paths.sessionDir, { recursive: true })
+    recorderPath = paths.tickPath
+    recorderManifestPath = paths.manifestPath
+    bookRecorderPath = paths.bookPath
     bookRecorderBuffer = []
     bookRecorderCount = 0
     try {
@@ -288,7 +287,7 @@ async function toggleRecording(): Promise<void> {
         createdAt: new Date().toISOString(),
         tickPath: recorderPath,
         bookPath: bookRecorderPath,
-        tsIndexPath: tsIndexPathForTickPath(recorderPath),
+        tsIndexPath: paths.tsIndexPath,
         symbol: "DEMO",
       })
       recorder = await TapeStore.open(recorderPath, {

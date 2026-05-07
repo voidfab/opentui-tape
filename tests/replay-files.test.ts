@@ -1,11 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   bookPathForTickPath,
   manifestPathForTickPath,
   ReplayInputError,
+  recordingPathsForSessionDir,
   resolveReplayTarget,
   tsIndexPathForTickPath,
   validateReplayTicks,
@@ -24,6 +25,17 @@ describe("replay file targeting", () => {
     expect(bookPathForTickPath(tickPath)).toBe("screenshots/tape-DEMO.book.jsonl")
     expect(tsIndexPathForTickPath(tickPath)).toBe("screenshots/tape-DEMO.jsonl.tsidx")
     expect(manifestPathForTickPath(tickPath)).toBe("screenshots/tape-DEMO.tape.json")
+  })
+
+  test("derives packaged session recording paths", () => {
+    const paths = recordingPathsForSessionDir("screenshots/tape-DEMO")
+    expect(paths).toEqual({
+      sessionDir: "screenshots/tape-DEMO",
+      manifestPath: "screenshots/tape-DEMO/recording.tape.json",
+      tickPath: "screenshots/tape-DEMO/recording.jsonl",
+      bookPath: "screenshots/tape-DEMO/recording.book.jsonl",
+      tsIndexPath: "screenshots/tape-DEMO/recording.jsonl.tsidx",
+    })
   })
 
   test("rejects order-book sidecars with a tick/manifest hint", () => {
@@ -57,6 +69,33 @@ describe("replay file targeting", () => {
       bookPath: bookPathForTickPath(tickPath),
       tsIndexPath: tsIndexPathForTickPath(tickPath),
     })
+  })
+
+  test("resolves a recording session directory to its manifest", () => {
+    const sessionDir = join(tmpRoot, "tape-session")
+    mkdirSync(sessionDir, { recursive: true })
+    const paths = recordingPathsForSessionDir(sessionDir)
+    writeRecordingManifest(paths.manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath: paths.tickPath,
+      bookPath: paths.bookPath,
+      tsIndexPath: paths.tsIndexPath,
+      symbol: "DEMO",
+    })
+
+    expect(resolveReplayTarget(sessionDir)).toEqual({
+      tickPath: paths.tickPath,
+      manifestPath: paths.manifestPath,
+      bookPath: paths.bookPath,
+      tsIndexPath: paths.tsIndexPath,
+    })
+  })
+
+  test("rejects directories without a recording manifest", () => {
+    const sessionDir = join(tmpRoot, "not-a-recording")
+    mkdirSync(sessionDir, { recursive: true })
+
+    expect(() => resolveReplayTarget(sessionDir)).toThrow(/does not contain recording\.tape\.json/)
   })
 
   test("validates replay ticks before OpenTUI starts", () => {
