@@ -139,6 +139,7 @@ const {
   yAxis,
   annotation,
   candle,
+  livePriceLine,
   volume,
   xAxis,
   book,
@@ -232,7 +233,10 @@ function applyTick(tick: Tick): void {
   }
   candle.onTick(tick)
   const liveScale = candle.getScale()
-  if (liveScale !== null) yAxis.setScale(liveScale)
+  if (liveScale !== null) {
+    yAxis.setScale(liveScale)
+    livePriceLine.setMarker(tick.price, liveScale)
+  }
   const liveBars = candle.getBars()
   infoBar.setBars(liveBars)
   xAxis.setBars(liveBars)
@@ -309,6 +313,7 @@ function restartPlayback(): void {
   infoBar.setBars([])
   xAxis.setBars([])
   yAxis.setScale({ min: 99.5, max: 100.5 })
+  livePriceLine.setMarker(null, null)
   tradeTape.clear()
   book.setBook({ asks: [], bids: [] })
   bookEvolver = syntheticBookEvolver({ seed: hashTickSeed(ticks[0]!) })

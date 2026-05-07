@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Live price overlay: dotted line + right-edge price pill
-2. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
-3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
-5. Depth polish: book-stream recording + crossed-book guardrails
+1. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
+2. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+3. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+4. Depth polish: book-stream recording + crossed-book guardrails
+5. Price-marker polish: multiple markers (VWAP/entry/stop/target)
 
 ## Recent (≤5)
 
+- CP29: LivePriceLine overlay with dotted guide + right-edge label
 - CP28: Depth v2 with cumulative view, grouping, outward synthetic book
 - CP27: Shared demo layout/theme module for desk + replay
 - CP26: Heatmap cell-math + renderable for palette-driven grids
 - CP25: Demo controls for target TPS + FPS warning threshold
-- CP24: PerfMonitor + PerfHud wired into live/replay demos
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,57 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 29 — Live price overlay
+
+**Trigger**
+
+User asked to add a component that tracks live price as a layer over the
+chart, matching the reference image's dotted horizontal line and right-edge
+price pill.
+
+**What landed**
+
+- Added `LivePriceLine`, a renderable overlay that maps `{ price, scale }`
+  to a dotted guide row and optional right-edge label.
+- The overlay supports clamping, precision, custom glyph cadence, and theme
+  controls for line, label, label background, and chart background.
+- `demo-layout.ts` now wraps Candle in a relative `candlePane` and layers
+  `LivePriceLine` absolutely above it with higher z-index.
+- `desk.ts` and `replay.ts` feed the overlay from the current tick price
+  and Candle scale, and clear it on reset/restart.
+
+**Notes**
+
+- The overlay intentionally does not clear its own rectangle; Candle clears
+  the pane beneath it, then the line inks only the marker cells. That keeps
+  the layer from erasing candles.
+- This is a good seed for a later generalized marker system: last price,
+  VWAP, entry, stops, targets, and alert levels can share the same mapping
+  and right-edge label logic.
+
+**Tests**
+
+- `tests/visual/live-price-line.visual.test.ts` covers in-range rendering,
+  top clamp behavior, hidden out-of-range behavior when clamp is disabled,
+  and narrow-width label omission.
+
+**Verification**
+
+- Targeted: `bun test tests/visual/live-price-line.visual.test.ts -u` →
+  4 pass, 0 fail.
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/` → 387 pass, 0 fail,
+  103 snapshots, 35 679 expect() calls.
+- `bun run build` → build complete; 42 source files, 10 JS artefacts,
+  35 declaration files rewritten.
+- Smoke: `timeout 2 env -u FORCE_COLOR bun run demos/desk.ts` →
+  expected timeout exit 124, error log 0 bytes.
+- Smoke: `timeout 2 env -u FORCE_COLOR bun run demos/replay.ts
+  /tmp/tape-replay-smoke.jsonl --speed=4` → expected timeout exit 124,
+  error log 0 bytes.
 
 ---
 

@@ -1,0 +1,37 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`LivePriceLine visual in-range price draws a dotted guide and right label 1`] = `
+"
+                        
+                        
+· · · · · · · ·  101.25 
+                        
+                        
+"
+`;
+
+exports[`LivePriceLine visual price above range clamps to top row by default 1`] = `
+"
+· · · · ·  105.00 
+                  
+                  
+                  
+"
+`;
+
+exports[`LivePriceLine visual clamp=false hides out-of-range prices 1`] = `
+"
+                  
+                  
+                  
+                  
+"
+`;
+
+exports[`LivePriceLine visual narrow widths omit the label but keep the guide 1`] = `
+"
+      
+· · · 
+      
+"
+`;

@@ -95,6 +95,10 @@ export {
   PerfHud, PerfHudRenderable, type PerfHudOptions,
   type PerfHudTheme, defaultPerfHudTheme,
 } from "./renderables/PerfHud.ts"
+export {
+  LivePriceLine, LivePriceLineRenderable, type LivePriceLineOptions,
+  type LivePriceLineTheme, defaultLivePriceLineTheme,
+} from "./renderables/LivePriceLine.ts"
 
 // ─── Pattern annotation overlay ──────────────────────────────────────────────
 export {

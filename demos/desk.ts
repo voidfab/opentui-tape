@@ -113,6 +113,7 @@ const {
   yAxis,
   annotation,
   candle,
+  livePriceLine,
   volume,
   xAxis,
   book,
@@ -337,7 +338,10 @@ function runTick(): void {
   // rendering this frame. Without this the axis numbers drift away
   // from the bars as a new local high or low arrives.
   const liveScale = candle.getScale()
-  if (liveScale !== null) yAxis.setScale(liveScale)
+  if (liveScale !== null) {
+    yAxis.setScale(liveScale)
+    livePriceLine.setMarker(tick.price, liveScale)
+  }
   // Refresh the info bar, x-axis, and volume pane from the live bar
   // series. All three are derived views of the same series; sharing
   // here keeps them frame-coherent.
@@ -417,6 +421,7 @@ function resetPanels(): void {
   infoBar.setBars([])
   xAxis.setBars([])
   yAxis.setScale({ min: 99.5, max: 100.5 })
+  livePriceLine.setMarker(null, null)
   depthMaxOverride = null
   book.setMaxSize(null)
   book.setBook({ asks: [], bids: [] })

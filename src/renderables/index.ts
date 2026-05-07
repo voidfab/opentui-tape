@@ -25,6 +25,10 @@ export {
   type PerfHudTheme, defaultPerfHudTheme,
 } from "./PerfHud.ts"
 export {
+  LivePriceLine, LivePriceLineRenderable, type LivePriceLineOptions,
+  type LivePriceLineTheme, defaultLivePriceLineTheme,
+} from "./LivePriceLine.ts"
+export {
   Heatmap, HeatmapRenderable, type HeatmapOptions,
   defaultHeatmapTheme,
 } from "./Heatmap.ts"

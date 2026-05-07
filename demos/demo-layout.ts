@@ -7,6 +7,7 @@ import {
 import {
   Candle,
   InfoBar,
+  LivePriceLine,
   OrderBook,
   PatternAnnotated,
   PerfHud,
@@ -19,6 +20,7 @@ import {
 import type {
   CandleTheme,
   DepthTheme,
+  LivePriceLineTheme,
   OrderBookTheme,
   PatternMatch,
   PerfHudTheme,
@@ -107,7 +109,9 @@ export interface DemoLayout {
   readonly infoBar: InfoBar
   readonly yAxis: YAxis
   readonly annotation: PatternAnnotated
+  readonly candlePane: BoxRenderable
   readonly candle: Candle
+  readonly livePriceLine: LivePriceLine
   readonly volume: VolumePane
   readonly xAxis: XAxis
   readonly book: OrderBook
@@ -213,13 +217,34 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
   })
   chartCol.add(annotation)
 
+  const candlePane = new BoxRenderable(renderer.root.ctx, {
+    id: "candlePane",
+    position: "relative",
+    width: "100%",
+    flexGrow: 1,
+  })
+  chartCol.add(candlePane)
+
   const candle = new Candle(renderer.root.ctx, {
     id: "candle",
     width: "100%",
-    flexGrow: 1,
+    height: "100%",
     barInterval: barIntervalMs,
   })
-  chartCol.add(candle)
+  candlePane.add(candle)
+
+  const livePriceLine = new LivePriceLine(renderer.root.ctx, {
+    id: "livePriceLine",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    zIndex: 10,
+    price: null,
+    scale: null,
+  })
+  candlePane.add(livePriceLine)
 
   const volume = new VolumePane(renderer.root.ctx, {
     id: "volume",
@@ -302,7 +327,9 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
     infoBar,
     yAxis,
     annotation,
+    candlePane,
     candle,
+    livePriceLine,
     volume,
     xAxis,
     book,
@@ -316,6 +343,13 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
 export function applyDemoTheme(layout: DemoLayout, theme: ThemeBundle): void {
   layout.candle.setTheme(theme.candle)
   layout.volume.setTheme(theme.candle)
+  const livePriceTheme: Partial<LivePriceLineTheme> = {
+    line: theme.candle.bull,
+    label: RGBA.fromValues(1, 1, 1, 1),
+    labelBg: theme.candle.bull,
+    bg: theme.candle.bg,
+  }
+  layout.livePriceLine.setTheme(livePriceTheme)
 
   const bookTheme: Partial<OrderBookTheme> = {
     bidFg: theme.depth.bidFg,
