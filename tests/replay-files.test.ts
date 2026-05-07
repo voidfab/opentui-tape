@@ -37,6 +37,7 @@ describe("replay file targeting", () => {
       tickPath: "screenshots/tape-DEMO/recording.jsonl",
       bookPath: "screenshots/tape-DEMO/recording.book.jsonl",
       tsIndexPath: "screenshots/tape-DEMO/recording.jsonl.tsidx",
+      previewPath: "screenshots/tape-DEMO/preview.png",
     })
   })
 
@@ -102,6 +103,7 @@ describe("replay file targeting", () => {
       tickPath: "recording.jsonl",
       bookPath: "recording.book.jsonl",
       tsIndexPath: "recording.jsonl.tsidx",
+      previewPath: "preview.png",
       symbol: "DEMO",
     })
 
@@ -110,6 +112,7 @@ describe("replay file targeting", () => {
       manifestPath: paths.manifestPath,
       bookPath: paths.bookPath,
       tsIndexPath: paths.tsIndexPath,
+      previewPath: paths.previewPath,
     })
   })
 
@@ -154,6 +157,7 @@ describe("replay file targeting", () => {
     writeRecordingManifest(newPaths.manifestPath, {
       createdAt: "2026-05-07T00:01:00.000Z",
       tickPath: "recording.jsonl",
+      previewPath: "preview.png",
       symbol: "NEW",
     })
     utimesSync(oldPaths.manifestPath, new Date("2026-05-07T00:00:00.000Z"), new Date("2026-05-07T00:00:00.000Z"))
@@ -163,9 +167,10 @@ describe("replay file targeting", () => {
       sessionDir: session.sessionDir,
       symbol: session.symbol,
       tickPath: session.tickPath,
+      previewPath: session.previewPath,
     }))).toEqual([
-      { sessionDir: newSession, symbol: "NEW", tickPath: newPaths.tickPath },
-      { sessionDir: oldSession, symbol: "OLD", tickPath: oldPaths.tickPath },
+      { sessionDir: newSession, symbol: "NEW", tickPath: newPaths.tickPath, previewPath: newPaths.previewPath },
+      { sessionDir: oldSession, symbol: "OLD", tickPath: oldPaths.tickPath, previewPath: undefined },
     ])
   })
 

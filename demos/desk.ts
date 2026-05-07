@@ -154,6 +154,7 @@ let recorder: TapeStore | null = null
 let recorderPath: string | null = null
 let recorderManifestPath: string | null = null
 let bookRecorderPath: string | null = null
+let recorderPreviewPath: string | null = null
 let bookRecorderBuffer: OrderBookSnapshot[] = []
 let bookRecorderInflight: Promise<void> | null = null
 let bookRecorderCount = 0
@@ -301,7 +302,11 @@ function shutdown(exitCode: number): void {
   if (recorder !== null) {
     const r = recorder
     const bookPath = bookRecorderPath
+    const previewPath = recorderPreviewPath
     recorder = null
+    if (previewPath !== null) {
+      try { writeRecordingPreview(previewPath) } catch (err) { logFatal("recording preview on shutdown", err) }
+    }
     r.close().catch((err) => logFatal("recorder.close on shutdown", err))
     flushBookRecorder().catch((err) => logFatal("bookRecorder.close on shutdown", err))
     bookRecorderPath = bookPath
@@ -327,6 +332,7 @@ async function toggleRecording(): Promise<void> {
     recorderPath = paths.tickPath
     recorderManifestPath = paths.manifestPath
     bookRecorderPath = paths.bookPath
+    recorderPreviewPath = paths.previewPath
     bookRecorderBuffer = []
     bookRecorderCount = 0
     try {
@@ -336,6 +342,7 @@ async function toggleRecording(): Promise<void> {
         tickPath: "recording.jsonl",
         bookPath: "recording.book.jsonl",
         tsIndexPath: "recording.jsonl.tsidx",
+        previewPath: "preview.png",
         symbol: "DEMO",
       })
       recorder = await TapeStore.open(recorderPath, {
@@ -349,6 +356,7 @@ async function toggleRecording(): Promise<void> {
       recorderPath = null
       recorderManifestPath = null
       bookRecorderPath = null
+      recorderPreviewPath = null
       bookRecorderBuffer = []
     }
   } else {
@@ -356,15 +364,20 @@ async function toggleRecording(): Promise<void> {
     const path = recorderPath
     const manifestPath = recorderManifestPath
     const bookPath = bookRecorderPath
+    const previewPath = recorderPreviewPath
     recorder = null
     recorderPath = null
     recorderManifestPath = null
     bookRecorderPath = null
+    recorderPreviewPath = null
     try {
       // Capture count BEFORE close — count() includes buffered ticks
       // that close() will flush, so the returned number is exactly
       // what ends up on disk.
       const count = await r.count()
+      if (previewPath !== null) {
+        writeRecordingPreview(previewPath)
+      }
       await flushBookRecorder(bookPath)
       await r.close()
       flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${manifestPath ?? path}`, DESK_THEMES[themeIdx]!.candle.bull)
@@ -373,6 +386,12 @@ async function toggleRecording(): Promise<void> {
     }
   }
   refreshLabels()
+}
+
+function writeRecordingPreview(path: string): void {
+  const frame = captureFrame(renderer.currentRenderBuffer)
+  const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
+  writeFileSync(path, png)
 }
 
 function recordBookSnapshot(snapshot: OrderBookSnapshot): void {

@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. OptionChain polish: split-pane per-side summary detail
 4. Recording polish: migrate old flat artefacts into session folders
-5. Replay list polish: show duration / tick count metadata
+5. Replay list polish: surface preview-path presence and dimensions
 
 ## Recent (≤5)
 
+- CP44: Recording stop writes session `preview.png`
 - CP43: Replay `--list` shows recent recording sessions
 - CP42: Replay `--latest` loads newest recording session
 - CP41: Portable relative manifest paths for recording sessions
 - CP40: OptionChain split calls/puts demo panes
-- CP39: OptionChain selection marker, Greeks summary, demo
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,52 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 44 — Recording preview screenshot
+
+**Trigger**
+
+Recording sessions now package replay files cleanly, but there is no visual
+hint for "what was this session?" The next picker/list UI needs a stable
+preview artifact instead of asking humans to infer from timestamps.
+
+**What landed**
+
+- Desk recordings include `previewPath: "preview.png"` in the session
+  manifest.
+- Stopping a recording writes `preview.png` into the same session folder by
+  capturing the current terminal frame and rendering it as PNG.
+- Quit-while-recording also attempts the same preview capture before
+  teardown.
+- Replay session metadata resolves `previewPath` relative to the manifest,
+  matching tick/book/index portability.
+
+**Hurdles / notes**
+
+- The preview is captured before the title flash changes to the "recorded"
+  message, so it represents the live chart state rather than the stop
+  notification.
+- Screenshot capture remains best-effort on shutdown. Explicit stop will
+  surface errors through the existing fatal logger because the user is still
+  in the app.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers packaged preview path derivation and
+  relative manifest resolution.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 12 pass, 0 fail,
+  18 expect() calls.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 426 pass, 0 fail, 109 snapshots,
+  35 777 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

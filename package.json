@@ -65,7 +65,9 @@
     "typecheck": "tsc --noEmit",
     "bench": "bun bench/index.ts",
     "demo": "bun demos/desk.ts",
-    "demo:chart": "bun demos/chart.ts",
+    "d:chart": "bun demos/chart.ts",
+    "d:options": "bun demos/options.ts",
+    "d:replay": "bun demos/replay.ts --latest",
     "clean": "rm -rf dist"
   },
   "peerDependencies": {

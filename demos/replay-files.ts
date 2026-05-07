@@ -12,6 +12,7 @@ export interface RecordingManifest {
   readonly tickPath: string
   readonly bookPath?: string
   readonly tsIndexPath?: string
+  readonly previewPath?: string
   readonly symbol?: string
 }
 
@@ -20,6 +21,7 @@ export interface ReplayTarget {
   readonly manifestPath?: string
   readonly bookPath?: string
   readonly tsIndexPath?: string
+  readonly previewPath?: string
 }
 
 export interface RecordingSessionPaths {
@@ -28,6 +30,7 @@ export interface RecordingSessionPaths {
   readonly tickPath: string
   readonly bookPath: string
   readonly tsIndexPath: string
+  readonly previewPath: string
 }
 
 export interface RecordingSessionInfo extends ReplayTarget {
@@ -69,6 +72,7 @@ export function recordingPathsForSessionDir(sessionDir: string): RecordingSessio
     tickPath,
     bookPath: bookPathForTickPath(tickPath),
     tsIndexPath: tsIndexPathForTickPath(tickPath),
+    previewPath: join(sessionDir, "preview.png"),
   }
 }
 
@@ -185,6 +189,7 @@ function readReplayManifest(path: string): ReplayTarget {
     manifestPath: path,
     ...(parsed.bookPath !== undefined ? { bookPath: resolveManifestPath(path, parsed.bookPath) } : {}),
     ...(parsed.tsIndexPath !== undefined ? { tsIndexPath: resolveManifestPath(path, parsed.tsIndexPath) } : {}),
+    ...(parsed.previewPath !== undefined ? { previewPath: resolveManifestPath(path, parsed.previewPath) } : {}),
   }
 }
 
@@ -223,6 +228,7 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
     mtimeMs: mtimeFor(manifestPath) ?? mtimeFor(sessionDir) ?? 0,
     ...(target.bookPath !== undefined ? { bookPath: target.bookPath } : {}),
     ...(target.tsIndexPath !== undefined ? { tsIndexPath: target.tsIndexPath } : {}),
+    ...(target.previewPath !== undefined ? { previewPath: target.previewPath } : {}),
     ...(manifest.symbol !== undefined ? { symbol: manifest.symbol } : {}),
   }
 }
@@ -262,6 +268,7 @@ function isRecordingManifest(value: unknown): value is RecordingManifest {
     typeof m.tickPath === "string" &&
     (m.bookPath === undefined || typeof m.bookPath === "string") &&
     (m.tsIndexPath === undefined || typeof m.tsIndexPath === "string") &&
+    (m.previewPath === undefined || typeof m.previewPath === "string") &&
     (m.symbol === undefined || typeof m.symbol === "string")
 }
 
