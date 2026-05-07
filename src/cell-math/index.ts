@@ -1,6 +1,9 @@
 export { candleCells, type CandleStyle, type CandleCellsOptions } from "./candle.ts"
 export { sparkCells } from "./spark.ts"
-export { horizontalBarCells, depthLadderCells, type DepthTheme } from "./depth.ts"
+export {
+  horizontalBarCells, depthLadderCells, transformDepthLevels,
+  type DepthTheme, type DepthViewMode, type DepthTransformOptions,
+} from "./depth.ts"
 export { priceToRow, validateScale, autoScale } from "./scale.ts"
 export { verticalFill, horizontalFill, verticalWick } from "./sv-builders.ts"
 export { yAxisTicks, autoPrecision, type YAxisTick, type YAxisOptions } from "./y-axis.ts"

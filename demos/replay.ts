@@ -19,6 +19,8 @@
  *   p              pause / resume
  *   < / >          slower / faster (halves / doubles speed)
  *   f              cycle FPS warning threshold
+ *   d              toggle depth mode (per-level ↔ cumulative)
+ *   g              cycle depth price grouping (raw / 0.01 / 0.1 / 1)
  *   r              restart playback from the beginning
  *   s              save current frame as PNG into screenshots/
  */
@@ -36,6 +38,12 @@ import {
   applyDemoTheme,
   formatPatternTag,
 } from "./demo-layout.ts"
+import {
+  DEPTH_PRICE_GROUPS,
+  DEPTH_VIEW_MODES,
+  formatDepthPriceGroup,
+  formatDepthViewMode,
+} from "./depth-controls.ts"
 import {
   captureFrame, renderFrameToPng,
   classify,
@@ -113,6 +121,8 @@ let speed = args.fast ? Infinity : args.speed
 let cursor = 0 // index into ticks[]
 let lastPattern: PatternMatch | null = null
 let fpsWarnIdx = 1 // 30 FPS
+let depthViewModeIdx = 0
+let depthPriceGroupIdx = 0
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -154,16 +164,20 @@ function refreshLabels(): void {
   const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
   const progress = `${cursor}/${ticks.length}`
   const fileTag = basename(args.path)
+  const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
+  const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${styleBadge}${speedBadge} · warn=${fpsWarn} FPS${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${styleBadge}${speedBadge} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title
-  help.content = "q quit · t theme · b box · p pause · < > speed · f fps · r restart · s save"
+  help.content = "q quit · t theme · b box · p pause · < > speed · f fps · d depth · g group · r restart · s save"
   help.fg = t.help
 }
 
 applyTheme()
+book.setViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
+book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
 
 // ─── Synthetic book derived from playback ──────────────────────────────────
 //
@@ -327,6 +341,16 @@ renderer.keyInput.on("keypress", (event) => {
     case "f":
       fpsWarnIdx = cyclePresetIndex(FPS_WARN_PRESETS.length, fpsWarnIdx)
       perfHud.setWarnFps(FPS_WARN_PRESETS[fpsWarnIdx]!)
+      refreshLabels()
+      return
+    case "d":
+      depthViewModeIdx = cyclePresetIndex(DEPTH_VIEW_MODES.length, depthViewModeIdx)
+      book.setViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
+      refreshLabels()
+      return
+    case "g":
+      depthPriceGroupIdx = cyclePresetIndex(DEPTH_PRICE_GROUPS.length, depthPriceGroupIdx)
+      book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
       refreshLabels()
       return
     case "r":

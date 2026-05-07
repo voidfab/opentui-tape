@@ -55,3 +55,15 @@ exports[`OrderBook visual labels off — bars only 1`] = `
 ██████████          
 "
 `;
+
+exports[`OrderBook visual cumulative depth with price grouping 1`] = `
+"
+100.30 █████████████████            15
+100.20 █████▊                        5
+100.10 ██▎                           2
+────── spread 0.11 (mid 100.04) ──────
+ 99.90 █████████████▌               12
+ 99.80 ██████████████████████████   23
+                                      
+"
+`;

@@ -129,4 +129,30 @@ describe("OrderBook visual", () => {
     })
     expect(frame).toMatchSnapshot()
   })
+
+  test("cumulative depth with price grouping", async () => {
+    const asks: DepthLevel[] = [
+      { price: 100.24, size: 6, side: "ask" },
+      { price: 100.21, size: 4, side: "ask" },
+      { price: 100.11, size: 3, side: "ask" },
+      { price: 100.10, size: 2, side: "ask" },
+    ]
+    const bids: DepthLevel[] = [
+      { price: 99.99, size: 5, side: "bid" },
+      { price: 99.91, size: 7, side: "bid" },
+      { price: 99.89, size: 11, side: "bid" },
+    ]
+    const frame = await renderToFrame(38, 7, (ctx, root) => {
+      const ob = new OrderBook(ctx, {
+        width: 38, height: 7,
+        asks, bids,
+        viewMode: "cumulativeFromMid",
+        priceGroup: 0.1,
+        maxSize: 23,
+      })
+      root.add(ob)
+      return ob
+    })
+    expect(frame).toMatchSnapshot()
+  })
 })

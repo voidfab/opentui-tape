@@ -27,6 +27,8 @@
  *   i              cycle bar interval (250 / 500 / 1000 ms)
  *   [ / ]          lower / raise target TPS
  *   f              cycle FPS warning threshold
+ *   d              toggle depth mode (per-level ↔ cumulative)
+ *   g              cycle depth price grouping (raw / 0.01 / 0.1 / 1)
  *   r              reset panels and replay the current seed
  *   c              toggle tape-store recording → screenshots/tape-{seed}-{ts}.jsonl
  *   + / -          adjust order book maxSize (auto by default)
@@ -52,6 +54,12 @@ import {
   applyDemoTheme,
   formatPatternTag,
 } from "./demo-layout.ts"
+import {
+  DEPTH_PRICE_GROUPS,
+  DEPTH_VIEW_MODES,
+  formatDepthPriceGroup,
+  formatDepthViewMode,
+} from "./depth-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -127,6 +135,8 @@ let candleStyle: CandleStyle = "block"
 let lastPattern: PatternMatch | null = null
 let tickIntervalIdx = 2 // 50 ms = 20 target TPS
 let fpsWarnIdx = 1 // 30 FPS
+let depthViewModeIdx = 0
+let depthPriceGroupIdx = 0
 
 // Recording state. Hoisted alongside the mode flags so refreshLabels
 // (called from applyTheme during init) can dereference them without a
@@ -151,7 +161,9 @@ function refreshLabels(): void {
   const seedTag = ` · seed=0x${SEED_TABLE[seedIdx]!.toString(16).toUpperCase()}`
   const targetTps = formatTargetTps(LIVE_TICK_INTERVAL_PRESETS_MS[tickIntervalIdx]!)
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
-  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · target=${targetTps} TPS · warn=${fpsWarn} FPS · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
+  const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
+  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -162,11 +174,13 @@ function refreshLabels(): void {
   } else {
     title.fg = t.title
   }
-  help.content = "q quit · t theme · b box · n seed · i interval · [] tps · f fps · r reset · c rec · +/- maxSize · p pause · s save"
+  help.content = "q quit · t theme · b box · n seed · i interval · [] tps · f fps · d depth · g group · r reset · c rec · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
 
 applyTheme()
+book.setViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
+book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
 
 // ─── Synthetic stream (seeded — deterministic given a seed) ────────────────
 
@@ -462,6 +476,18 @@ renderer.keyInput.on("keypress", (event) => {
     case "f":
       fpsWarnIdx = cyclePresetIndex(FPS_WARN_PRESETS.length, fpsWarnIdx)
       perfHud.setWarnFps(FPS_WARN_PRESETS[fpsWarnIdx]!)
+      refreshLabels()
+      return
+
+    case "d":
+      depthViewModeIdx = cyclePresetIndex(DEPTH_VIEW_MODES.length, depthViewModeIdx)
+      book.setViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
+      refreshLabels()
+      return
+
+    case "g":
+      depthPriceGroupIdx = cyclePresetIndex(DEPTH_PRICE_GROUPS.length, depthPriceGroupIdx)
+      book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
       refreshLabels()
       return
 

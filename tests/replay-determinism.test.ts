@@ -175,6 +175,22 @@ describe("syntheticBookEvolver", () => {
       for (const l of bids) expect(l.size).toBeGreaterThanOrEqual(1)
     }
   })
+
+  test("default depth shape puts more resting liquidity away from mid", () => {
+    const evolver = syntheticBookEvolver({
+      seed: 1,
+      depth: 5,
+      noise: 0,
+      meanReversion: 1,
+    })
+    const { asks, bids } = evolver.next(100)
+
+    // Asks render highest-price first, so the farthest ask is first and
+    // the nearest ask is last. Bids render best-first, so the farthest
+    // bid is last.
+    expect(asks[0]!.size).toBeGreaterThan(asks[asks.length - 1]!.size)
+    expect(bids[bids.length - 1]!.size).toBeGreaterThan(bids[0]!.size)
+  })
 })
 
 describe("Candle replay determinism", () => {

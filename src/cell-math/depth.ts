@@ -15,6 +15,87 @@ export interface DepthTheme {
   readonly bg: RGBA
 }
 
+export type DepthViewMode = "level" | "cumulativeFromMid"
+
+export interface DepthTransformOptions {
+  /** Per-price-level bars, or cumulative liquidity from spread outward. */
+  readonly mode?: DepthViewMode
+  /** Optional price bucket size. Asks round up, bids round down. */
+  readonly priceGroup?: number | null
+}
+
+/**
+ * Normalize book levels before rendering. The function preserves the
+ * OrderBook display contract: asks are highest-price first, bids are
+ * highest-price first. In cumulative mode, sizes accumulate away from
+ * the midpoint/spread so farther rows include all nearer liquidity.
+ */
+export function transformDepthLevels(
+  levels: ReadonlyArray<DepthLevel>,
+  options: DepthTransformOptions = {},
+): DepthLevel[] {
+  const grouped = groupDepthLevels(levels, options.priceGroup ?? null)
+  if ((options.mode ?? "level") === "level") return grouped
+  return cumulativeFromMid(grouped)
+}
+
+function groupDepthLevels(levels: ReadonlyArray<DepthLevel>, priceGroup: number | null): DepthLevel[] {
+  const validGroup = Number.isFinite(priceGroup) && priceGroup !== null && priceGroup > 0
+    ? priceGroup
+    : null
+  if (validGroup === null) {
+    return levels.filter(isFiniteLevel).map(level => ({ ...level }))
+  }
+
+  const buckets = new Map<string, DepthLevel>()
+  for (const level of levels) {
+    if (!isFiniteLevel(level)) continue
+    const price = bucketPrice(level.price, validGroup, level.side)
+    const key = `${level.side}:${price}`
+    const existing = buckets.get(key)
+    if (existing) {
+      buckets.set(key, { ...existing, size: existing.size + level.size })
+    } else {
+      buckets.set(key, { price, size: level.size, side: level.side })
+    }
+  }
+
+  return [...buckets.values()].sort((a, b) => {
+    if (a.side !== b.side) return a.side === "ask" ? -1 : 1
+    return b.price - a.price
+  })
+}
+
+function cumulativeFromMid(levels: ReadonlyArray<DepthLevel>): DepthLevel[] {
+  if (levels.length === 0) return []
+  const side = levels[0]!.side
+  const inMidOutOrder = side === "ask" ? [...levels].reverse() : [...levels]
+  let running = 0
+  const cumulative = inMidOutOrder.map(level => {
+    running += level.size
+    return { ...level, size: running }
+  })
+  return side === "ask" ? cumulative.reverse() : cumulative
+}
+
+function bucketPrice(price: number, group: number, side: DepthLevel["side"]): number {
+  const scaled = price / group
+  const bucket = side === "ask" ? Math.ceil(scaled - 1e-9) : Math.floor(scaled + 1e-9)
+  return normalizePrice(bucket * group)
+}
+
+function normalizePrice(value: number): number {
+  return Math.round(value * 1e8) / 1e8
+}
+
+function isFiniteLevel(level: DepthLevel | undefined): level is DepthLevel {
+  return level !== undefined
+    && Number.isFinite(level.price)
+    && Number.isFinite(level.size)
+    && level.size > 0
+    && (level.side === "ask" || level.side === "bid")
+}
+
 /**
  * Yield CellOps for a horizontal depth bar of fractional `length` cells
  * starting at `(rect.x, row)`. Length is in **cells**, not source units.

@@ -1,8 +1,12 @@
 import type { OptimizedBuffer, RenderContext } from "@opentui/core"
 import { Renderable, type RenderableOptions } from "@opentui/core"
 import type { DepthLevel } from "../types.ts"
-import type { DepthTheme } from "../cell-math/depth.ts"
-import { depthLadderCells } from "../cell-math/depth.ts"
+import {
+  depthLadderCells,
+  transformDepthLevels,
+  type DepthTheme,
+  type DepthViewMode,
+} from "../cell-math/depth.ts"
 import { drawShapeCells } from "../draw.ts"
 import { DEPTH } from "../charsets/index.ts"
 import { defaultDepthTheme } from "../themes/index.ts"
@@ -16,6 +20,10 @@ export interface DepthLadderOptions extends RenderableOptions<DepthLadderRendera
    * `setLevels` call.
    */
   maxSize?: number
+  /** Depth transform mode. Default "level". */
+  viewMode?: DepthViewMode
+  /** Optional price bucket size; pass null/omit for raw levels. */
+  priceGroup?: number | null
   theme?: Partial<DepthTheme>
 }
 
@@ -30,12 +38,16 @@ export interface DepthLadderOptions extends RenderableOptions<DepthLadderRendera
 export class DepthLadderRenderable extends Renderable {
   private levels: DepthLevel[]
   private explicitMax: number | null
+  private viewMode: DepthViewMode
+  private priceGroup: number | null
   private theme: DepthTheme
 
   constructor(ctx: RenderContext, options: DepthLadderOptions) {
     super(ctx, options)
     this.levels = options.levels ? [...options.levels] : []
     this.explicitMax = options.maxSize ?? null
+    this.viewMode = options.viewMode ?? "level"
+    this.priceGroup = options.priceGroup ?? null
     this.theme = {
       ...defaultDepthTheme(),
       ...(options.theme ?? {}),
@@ -49,6 +61,16 @@ export class DepthLadderRenderable extends Renderable {
 
   setMaxSize(maxSize: number | null): void {
     this.explicitMax = maxSize
+    this.requestRender()
+  }
+
+  setViewMode(mode: DepthViewMode): void {
+    this.viewMode = mode
+    this.requestRender()
+  }
+
+  setPriceGroup(priceGroup: number | null): void {
+    this.priceGroup = priceGroup
     this.requestRender()
   }
 
@@ -67,12 +89,16 @@ export class DepthLadderRenderable extends Renderable {
 
     if (this.levels.length === 0) return
 
-    const maxSize = this.explicitMax ?? deriveMax(this.levels)
+    const levels = transformDepthLevels(this.levels, {
+      mode: this.viewMode,
+      priceGroup: this.priceGroup,
+    })
+    const maxSize = this.explicitMax ?? deriveMax(levels)
     if (maxSize <= 0) return
 
     drawShapeCells(
       buffer,
-      depthLadderCells(this.levels, maxSize, { x: this.x, y: this.y, width, height }, this.theme),
+      depthLadderCells(levels, maxSize, { x: this.x, y: this.y, width, height }, this.theme),
       DEPTH,
     )
   }

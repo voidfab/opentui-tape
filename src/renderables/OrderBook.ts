@@ -1,7 +1,12 @@
 import type { OptimizedBuffer, RenderContext } from "@opentui/core"
 import { Renderable, type RenderableOptions, RGBA } from "@opentui/core"
 import type { DepthLevel } from "../types.ts"
-import { depthLadderCells, type DepthTheme } from "../cell-math/depth.ts"
+import {
+  depthLadderCells,
+  transformDepthLevels,
+  type DepthTheme,
+  type DepthViewMode,
+} from "../cell-math/depth.ts"
 import { drawShapeCells } from "../draw.ts"
 import { DEPTH } from "../charsets/index.ts"
 import { defaultDepthTheme } from "../themes/index.ts"
@@ -40,6 +45,10 @@ export interface OrderBookOptions extends RenderableOptions<OrderBookRenderable>
   bids?: ReadonlyArray<DepthLevel>
   /** Max size for bar scaling. If omitted, auto-derived from both sides. */
   maxSize?: number
+  /** Depth transform mode. Default "level". */
+  viewMode?: DepthViewMode
+  /** Optional price bucket size; pass null/omit for raw levels. */
+  priceGroup?: number | null
   /** Decimals for price labels. Default 2. */
   pricePrecision?: number
   /** Show the spread/mid separator row between asks and bids. Default true. */
@@ -80,6 +89,8 @@ export class OrderBookRenderable extends Renderable {
   private asks: DepthLevel[]
   private bids: DepthLevel[]
   private explicitMax: number | null
+  private viewMode: DepthViewMode
+  private priceGroup: number | null
   private pricePrecision: number
   private showSpread: boolean
   private showPriceLabels: boolean
@@ -91,6 +102,8 @@ export class OrderBookRenderable extends Renderable {
     this.asks = options.asks ? [...options.asks] : []
     this.bids = options.bids ? [...options.bids] : []
     this.explicitMax = options.maxSize ?? null
+    this.viewMode = options.viewMode ?? "level"
+    this.priceGroup = options.priceGroup ?? null
     this.pricePrecision = clampInt(options.pricePrecision ?? 2, 0, 8)
     this.showSpread = options.showSpread ?? true
     this.showPriceLabels = options.showPriceLabels ?? true
@@ -118,6 +131,16 @@ export class OrderBookRenderable extends Renderable {
   /** Override max bar scale; pass `null` to auto-derive. */
   setMaxSize(maxSize: number | null): void {
     this.explicitMax = maxSize
+    this.requestRender()
+  }
+
+  setViewMode(mode: DepthViewMode): void {
+    this.viewMode = mode
+    this.requestRender()
+  }
+
+  setPriceGroup(priceGroup: number | null): void {
+    this.priceGroup = priceGroup
     this.requestRender()
   }
 
@@ -155,22 +178,31 @@ export class OrderBookRenderable extends Renderable {
     buffer.fillRect(this.x, this.y, width, height, this.theme.bg)
 
     const layout = computeLayout(height, this.showSpread)
+    const asks = transformDepthLevels(this.asks, {
+      mode: this.viewMode,
+      priceGroup: this.priceGroup,
+    })
+    const bids = transformDepthLevels(this.bids, {
+      mode: this.viewMode,
+      priceGroup: this.priceGroup,
+    })
+    const maxTransformedSize = maxAbsSize(asks, bids)
     const labels = computeLabelWidths(
       this.pricePrecision,
       this.showPriceLabels,
       this.showSizeLabels,
-      maxAbsSize(this.asks, this.bids),
+      maxTransformedSize,
     )
 
     const barX = this.x + labels.priceWidth + (labels.priceWidth > 0 ? 1 : 0)
     const sizeX = this.x + width - labels.sizeWidth
     const barWidth = Math.max(0, sizeX - (labels.sizeWidth > 0 ? 1 : 0) - barX)
 
-    const maxSize = this.explicitMax ?? maxAbsSize(this.asks, this.bids)
+    const maxSize = this.explicitMax ?? maxTransformedSize
 
     // ── Asks section (top → bottom = highest → best) ────────────────────
-    if (layout.asksRows > 0 && this.asks.length > 0) {
-      const visibleAsks = sliceBottom(this.asks, layout.asksRows)
+    if (layout.asksRows > 0 && asks.length > 0) {
+      const visibleAsks = sliceBottom(asks, layout.asksRows)
       this.renderSide(
         buffer,
         visibleAsks,
@@ -189,8 +221,8 @@ export class OrderBookRenderable extends Renderable {
     }
 
     // ── Bids section (top → bottom = best → lowest) ─────────────────────
-    if (layout.bidsRows > 0 && this.bids.length > 0) {
-      const visibleBids = this.bids.slice(0, layout.bidsRows)
+    if (layout.bidsRows > 0 && bids.length > 0) {
+      const visibleBids = bids.slice(0, layout.bidsRows)
       this.renderSide(
         buffer,
         visibleBids,

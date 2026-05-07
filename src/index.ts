@@ -14,7 +14,8 @@ export { CANDLE, CANDLE_BOX, SPARK, DEPTH } from "./charsets/index.ts"
 export {
   candleCells, type CandleStyle, type CandleCellsOptions,
   sparkCells,
-  horizontalBarCells, depthLadderCells, type DepthTheme,
+  horizontalBarCells, depthLadderCells, transformDepthLevels,
+  type DepthTheme, type DepthViewMode, type DepthTransformOptions,
   priceToRow, validateScale, autoScale,
   verticalFill, horizontalFill, verticalWick,
   yAxisTicks, autoPrecision, type YAxisTick, type YAxisOptions,

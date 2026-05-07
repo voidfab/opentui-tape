@@ -7,9 +7,9 @@ export interface SyntheticBookOptions {
   readonly seed: number
   /** Levels per side. Default 5. */
   readonly depth?: number
-  /** Approximate size at the level closest to mid. Default 35. */
+  /** Approximate size at the farthest visible level. Default 35. */
   readonly peakSize?: number
-  /** Exponential decay rate for size vs distance from mid. Default 0.45. */
+  /** Exponential growth rate for size vs distance from mid. Default 0.45. */
   readonly decay?: number
   /** Per-tick additive jitter (uniform in ±noise/2). Default 4. */
   readonly noise?: number
@@ -24,12 +24,12 @@ export interface SyntheticBookOptions {
  * one step and returns the current `{ asks, bids }` snapshot ordered
  * highest-price-first per `OrderBook`'s contract.
  *
- * The state machine: each level i (0..depth-1) targets
- * `peakSize × exp(-decay × i)`. On every `next` call the level's size
- * mean-reverts toward that target by `meanReversion` and adds uniform
- * noise. The result is a book that "breathes" frame-to-frame instead
- * of being a static envelope, while staying anchored to a stable
- * shape — visually realistic, statistically reproducible.
+ * The state machine: each level i (0..depth-1, where 0 is nearest mid)
+ * targets an outward-growing curve. On every `next` call the level's
+ * size mean-reverts toward that target by `meanReversion` and adds
+ * uniform noise. The result is a book that "breathes" frame-to-frame
+ * instead of being a static envelope, while staying anchored to a
+ * stable shape — visually realistic, statistically reproducible.
  *
  * `getState()` exposes a frozen view of internal level sizes for
  * debugging or alternative serialisations; mutate via `next()` only.
@@ -48,12 +48,16 @@ export function syntheticBookEvolver(opts: SyntheticBookOptions): SyntheticBookE
   const tickSize = opts.tickSize ?? 0.05
   const prng = seededPrng(opts.seed)
 
-  const askSizes: number[] = new Array(depth).fill(peakSize)
-  const bidSizes: number[] = new Array(depth).fill(peakSize)
+  const askSizes: number[] = Array.from({ length: depth }, (_, i) => targetSize(i))
+  const bidSizes: number[] = Array.from({ length: depth }, (_, i) => targetSize(i))
+
+  function targetSize(i: number): number {
+    return Math.max(1, peakSize * (1 - Math.exp(-decay * (i + 1))))
+  }
 
   function evolve(side: number[]): void {
     for (let i = 0; i < side.length; i++) {
-      const target = peakSize * Math.exp(-decay * i)
+      const target = targetSize(i)
       const drift = (target - side[i]!) * meanReversion
       const jitter = (prng() - 0.5) * noise
       side[i] = Math.max(1, side[i]! + drift + jitter)

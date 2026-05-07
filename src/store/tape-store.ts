@@ -138,38 +138,39 @@ export class TapeStore {
    * the same write through to completion without duplicating it.
    */
   async flush(): Promise<void> {
-    if (this.inflight) {
-      // Wait for the running flush, then check whether new data
-      // accumulated and re-flush if so. The loop terminates because
-      // `write` is the only data source and tests assume the caller
-      // stops writing before their final await.
-      await this.inflight
-      if (this.buffer.length === 0) return
-    }
-    if (this.buffer.length === 0) return
-    if (this.timer !== null) {
-      clearTimeout(this.timer)
-      this.timer = null
-    }
-
-    const pending = this.buffer
-    this.buffer = []
-    const data = encodeTicksJsonl(pending)
-
-    this.inflight = (async () => {
-      try {
-        await appendFile(this.path, data)
-      } catch (err) {
-        // Restore the buffered ticks so callers can retry. Order is
-        // preserved: failed batch goes back at the front, ahead of
-        // anything written during our await.
-        this.buffer = pending.concat(this.buffer)
-        throw err
-      } finally {
-        this.inflight = null
+    for (;;) {
+      if (this.inflight) {
+        // Wait for whichever flush currently owns the file append, then
+        // loop: another waiter may have started the next append before
+        // this caller resumed.
+        await this.inflight
+        continue
       }
-    })()
-    await this.inflight
+      if (this.buffer.length === 0) return
+      if (this.timer !== null) {
+        clearTimeout(this.timer)
+        this.timer = null
+      }
+
+      const pending = this.buffer
+      this.buffer = []
+      const data = encodeTicksJsonl(pending)
+
+      this.inflight = (async () => {
+        try {
+          await appendFile(this.path, data)
+        } catch (err) {
+          // Restore the buffered ticks so callers can retry. Order is
+          // preserved: failed batch goes back at the front, ahead of
+          // anything written during our await.
+          this.buffer = pending.concat(this.buffer)
+          throw err
+        } finally {
+          this.inflight = null
+        }
+      })()
+      await this.inflight
+    }
   }
 
   /**

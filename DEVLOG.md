@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Depth v2: realistic spread, cumulative view, price grouping
-2. Live price overlay: dotted line + right-edge price pill
-3. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
-4. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-5. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+1. Live price overlay: dotted line + right-edge price pill
+2. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
+3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+5. Depth polish: book-stream recording + crossed-book guardrails
 
 ## Recent (≤5)
 
+- CP28: Depth v2 with cumulative view, grouping, outward synthetic book
 - CP27: Shared demo layout/theme module for desk + replay
 - CP26: Heatmap cell-math + renderable for palette-driven grids
 - CP25: Demo controls for target TPS + FPS warning threshold
 - CP24: PerfMonitor + PerfHud wired into live/replay demos
-- CP23: replay.ts demo + record/replay render-equivalence integration test
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,80 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 28 — Depth v2
+
+**Trigger**
+
+User noticed the depth chart read backwards for market-maker style books:
+resting liquidity was visually fattest near the midpoint, while real books
+often fan more size outward from the spread. The same thread asked for a
+future split between per-level depth and cumulative liquidity from midpoint,
+plus price-level grouping (`0.01`, `0.1`, `1`).
+
+**What landed**
+
+- Added `transformDepthLevels(...)` as pure cell-math plumbing with two
+  modes:
+  - `level` — one bar per price bucket.
+  - `cumulativeFromMid` — aggregate liquidity as distance increases away
+    from the spread.
+- Added optional price grouping. Asks round up and bids round down, so a
+  coarse bucket never improves the displayed quote.
+- `OrderBook` and `DepthLadder` now accept `viewMode` and `priceGroup`,
+  plus setters for live controls.
+- `desk.ts` and `replay.ts` both gained hotkeys:
+  - `d` toggles `level` / `cum`.
+  - `g` cycles `raw` / `0.01` / `0.1` / `1`.
+- The synthetic L2 book now grows outward from the midpoint rather than
+  decaying outward. That intentionally changed the long replay order-book
+  visual snapshot.
+- Full-suite verification exposed a real TapeStore close race in the
+  synchronous `write(...)` threshold path. `flush()` now loops across
+  chained in-flight appends so `close()` waits for every queued batch.
+
+**Hurdles / notes**
+
+- The transform runs before visible-row slicing. That means cumulative ask
+  sizes remain correct even when the order book can only show the best N ask
+  buckets.
+- Spread text still reports the raw best bid/ask rather than grouped
+  buckets. That felt right for now: grouping is a display transform, while
+  the spread is market state.
+- A future book-stream checkpoint should decide whether crossed/invalid
+  books are rejected before rendering or surfaced as a visible warning row.
+
+**Tests**
+
+- `tests/depth-transform.test.ts` covers finite filtering, ask/bid bucket
+  direction, cumulative ask/bid math, and group-before-cumulative behavior.
+- `tests/replay-determinism.test.ts` gained an outward-liquidity assertion
+  for `syntheticBookEvolver`.
+- `tests/visual/order-book.visual.test.ts` gained a cumulative+grouped
+  OrderBook snapshot.
+- `tests/visual/replay.visual.test.ts` snapshot updated for the intentional
+  synthetic book profile change.
+- `tests/tape-store.test.ts` gained a regression test for queued threshold
+  flushes from a tight synchronous write loop.
+
+**Verification**
+
+- Targeted: `bun test tests/depth-transform.test.ts
+  tests/replay-determinism.test.ts` → 21 pass, 0 fail,
+  35 027 expect() calls.
+- Targeted: `bun test tests/visual/order-book.visual.test.ts -u` →
+  6 pass, 0 fail.
+- Targeted: `bun test tests/visual/replay.visual.test.ts -u` →
+  3 pass, 0 fail.
+- Targeted: `bun test tests/tape-store.test.ts --test-name-pattern
+  "queued threshold|seeded stream"` → 2 pass, 0 fail.
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/` → 383 pass, 0 fail,
+  99 snapshots, 35 675 expect() calls.
+- `bun run build` → build complete; 41 source files, 10 JS artefacts,
+  34 declaration files rewritten.
 
 ---
 

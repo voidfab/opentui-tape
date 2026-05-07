@@ -117,6 +117,18 @@ describe("TapeStore — round-trip durability", () => {
     await store.close()
     expect(await loadTicksJsonl(path)).toEqual(ticks)
   })
+
+  test("close waits for queued threshold flushes from a synchronous write loop", async () => {
+    const path = tmpPath("close-waits-queued-flushes")
+    const ticks = collect(syntheticTicks({ seed: 9 }), 1000)
+    const store = await TapeStore.open(path, {
+      flushThreshold: 250,
+      flushIntervalMs: 0,
+    })
+    for (const tick of ticks) store.write(tick)
+    await store.close()
+    expect(await loadTicksJsonl(path)).toEqual(ticks)
+  })
 })
 
 describe("TapeStore — buffering semantics", () => {
