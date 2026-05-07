@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, type Dirent } from "node:fs"
 import { dirname, isAbsolute, join } from "node:path"
 import type { OrderBookSnapshot } from "../src/index.ts"
 
@@ -62,6 +62,38 @@ export function recordingPathsForSessionDir(sessionDir: string): RecordingSessio
     bookPath: bookPathForTickPath(tickPath),
     tsIndexPath: tsIndexPathForTickPath(tickPath),
   }
+}
+
+export function findLatestRecordingSession(rootDir: string): string | null {
+  if (existsSync(recordingPathsForSessionDir(rootDir).manifestPath)) {
+    return rootDir
+  }
+
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(rootDir, { withFileTypes: true })
+  } catch {
+    return null
+  }
+
+  let latest: { path: string, mtimeMs: number } | null = null
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const path = join(rootDir, entry.name)
+    const manifestPath = recordingPathsForSessionDir(path).manifestPath
+    if (!existsSync(manifestPath)) continue
+
+    const mtimeMs = mtimeFor(manifestPath) ?? mtimeFor(path) ?? 0
+    if (
+      latest === null ||
+      mtimeMs > latest.mtimeMs ||
+      (mtimeMs === latest.mtimeMs && path > latest.path)
+    ) {
+      latest = { path, mtimeMs }
+    }
+  }
+
+  return latest?.path ?? null
 }
 
 export function writeRecordingManifest(
@@ -178,6 +210,14 @@ function isDirectory(path: string): boolean {
     return statSync(path).isDirectory()
   } catch {
     return false
+  }
+}
+
+function mtimeFor(path: string): number | null {
+  try {
+    return statSync(path).mtimeMs
+  } catch {
+    return null
   }
 }
 

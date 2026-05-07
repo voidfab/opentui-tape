@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. tape-store polish: stale-lock recovery + index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
-3. Demo navigation: quick-load newest recording session
-4. OptionChain polish: split-pane per-side summary detail
-5. Recording polish: migrate old flat artefacts into session folders
+3. OptionChain polish: split-pane per-side summary detail
+4. Recording polish: migrate old flat artefacts into session folders
+5. Demo navigation: recent-session picker
 
 ## Recent (≤5)
 
+- CP42: Replay `--latest` loads newest recording session
 - CP41: Portable relative manifest paths for recording sessions
 - CP40: OptionChain split calls/puts demo panes
 - CP39: OptionChain selection marker, Greeks summary, demo
 - CP38: True demo timeframe rebuild via tick→OHLC aggregation
-- CP37: Recording session folders + directory replay target
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,55 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 42 — Replay latest recording session
+
+**Trigger**
+
+After packaging recordings as session directories, replay still required
+copying a full path from `screenshots/`. The fast path during demo review is:
+record, stop, replay newest.
+
+**What landed**
+
+- `bun run demos/replay.ts --latest` resolves the newest recording session
+  under `screenshots/`.
+- `TAPE_SCREENSHOT_DIR=/path` scopes `--latest` for tests or alternate
+  capture roots.
+- The finder also accepts a root that is itself a session directory, so
+  scripted callers can be permissive.
+- Session selection is based on manifest mtime, with path-name tie-breaks
+  for deterministic behavior.
+
+**Hurdles / notes**
+
+- This intentionally ignores old flat `.jsonl` artefacts for now. CP37+
+  sessions have enough metadata to be unambiguous; old-file migration stays
+  separate from quick demo navigation.
+- A richer picker could show the last few sessions, but `--latest` solves
+  the common record/replay loop without adding terminal UI state.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers newest-session discovery from a
+  screenshots-style root.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 11 pass, 0 fail,
+  17 expect() calls.
+- Smoke: generated old/new temp sessions, then ran
+  `TAPE_SCREENSHOT_DIR=/tmp/opentui-tape-cp42-latest bun run
+  demos/replay.ts --latest --speed=4` under a 2-second timeout →
+  expected exit 124, no replay error log.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 425 pass, 0 fail, 109 snapshots,
+  35 776 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

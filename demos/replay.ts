@@ -5,6 +5,7 @@
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T.../recording.tape.json
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...jsonl
+ *   bun run demos/replay.ts --latest    # newest session in screenshots/
  *   bun run demos/replay.ts <path> --fast      # max-speed (no sleeping)
  *   bun run demos/replay.ts <path> --speed=4   # 4x wall-clock
  *
@@ -47,6 +48,7 @@ import {
   formatDepthViewMode,
 } from "./depth-controls.ts"
 import {
+  findLatestRecordingSession,
   ReplayInputError,
   resolveReplayTarget,
   validateReplayBookSnapshots,
@@ -82,17 +84,20 @@ process.on("unhandledRejection", (err) => { logFatal("unhandledRejection", err);
 // ─── CLI parse ─────────────────────────────────────────────────────────────
 
 interface ReplayArgs {
-  readonly path: string
+  readonly path: string | null
   readonly fast: boolean
+  readonly latest: boolean
   readonly speed: number
 }
 
 function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   const positional: string[] = []
   let fast = false
+  let latest = false
   let speed = 1
   for (const arg of argv.slice(2)) {
     if (arg === "--fast") { fast = true; continue }
+    if (arg === "--latest") { latest = true; continue }
     if (arg.startsWith("--speed=")) {
       const n = Number(arg.slice("--speed=".length))
       if (Number.isFinite(n) && n > 0) speed = n
@@ -101,20 +106,31 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg.startsWith("-")) continue
     positional.push(arg)
   }
-  if (positional.length === 0) {
+  if (positional.length === 0 && !latest) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl> [--fast | --speed=N]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest> [--fast | --speed=N]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0]!, fast, speed }
+  return { path: positional[0] ?? null, fast, latest, speed }
 }
 
 const args = parseArgs(process.argv)
+const replayPath = args.latest
+  ? findLatestRecordingSession(process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots")
+  : args.path
+
+if (replayPath === null) {
+  process.stderr.write(
+    "replay: no recording sessions found.\n" +
+    "       Record one from desk.ts with c, or pass a session directory / manifest / tick JSONL path.\n",
+  )
+  process.exit(2)
+}
 
 let replayTarget: ReplayTarget
 try {
-  replayTarget = resolveReplayTarget(args.path)
+  replayTarget = resolveReplayTarget(replayPath)
 } catch (err) {
   process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`)
   process.exit(2)

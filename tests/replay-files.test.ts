@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
   bookPathForTickPath,
+  findLatestRecordingSession,
   manifestPathForTickPath,
   ReplayInputError,
   recordingPathsForSessionDir,
@@ -109,6 +110,30 @@ describe("replay file targeting", () => {
       bookPath: paths.bookPath,
       tsIndexPath: paths.tsIndexPath,
     })
+  })
+
+  test("finds the newest recording session under a screenshots root", () => {
+    const latestRoot = join(tmpRoot, "latest-root")
+    const oldSession = join(latestRoot, "tape-old")
+    const newSession = join(latestRoot, "tape-new")
+    mkdirSync(oldSession, { recursive: true })
+    mkdirSync(newSession, { recursive: true })
+
+    const oldPaths = recordingPathsForSessionDir(oldSession)
+    const newPaths = recordingPathsForSessionDir(newSession)
+    writeRecordingManifest(oldPaths.manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath: "recording.jsonl",
+    })
+    writeRecordingManifest(newPaths.manifestPath, {
+      createdAt: "2026-05-07T00:01:00.000Z",
+      tickPath: "recording.jsonl",
+    })
+
+    utimesSync(oldPaths.manifestPath, new Date("2026-05-07T00:00:00.000Z"), new Date("2026-05-07T00:00:00.000Z"))
+    utimesSync(newPaths.manifestPath, new Date("2026-05-07T00:01:00.000Z"), new Date("2026-05-07T00:01:00.000Z"))
+
+    expect(findLatestRecordingSession(latestRoot)).toBe(newSession)
   })
 
   test("rejects directories without a recording manifest", () => {
