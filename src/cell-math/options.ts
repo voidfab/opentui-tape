@@ -11,6 +11,12 @@ export interface OptionQuote {
   readonly iv?: number
   /** Open interest for the contract. */
   readonly openInterest?: number
+  /** Best bid premium, when available. */
+  readonly bid?: number
+  /** Best ask premium, when available. */
+  readonly ask?: number
+  /** Theoretical premium, when available. */
+  readonly theo?: number
   readonly delta?: number
   readonly gamma?: number
   readonly theta?: number

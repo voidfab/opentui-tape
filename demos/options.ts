@@ -163,12 +163,18 @@ function syntheticOptionQuotes(): OptionQuote[] {
         const callSkew = type === "call" ? Math.max(0, strike - 100) / 100 : Math.max(0, 100 - strike) / 100
         const iv = smile + callSkew * 0.20
         const oi = Math.round(400 + (1 - Math.min(1, moneyness)) * 900 + expiryIdx * 180 + (type === "put" ? 120 : 0))
+        const intrinsic = type === "call" ? Math.max(0, 100 - strike) : Math.max(0, strike - 100)
+        const theo = 1.20 + intrinsic * 0.35 + smile * 8 + term * 0.90
+        const spread = 0.08 + moneyness * 0.06 + term * 0.04
         out.push({
           expiry: EXPIRIES[expiryIdx]!,
           strike,
           type,
           iv,
           openInterest: oi,
+          bid: Math.max(0.01, theo - spread / 2),
+          ask: theo + spread / 2,
+          theo,
           delta: type === "call" ? 0.50 + (100 - strike) / 80 : -0.50 + (100 - strike) / 80,
           gamma: 0.04 + (1 - Math.min(1, moneyness)) * 0.05,
           theta: -0.01 - term * 0.04 - moneyness * 0.01,

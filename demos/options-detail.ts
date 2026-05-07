@@ -26,6 +26,9 @@ export function formatOptionDetail(label: string, quote: OptionQuote | null): st
   ]
   if (finite(quote.iv)) parts.push(`IV ${quote.iv.toFixed(2)}`)
   if (finite(quote.openInterest)) parts.push(`OI ${Math.round(quote.openInterest).toString()}`)
+  if (finite(quote.bid)) parts.push(`B ${quote.bid.toFixed(2)}`)
+  if (finite(quote.ask)) parts.push(`A ${quote.ask.toFixed(2)}`)
+  if (finite(quote.theo)) parts.push(`TH ${quote.theo.toFixed(2)}`)
   if (finite(quote.delta)) parts.push(`D ${quote.delta.toFixed(2)}`)
   if (finite(quote.gamma)) parts.push(`G ${quote.gamma.toFixed(2)}`)
   if (finite(quote.theta)) parts.push(`T ${quote.theta.toFixed(2)}`)
