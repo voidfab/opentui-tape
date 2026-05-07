@@ -10,3 +10,8 @@ export { yAxisTicks, autoPrecision, type YAxisTick, type YAxisOptions } from "./
 export { xAxisTicks, renderXAxisRow, type XAxisTick, type XAxisOptions } from "./x-axis.ts"
 export { volumePaneCells, type VolumePaneOptions } from "./volume-pane.ts"
 export { heatmapCells, type HeatmapCellsOptions, type HeatmapTheme } from "./heatmap.ts"
+export {
+  buildOptionChainSurface,
+  type OptionExpiry, type OptionMetric, type OptionQuote,
+  type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
+} from "./options.ts"

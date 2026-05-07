@@ -32,3 +32,7 @@ export {
   Heatmap, HeatmapRenderable, type HeatmapOptions,
   defaultHeatmapTheme,
 } from "./Heatmap.ts"
+export {
+  OptionChain, OptionChainRenderable, type OptionChainOptions,
+  type OptionChainTheme, defaultOptionChainTheme,
+} from "./OptionChain.ts"

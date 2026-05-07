@@ -22,6 +22,9 @@ export {
   xAxisTicks, renderXAxisRow, type XAxisTick, type XAxisOptions,
   volumePaneCells, type VolumePaneOptions,
   heatmapCells, type HeatmapCellsOptions, type HeatmapTheme,
+  buildOptionChainSurface,
+  type OptionExpiry, type OptionMetric, type OptionQuote,
+  type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────
@@ -54,6 +57,10 @@ export {
   Heatmap, HeatmapRenderable, type HeatmapOptions,
   defaultHeatmapTheme,
 } from "./renderables/Heatmap.ts"
+export {
+  OptionChain, OptionChainRenderable, type OptionChainOptions,
+  type OptionChainTheme, defaultOptionChainTheme,
+} from "./renderables/OptionChain.ts"
 export {
   InfoBar, InfoBarRenderable, type InfoBarOptions,
   type InfoBarTheme, defaultInfoBarTheme,

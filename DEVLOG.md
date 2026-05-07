@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
-2. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-3. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
-4. Depth polish: book-stream recording + crossed-book guardrails
-5. Demo timeframe control: rebuild candles when interval changes
+1. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+2. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+3. Depth polish: book-stream recording + crossed-book guardrails
+4. Demo timeframe control: rebuild candles when interval changes
+5. OptionChain polish: call/put split, cursor, Greeks tooltip
 
 ## Recent (≤5)
 
+- CP30: OptionChain shell atop Heatmap (IV/OI strike × expiry grid)
 - CP29: LivePriceLine overlay with dotted guide + right-edge label
 - CP28: Depth v2 with cumulative view, grouping, outward synthetic book
 - CP27: Shared demo layout/theme module for desk + replay
 - CP26: Heatmap cell-math + renderable for palette-driven grids
-- CP25: Demo controls for target TPS + FPS warning threshold
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,63 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 30 — OptionChain shell
+
+**Trigger**
+
+The next major roadmap item was the option-chain layer on top of the
+generic Heatmap from CP26: a first strike × expiry surface for IV/OI
+without yet tackling cursor tooltips, split call/put panes, or Greeks.
+
+**What landed**
+
+- Added `buildOptionChainSurface(...)`, a pure projection helper that maps
+  option quotes into a row-major strike × expiry grid.
+- Surface axes are deterministic: expiries sort ascending, strikes default
+  to descending, and callers can pass explicit expiries/strikes when they
+  need a stable chain layout.
+- The helper supports `metric: "iv" | "openInterest"` and optional
+  `optionType: "call" | "put"` filtering. Duplicate quotes in one grid
+  cell are averaged, so an unfiltered surface can aggregate both sides.
+- Added `OptionChain`, a renderable shell with expiry headers, strike
+  labels, themeable chrome, explicit domain controls, and heat cells
+  delegated to `heatmapCells(...)`.
+- Root and barrel exports now include the option quote/surface types,
+  `buildOptionChainSurface`, `OptionChain`, and `defaultOptionChainTheme`.
+
+**Hurdles / notes**
+
+- Kept this deliberately small. The component is now useful as a static
+  surface and as a reusable paint primitive; the richer trader workflow
+  belongs in a follow-up checkpoint.
+- When the heat surface is taller than the source strike count, strike
+  labels repeat according to the same nearest-neighbour sampling as the
+  cells. That keeps labels aligned with the actual sampled source row.
+- A future split view should decide whether calls and puts share the same
+  colour domain or each normalize independently; both are reasonable but
+  tell different stories.
+
+**Tests**
+
+- `tests/options-surface.test.ts` covers axis sorting, sparse cells,
+  explicit axes, IV/OI metric selection, type filtering, duplicate
+  averaging, and empty/finiteness handling.
+- `tests/visual/option-chain.visual.test.ts` snapshots labelled IV,
+  label-free OI, and live setter updates.
+
+**Verification**
+
+- Targeted: `env -u FORCE_COLOR bun test tests/options-surface.test.ts
+  tests/visual/option-chain.visual.test.ts -u` → 7 pass, 0 fail,
+  3 snapshots, 30 expect() calls.
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/` → 394 pass, 0 fail,
+  106 snapshots, 35 709 expect() calls.
+- `bun run build` → build complete; 44 source files, 10 JS artefacts,
+  36 declaration files rewritten.
 
 ---
 
