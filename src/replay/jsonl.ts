@@ -89,8 +89,18 @@ export function* decodeTicksJsonl(data: string): Generator<Tick, void, undefined
  * (one syscall, no chunk-boundary line-splitting). Streaming variants
  * for huge files belong in `tape-store`.
  */
-export async function* readTicksJsonl(path: string): AsyncGenerator<Tick, void, undefined> {
-  const text = await Bun.file(path).text()
+export interface ReadTicksJsonlOptions {
+  /** Byte offset to start reading from. Must point at a line boundary. */
+  readonly offset?: number
+}
+
+export async function* readTicksJsonl(
+  path: string,
+  options: ReadTicksJsonlOptions = {},
+): AsyncGenerator<Tick, void, undefined> {
+  const offset = Math.max(0, Math.floor(options.offset ?? 0))
+  const file = Bun.file(path)
+  const text = offset === 0 ? await file.text() : await file.slice(offset).text()
   yield* decodeTicksJsonl(text)
 }
 

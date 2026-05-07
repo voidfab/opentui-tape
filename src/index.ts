@@ -91,6 +91,7 @@ export {
   syntheticBookEvolver, type SyntheticBookOptions, type SyntheticBookEvolver,
   writeTicksJsonl, encodeTicksJsonl,
   readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
+  type ReadTicksJsonlOptions,
 } from "./replay/index.ts"
 
 // ─── tape-store v0 — durable append-only persistence ────────────────────────

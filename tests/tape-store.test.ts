@@ -273,6 +273,53 @@ describe("TapeStore — count / iter / fileSize", () => {
     expect(await store.fileSize()).toBeGreaterThan(0)
     await store.close()
   })
+
+  test("flush maintains a timestamp index used by fromTs iteration", async () => {
+    const path = tmpPath("ts-index")
+    const store = await TapeStore.open(path, {
+      flushThreshold: 10_000,
+      flushIntervalMs: 0,
+    })
+    for (let ts = 0; ts < 20; ts++) {
+      store.write({ symbol: "X", ts, price: 100 + ts })
+    }
+    await store.flush()
+
+    const indexPath = store.getTsIndexPath()
+    expect(indexPath).toBe(`${path}.tsidx`)
+    const indexLines = readFileSync(indexPath!, "utf8").trim().split("\n")
+    expect(indexLines.length).toBe(20)
+    expect(JSON.parse(indexLines[0]!).offset).toBe(0)
+    expect(JSON.parse(indexLines[10]!).offset).toBeGreaterThan(0)
+
+    const subset: Tick[] = []
+    for await (const tick of store.iter({ fromTs: 12 })) subset.push(tick)
+    expect(subset.map(t => t.ts)).toEqual([12, 13, 14, 15, 16, 17, 18, 19])
+    await store.close()
+  })
+
+  test("rebuildTsIndex recovers a missing sidecar", async () => {
+    const path = tmpPath("rebuild-ts-index")
+    const store = await TapeStore.open(path, {
+      flushThreshold: 10_000,
+      flushIntervalMs: 0,
+    })
+    for (let ts = 0; ts < 6; ts++) store.write({ symbol: "X", ts, price: 100 })
+    await store.flush()
+
+    const indexPath = store.getTsIndexPath()
+    rmSync(indexPath!, { force: true })
+    expect(existsSync(indexPath!)).toBe(false)
+
+    const result = await store.rebuildTsIndex()
+    expect(result.entries).toBe(6)
+    expect(existsSync(indexPath!)).toBe(true)
+
+    const subset: Tick[] = []
+    for await (const tick of store.iter({ fromTs: 4 })) subset.push(tick)
+    expect(subset.map(t => t.ts)).toEqual([4, 5])
+    await store.close()
+  })
 })
 
 describe("TapeStore — trim", () => {
@@ -290,6 +337,10 @@ describe("TapeStore — trim", () => {
     expect(reloaded.length).toBe(50)
     expect(reloaded[0]!.ts).toBe(50)  // oldest kept = ts 50
     expect(reloaded[49]!.ts).toBe(99) // newest = ts 99
+    const indexLines = readFileSync(store.getTsIndexPath()!, "utf8").trim().split("\n")
+    expect(indexLines.length).toBe(50)
+    expect(JSON.parse(indexLines[0]!).ts).toBe(50)
+    expect(JSON.parse(indexLines[0]!).offset).toBe(0)
     await store.close()
   })
 

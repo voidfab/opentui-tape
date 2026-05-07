@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. tape-store v1: timestamp index + seek-backed iteration
-2. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
-3. Depth polish: book-stream recording + crossed-book guardrails
-4. Demo timeframe control: rebuild candles when interval changes
-5. OptionChain polish: call/put split, cursor, Greeks tooltip
+1. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+2. Depth polish: book-stream recording + crossed-book guardrails
+3. Demo timeframe control: rebuild candles when interval changes
+4. OptionChain polish: call/put split, cursor, Greeks tooltip
+5. tape-store polish: stale-lock recovery + index compaction
 
 ## Recent (≤5)
 
+- CP32: TapeStore timestamp sidecar index + seek-backed iteration
 - CP31: TapeStore lockfile coordination for single-writer safety
 - CP30: OptionChain shell atop Heatmap (IV/OI strike × expiry grid)
 - CP29: LivePriceLine overlay with dotted guide + right-edge label
 - CP28: Depth v2 with cumulative view, grouping, outward synthetic book
-- CP27: Shared demo layout/theme module for desk + replay
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,61 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 32 — TapeStore timestamp index
+
+**Trigger**
+
+After CP31 made the writer side safe, the remaining tape-store v1 item was
+timestamp-indexed seek so replay queries do not always have to scan from
+byte zero.
+
+**What landed**
+
+- Added an optional sidecar timestamp index at `${path}.tsidx`, enabled by
+  default and configurable with `tsIndex` / `tsIndexPath`.
+- Flushes append timestamp → byte-offset entries alongside tick JSONL
+  writes. The data file remains canonical; if the sidecar is missing or
+  unreadable, iteration falls back gracefully.
+- `iter({ fromTs })` now uses the sidecar to start reading from the first
+  matching line boundary when possible, then still applies the existing
+  inclusive `fromTs` / `toTs` filters.
+- Added `rebuildTsIndex()` for legacy fixture import or sidecar recovery.
+- Trim rewrites the timestamp index after the canonical JSONL file is
+  rewritten, so offsets stay valid after retention compaction.
+- `readTicksJsonl(...)` now accepts a byte-offset option for shared use by
+  the store.
+
+**Hurdles / notes**
+
+- Verification exposed a subtle flush race: threshold flushing moved ticks
+  out of `buffer` before `inflight` was assigned. A concurrent `flush()` or
+  `count()` could briefly see neither buffered nor durable ticks. CP32
+  fixes that by assigning `inflight` before the first awaited pre-append
+  stat.
+- `count()` and `iter()` now wait for any in-flight append before reading
+  the canonical file. That keeps exact read APIs honest even while the hot
+  write path remains buffered.
+- The index is currently one entry per tick. That is simple and exact; a
+  later compaction/stride option can shrink sidecars for very large tapes.
+
+**Tests**
+
+- `tests/tape-store.test.ts` now covers sidecar creation, non-zero offsets,
+  seek-backed `fromTs` iteration, sidecar rebuild, trim index rewrite, and
+  the in-flight count/flush race that surfaced during implementation.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/tape-store.test.ts tests/jsonl-roundtrip.test.ts` →
+  typecheck clean; 40 pass, 0 fail, 78 expect() calls.
+- `env -u FORCE_COLOR bun test tests/` → 398 pass, 0 fail,
+  106 snapshots, 35 726 expect() calls.
+- `bun run build` → build complete; 44 source files, 10 JS artefacts,
+  36 declaration files rewritten.
 
 ---
 

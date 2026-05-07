@@ -20,4 +20,5 @@ export {
 export {
   writeTicksJsonl, encodeTicksJsonl,
   readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
+  type ReadTicksJsonlOptions,
 } from "./jsonl.ts"

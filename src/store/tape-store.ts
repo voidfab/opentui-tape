@@ -43,6 +43,19 @@ export interface TapeStoreOptions {
   readonly lock?: boolean
   /** Optional lockfile path. Defaults to `${path}.lock`. */
   readonly lockPath?: string
+  /**
+   * Maintain a sidecar timestamp index for seek-backed `iter({ fromTs })`.
+   * Default true. Set false for fixtures where the extra sidecar is not
+   * useful.
+   */
+  readonly tsIndex?: boolean
+  /** Optional timestamp-index path. Defaults to `${path}.tsidx`. */
+  readonly tsIndexPath?: string
+}
+
+export interface TapeStoreTsIndexEntry {
+  readonly ts: number
+  readonly offset: number
 }
 
 /**
@@ -71,6 +84,7 @@ export class TapeStore {
   private readonly path: string
   private readonly lockPath: string | null
   private readonly lockHandle: FileHandle | null
+  private readonly tsIndexPath: string | null
   private readonly maxCount: number | undefined
   private readonly flushIntervalMs: number
   private readonly flushThreshold: number
@@ -84,6 +98,7 @@ export class TapeStore {
     this.path = path
     this.lockPath = lock?.path ?? null
     this.lockHandle = lock?.handle ?? null
+    this.tsIndexPath = options.tsIndex === false ? null : options.tsIndexPath ?? `${path}.tsidx`
     this.maxCount = options.maxCount
     this.flushIntervalMs = options.flushIntervalMs ?? 250
     this.flushThreshold = Math.max(1, options.flushThreshold ?? 1000)
@@ -107,6 +122,9 @@ export class TapeStore {
       if (!existsSync(path)) {
         await writeFile(path, "")
       }
+      if (options.tsIndex !== false && !existsSync(options.tsIndexPath ?? `${path}.tsidx`)) {
+        await writeFile(options.tsIndexPath ?? `${path}.tsidx`, "")
+      }
       return new TapeStore(path, options, lock)
     } catch (err) {
       await releaseLock(lock)
@@ -117,6 +135,11 @@ export class TapeStore {
   /** The on-disk path. Read-only. */
   getPath(): string {
     return this.path
+  }
+
+  /** The timestamp-index sidecar path, or null when disabled. */
+  getTsIndexPath(): string | null {
+    return this.tsIndexPath
   }
 
   /**
@@ -173,23 +196,43 @@ export class TapeStore {
 
       const pending = this.buffer
       this.buffer = []
-      const data = encodeTicksJsonl(pending)
 
       this.inflight = (async () => {
         try {
-          await appendFile(this.path, data)
-        } catch (err) {
-          // Restore the buffered ticks so callers can retry. Order is
-          // preserved: failed batch goes back at the front, ahead of
-          // anything written during our await.
-          this.buffer = pending.concat(this.buffer)
-          throw err
+          const baseOffset = await currentFileSize(this.path)
+          const data = encodeTicksJsonl(pending)
+          const indexData = this.tsIndexPath === null ? "" : encodeTsIndexJsonl(pending, baseOffset)
+          try {
+            await appendFile(this.path, data)
+          } catch (err) {
+            // Restore the buffered ticks so callers can retry. Order is
+            // preserved: failed batch goes back at the front, ahead of
+            // anything written during our await.
+            this.buffer = pending.concat(this.buffer)
+            throw err
+          }
+          await appendIndexBestEffort(this.tsIndexPath, indexData)
         } finally {
           this.inflight = null
         }
       })()
       await this.inflight
     }
+  }
+
+  /**
+   * Rebuild the sidecar timestamp index from the current on-disk tape.
+   * Usually automatic on flush/trim; exposed for recovery after deleting
+   * a sidecar or importing a legacy JSONL fixture.
+   */
+  async rebuildTsIndex(): Promise<{ entries: number, path: string | null }> {
+    this.assertOpen()
+    if (this.tsIndexPath === null) return { entries: 0, path: null }
+    await this.flush()
+
+    const { entries, data } = await buildTsIndexFromFile(this.path)
+    await writeFile(this.tsIndexPath, data)
+    return { entries, path: this.tsIndexPath }
   }
 
   /**
@@ -213,6 +256,7 @@ export class TapeStore {
     const tmp = `${this.path}.trim.${process.pid}.tmp`
     await writeFile(tmp, encodeTicksJsonl(kept))
     await rename(tmp, this.path)
+    await this.rebuildTsIndex()
     return { kept: kept.length, dropped }
   }
 
@@ -237,6 +281,7 @@ export class TapeStore {
   /** Total tick count on disk + currently-buffered. */
   async count(): Promise<number> {
     this.assertOpen()
+    await this.awaitInflight()
     let n = this.buffer.length
     for await (const _ of readTicksJsonl(this.path)) n++
     return n
@@ -253,8 +298,10 @@ export class TapeStore {
    */
   async *iter(opts: { fromTs?: number, toTs?: number } = {}): AsyncGenerator<Tick, void, undefined> {
     this.assertOpen()
+    await this.awaitInflight()
     const { fromTs, toTs } = opts
-    for await (const tick of readTicksJsonl(this.path)) {
+    const offset = await this.seekOffset(fromTs)
+    for await (const tick of readTicksJsonl(this.path, { offset })) {
       if (fromTs !== undefined && tick.ts < fromTs) continue
       if (toTs   !== undefined && tick.ts > toTs)   continue
       yield tick
@@ -277,6 +324,13 @@ export class TapeStore {
     }
   }
 
+  private async seekOffset(fromTs: number | undefined): Promise<number> {
+    if (fromTs === undefined || this.tsIndexPath === null || !Number.isFinite(fromTs)) return 0
+    const entries = await readTsIndex(this.tsIndexPath)
+    if (entries.length === 0) return 0
+    return offsetForTs(entries, fromTs)
+  }
+
   private scheduleFlush(): void {
     if (this.timer !== null) return
     if (this.flushIntervalMs <= 0) return
@@ -293,6 +347,10 @@ export class TapeStore {
 
   private assertOpen(): void {
     if (this.closed) throw new Error(`TapeStore at ${this.path} is closed`)
+  }
+
+  private async awaitInflight(): Promise<void> {
+    while (this.inflight !== null) await this.inflight
   }
 }
 
@@ -326,6 +384,101 @@ async function releaseLock(lock: AcquiredLock | null): Promise<void> {
   } catch {
     // Closing should remain idempotent if an external cleanup already
     // removed the lockfile after we released the descriptor.
+  }
+}
+
+function encodeTsIndexJsonl(ticks: ReadonlyArray<Tick>, baseOffset: number): string {
+  const lines: string[] = []
+  let offset = baseOffset
+  for (const tick of ticks) {
+    const encoded = JSON.stringify(tick) + "\n"
+    if (Number.isFinite(tick.ts)) {
+      lines.push(JSON.stringify({ ts: tick.ts, offset }))
+    }
+    offset += Buffer.byteLength(encoded)
+  }
+  return lines.length === 0 ? "" : lines.join("\n") + "\n"
+}
+
+async function appendIndexBestEffort(path: string | null, data: string): Promise<void> {
+  if (path === null || data.length === 0) return
+  try {
+    await appendFile(path, data)
+  } catch {
+    try { await unlink(path) } catch { /* ignore */ }
+  }
+}
+
+async function buildTsIndexFromFile(path: string): Promise<{ entries: number, data: string }> {
+  const text = await Bun.file(path).text()
+  const lines: string[] = []
+  let entries = 0
+  let offset = 0
+  let start = 0
+
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) !== 0x0A) continue
+    if (i > start) {
+      const line = text.slice(start, i)
+      const tick = JSON.parse(line) as Tick
+      if (Number.isFinite(tick.ts)) {
+        lines.push(JSON.stringify({ ts: tick.ts, offset }))
+        entries++
+      }
+      offset += Buffer.byteLength(line + "\n")
+    } else {
+      offset += 1
+    }
+    start = i + 1
+  }
+
+  if (start < text.length) {
+    const line = text.slice(start)
+    const tick = JSON.parse(line) as Tick
+    if (Number.isFinite(tick.ts)) {
+      lines.push(JSON.stringify({ ts: tick.ts, offset }))
+      entries++
+    }
+  }
+
+  return { entries, data: lines.length === 0 ? "" : lines.join("\n") + "\n" }
+}
+
+async function readTsIndex(path: string): Promise<TapeStoreTsIndexEntry[]> {
+  try {
+    const text = await Bun.file(path).text()
+    if (text.length === 0) return []
+    const entries: TapeStoreTsIndexEntry[] = []
+    for (const line of text.split("\n")) {
+      if (line.length === 0) continue
+      const parsed = JSON.parse(line) as Partial<TapeStoreTsIndexEntry>
+      if (typeof parsed.ts !== "number" || !Number.isFinite(parsed.ts)) continue
+      if (typeof parsed.offset !== "number" || !Number.isFinite(parsed.offset) || parsed.offset < 0) continue
+      entries.push({ ts: parsed.ts, offset: Math.floor(parsed.offset) })
+    }
+    return entries
+  } catch {
+    return []
+  }
+}
+
+function offsetForTs(entries: ReadonlyArray<TapeStoreTsIndexEntry>, fromTs: number): number {
+  let lo = 0
+  let hi = entries.length
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (entries[mid]!.ts < fromTs) lo = mid + 1
+    else hi = mid
+  }
+  if (lo >= entries.length) return entries[entries.length - 1]!.offset
+  return entries[lo]!.offset
+}
+
+async function currentFileSize(path: string): Promise<number> {
+  try {
+    return (await stat(path)).size
+  } catch {
+    return 0
   }
 }
 
