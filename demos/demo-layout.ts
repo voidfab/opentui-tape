@@ -358,6 +358,7 @@ export function applyDemoTheme(layout: DemoLayout, theme: ThemeBundle): void {
     askPrice: theme.depth.askFg,
     size: theme.help,
     separator: theme.help,
+    crossed: theme.candle.bear,
     bg: theme.depth.bg,
   }
   layout.book.setTheme(bookTheme)

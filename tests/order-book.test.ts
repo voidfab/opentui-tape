@@ -52,6 +52,23 @@ describe("OrderBook accessors", () => {
     expect(spread).not.toBeNull()
     // Floating-point: 100.03 − 100.02 ≈ 0.01 within FP noise.
     expect(Math.abs(spread! - 0.01)).toBeLessThan(1e-9)
+    expect(ob.isCrossed()).toBe(false)
+    renderer.destroy()
+  })
+
+  test("crossed book is exposed through quote helpers", async () => {
+    const { ob, renderer } = await makeBook({
+      asks: [{ price: 100.00, size: 5, side: "ask" }],
+      bids: [{ price: 100.05, size: 5, side: "bid" }],
+    })
+    expect(ob.getSpread()).toBeCloseTo(-0.05)
+    expect(ob.isCrossed()).toBe(true)
+    const quote = ob.getQuote()
+    expect(quote.bestAsk).toBe(100.00)
+    expect(quote.bestBid).toBe(100.05)
+    expect(quote.spread).toBeCloseTo(-0.05)
+    expect(quote.mid).toBe(100.025)
+    expect(quote.crossed).toBe(true)
     renderer.destroy()
   })
 

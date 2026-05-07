@@ -35,6 +35,27 @@ describe("OrderBook visual", () => {
     expect(frame).toMatchSnapshot()
   })
 
+  test("crossed book warns in the separator row", async () => {
+    const asks: DepthLevel[] = [
+      { price: 100.02, size: 8, side: "ask" },
+      { price: 100.00, size: 12, side: "ask" },
+    ]
+    const bids: DepthLevel[] = [
+      { price: 100.05, size: 10, side: "bid" },
+      { price: 100.01, size: 6, side: "bid" },
+    ]
+    const frame = await renderToFrame(38, 5, (ctx, root) => {
+      const ob = new OrderBook(ctx, {
+        width: 38, height: 5,
+        asks, bids,
+        maxSize: 12,
+      })
+      root.add(ob)
+      return ob
+    })
+    expect(frame).toMatchSnapshot()
+  })
+
   test("asymmetric depth — bids dominate", async () => {
     const asks: DepthLevel[] = [
       { price: 50.20, size: 2, side: "ask" },

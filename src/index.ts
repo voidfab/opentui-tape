@@ -36,7 +36,7 @@ export { Sparkline, SparklineRenderable, type SparklineOptions } from "./rendera
 export { DepthLadder, DepthLadderRenderable, type DepthLadderOptions } from "./renderables/DepthLadder.ts"
 export {
   OrderBook, OrderBookRenderable, type OrderBookOptions,
-  type OrderBookTheme, defaultOrderBookTheme, type OrderBookSide,
+  type OrderBookTheme, defaultOrderBookTheme, type OrderBookSide, type OrderBookQuote,
 } from "./renderables/OrderBook.ts"
 export {
   TradeTape, TradeTapeRenderable, type TradeTapeOptions,

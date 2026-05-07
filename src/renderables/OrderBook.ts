@@ -20,6 +20,8 @@ export interface OrderBookTheme extends DepthTheme {
   readonly size: RGBA
   /** Spread/mid separator line colour. */
   readonly separator: RGBA
+  /** Crossed-book warning separator colour. */
+  readonly crossed: RGBA
 }
 
 export function defaultOrderBookTheme(): OrderBookTheme {
@@ -29,6 +31,7 @@ export function defaultOrderBookTheme(): OrderBookTheme {
     askPrice:  RGBA.fromValues(0.95, 0.35, 0.40, 1),
     size:      RGBA.fromValues(0.75, 0.75, 0.75, 1),
     separator: RGBA.fromValues(0.45, 0.45, 0.45, 1),
+    crossed:   RGBA.fromValues(1.00, 0.75, 0.25, 1),
   }
 }
 
@@ -36,6 +39,14 @@ export function defaultOrderBookTheme(): OrderBookTheme {
 export interface OrderBookSide {
   readonly asks: ReadonlyArray<DepthLevel>
   readonly bids: ReadonlyArray<DepthLevel>
+}
+
+export interface OrderBookQuote {
+  readonly bestAsk: number | null
+  readonly bestBid: number | null
+  readonly spread: number | null
+  readonly mid: number | null
+  readonly crossed: boolean
 }
 
 export interface OrderBookOptions extends RenderableOptions<OrderBookRenderable> {
@@ -170,6 +181,27 @@ export class OrderBookRenderable extends Renderable {
     return a - b
   }
 
+  /** `true` when best bid is above best ask. */
+  isCrossed(): boolean {
+    const spread = this.getSpread()
+    return spread !== null && spread < 0
+  }
+
+  /** Current top-of-book quote, including crossed-book status. */
+  getQuote(): OrderBookQuote {
+    const bestAsk = this.getBestAsk()
+    const bestBid = this.getBestBid()
+    const spread = bestAsk === null || bestBid === null ? null : bestAsk - bestBid
+    const mid = bestAsk === null || bestBid === null ? null : (bestAsk + bestBid) / 2
+    return {
+      bestAsk,
+      bestBid,
+      spread,
+      mid,
+      crossed: spread !== null && spread < 0,
+    }
+  }
+
   protected override renderSelf(buffer: OptimizedBuffer): void {
     const width = this.width
     const height = this.height
@@ -293,13 +325,13 @@ export class OrderBookRenderable extends Renderable {
     // to a plain rule when bestAsk/bestBid aren't available, or when the
     // width is too narrow to fit the label with at least one rule cell
     // on each side.
-    const spread = this.getSpread()
-    const bestAsk = this.getBestAsk()
-    const bestBid = this.getBestBid()
+    const quote = this.getQuote()
     let label = ""
-    if (spread !== null && bestAsk !== null && bestBid !== null) {
-      const mid = (bestAsk + bestBid) / 2
-      label = ` spread ${fmtPrice(spread, this.pricePrecision)} (mid ${fmtPrice(mid, this.pricePrecision)}) `
+    const fg = quote.crossed ? this.theme.crossed : this.theme.separator
+    if (quote.spread !== null && quote.mid !== null) {
+      label = quote.crossed
+        ? ` crossed ${fmtPrice(Math.abs(quote.spread), this.pricePrecision)} (bid>ask) `
+        : ` spread ${fmtPrice(quote.spread, this.pricePrecision)} (mid ${fmtPrice(quote.mid, this.pricePrecision)}) `
     }
     if (label.length + 2 > width) label = ""
 
@@ -309,14 +341,14 @@ export class OrderBookRenderable extends Renderable {
 
     let col = this.x
     for (let i = 0; i < leftRule; i++) {
-      buffer.drawText("─", col++, y, this.theme.separator, this.theme.bg)
+      buffer.drawText("─", col++, y, fg, this.theme.bg)
     }
     if (label.length > 0) {
-      buffer.drawText(label, col, y, this.theme.separator, this.theme.bg)
+      buffer.drawText(label, col, y, fg, this.theme.bg)
       col += label.length
     }
     for (let i = 0; i < rightRule; i++) {
-      buffer.drawText("─", col++, y, this.theme.separator, this.theme.bg)
+      buffer.drawText("─", col++, y, fg, this.theme.bg)
     }
   }
 }

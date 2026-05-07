@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Depth polish: crossed-book guardrails
-2. Recording packaging: session folders or archive-style handle
-3. Demo timeframe control: rebuild candles when interval changes
-4. OptionChain polish: call/put split, cursor, Greeks tooltip
-5. tape-store polish: stale-lock recovery + index compaction
+1. Recording packaging: session folders or archive-style handle
+2. Demo timeframe control: rebuild candles when interval changes
+3. OptionChain polish: call/put split, cursor, Greeks tooltip
+4. tape-store polish: stale-lock recovery + index compaction
+5. Replay seek: stream book snapshots instead of full sidecar load
 
 ## Recent (≤5)
 
+- CP36: OrderBook crossed-book guardrails and warning separator
 - CP35: Replay consumes recorded `.book.jsonl` via manifest
 - CP34: Replay target validation + `.tape.json` recording manifest
 - CP33: OrderBook snapshot JSONL + demo sibling book recording
 - CP32: TapeStore timestamp sidecar index + seek-backed iteration
-- CP31: TapeStore lockfile coordination for single-writer safety
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 36 — Crossed-book guardrails
+
+**Trigger**
+
+While reviewing depth behavior, we noted two related market-structure
+concerns: synthetic books should spread outward from the midpoint, and a
+book where best bid exceeds best ask should not quietly render as a
+negative spread line that looks normal.
+
+**What landed**
+
+- `OrderBook` now exposes `getQuote()` with best ask, best bid, spread,
+  midpoint, and crossed status in one call.
+- Added `isCrossed()` for simple guard checks in demos and downstream apps.
+- Crossed books render a warning separator label:
+  `crossed N.NN (bid>ask)`.
+- `OrderBookTheme` gained a `crossed` color, with demos mapping it to the
+  active bear/warning tint.
+- Normal books keep the existing spread/mid separator behavior.
+
+**Hurdles / notes**
+
+- This checkpoint warns rather than rejecting or normalizing. That keeps
+  tape useful for diagnosing bad feeds, recorded bugs, or intentionally
+  adversarial fixtures. A stricter ingest layer can still choose to reject
+  crossed snapshots before they reach the renderable.
+- The synthetic book itself was already adjusted in CP28 to spread outward;
+  the guardrail here covers any caller-provided or replayed sidecar stream.
+
+**Tests**
+
+- `tests/order-book.test.ts` covers `isCrossed()` and `getQuote()`.
+- `tests/visual/order-book.visual.test.ts` adds a crossed-book separator
+  snapshot.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/order-book.test.ts tests/visual/order-book.visual.test.ts` →
+  typecheck clean; 14 pass, 0 fail, 7 snapshots, 27 expect() calls.
 
 ---
 

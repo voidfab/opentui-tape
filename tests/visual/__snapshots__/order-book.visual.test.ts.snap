@@ -12,6 +12,16 @@ exports[`OrderBook visual symmetric book with spread separator 1`] = `
 "
 `;
 
+exports[`OrderBook visual crossed book warns in the separator row 1`] = `
+"
+100.02 █████████████████▎            8
+100.00 ██████████████████████████   12
+─────── crossed 0.05 (bid>ask) ───────
+100.05 █████████████████████▊       10
+100.01 █████████████                 6
+"
+`;
+
 exports[`OrderBook visual asymmetric depth — bids dominate 1`] = `
 "
                                         
