@@ -2,6 +2,7 @@
  * Replay demo — feeds a JSONL tick fixture through the same renderables
  * the live `desk.ts` demo uses, at wall-clock pace by default.
  *
+ *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...tape.json
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...jsonl
  *   bun run demos/replay.ts <path> --fast      # max-speed (no sleeping)
  *   bun run demos/replay.ts <path> --speed=4   # 4x wall-clock
@@ -44,6 +45,12 @@ import {
   formatDepthPriceGroup,
   formatDepthViewMode,
 } from "./depth-controls.ts"
+import {
+  ReplayInputError,
+  resolveReplayTarget,
+  validateReplayTicks,
+  type ReplayTarget,
+} from "./replay-files.ts"
 import {
   captureFrame, renderFrameToPng,
   classify,
@@ -90,7 +97,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.jsonl> [--fast | --speed=N]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl> [--fast | --speed=N]\n",
     )
     process.exit(2)
   }
@@ -99,16 +106,35 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
 
 const args = parseArgs(process.argv)
 
-if (!existsSync(args.path)) {
-  process.stderr.write(`replay: file not found: ${args.path}\n`)
+let replayTarget: ReplayTarget
+try {
+  replayTarget = resolveReplayTarget(args.path)
+} catch (err) {
+  process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`)
+  process.exit(2)
+}
+
+if (!existsSync(replayTarget.tickPath)) {
+  process.stderr.write(`replay: file not found: ${replayTarget.tickPath}\n`)
   process.exit(2)
 }
 
 // Eager load. Replay fixtures are typically <100 MB; streaming variants
 // are a tape-store v1 concern.
-const ticks: Tick[] = await loadTicksJsonl(args.path)
+let ticks: Tick[]
+try {
+  ticks = await loadTicksJsonl(replayTarget.tickPath)
+  validateReplayTicks(ticks, replayTarget.tickPath)
+} catch (err) {
+  if (err instanceof ReplayInputError) {
+    process.stderr.write(`${err.message}\n`)
+  } else {
+    process.stderr.write(`replay: could not read tick JSONL ${replayTarget.tickPath}: ${String(err)}\n`)
+  }
+  process.exit(2)
+}
 if (ticks.length === 0) {
-  process.stderr.write(`replay: no ticks in ${args.path}\n`)
+  process.stderr.write(`replay: no ticks in ${replayTarget.tickPath}\n`)
   process.exit(2)
 }
 
@@ -164,7 +190,7 @@ function refreshLabels(): void {
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
   const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
   const progress = `${cursor}/${ticks.length}`
-  const fileTag = basename(args.path)
+  const fileTag = basename(replayTarget.manifestPath ?? replayTarget.tickPath)
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   title.content =
@@ -385,7 +411,7 @@ function saveScreenshot(): void {
   const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   const ts = new Date().toISOString().replace(/[:.]/g, "-")
-  const path = join(dir, `replay-${basename(args.path, ".jsonl")}-${ts}.png`)
+  const path = join(dir, `replay-${basename(replayTarget.tickPath, ".jsonl")}-${ts}.png`)
   writeFileSync(path, png)
   flashTitle(`saved → ${path}`, REPLAY_THEMES[themeIdx]!.candle.bull)
 }

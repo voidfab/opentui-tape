@@ -1,0 +1,71 @@
+import { afterAll, describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import {
+  bookPathForTickPath,
+  manifestPathForTickPath,
+  ReplayInputError,
+  resolveReplayTarget,
+  tsIndexPathForTickPath,
+  validateReplayTicks,
+  writeRecordingManifest,
+} from "../demos/replay-files.ts"
+
+const tmpRoot = mkdtempSync(join(tmpdir(), "opentui-replay-files-"))
+afterAll(() => {
+  try { rmSync(tmpRoot, { recursive: true, force: true }) } catch { /* ignore */ }
+})
+
+describe("replay file targeting", () => {
+  test("derives sibling artefact paths from a tick JSONL path", () => {
+    const tickPath = "screenshots/tape-DEMO.jsonl"
+    expect(bookPathForTickPath(tickPath)).toBe("screenshots/tape-DEMO.book.jsonl")
+    expect(tsIndexPathForTickPath(tickPath)).toBe("screenshots/tape-DEMO.jsonl.tsidx")
+    expect(manifestPathForTickPath(tickPath)).toBe("screenshots/tape-DEMO.tape.json")
+  })
+
+  test("rejects order-book sidecars with a tick/manifest hint", () => {
+    expect(() => resolveReplayTarget("screenshots/tape-DEMO.book.jsonl"))
+      .toThrow(ReplayInputError)
+    expect(() => resolveReplayTarget("screenshots/tape-DEMO.book.jsonl"))
+      .toThrow(/order-book sidecar/)
+  })
+
+  test("rejects timestamp index sidecars with the tick path hint", () => {
+    expect(() => resolveReplayTarget("screenshots/tape-DEMO.jsonl.tsidx"))
+      .toThrow(/timestamp-index sidecar/)
+    expect(() => resolveReplayTarget("screenshots/tape-DEMO.jsonl.tsidx"))
+      .toThrow(/screenshots\/tape-DEMO\.jsonl/)
+  })
+
+  test("resolves a recording manifest to its tick/book/index files", () => {
+    const tickPath = join(tmpRoot, "tape-DEMO.jsonl")
+    const manifestPath = manifestPathForTickPath(tickPath)
+    writeRecordingManifest(manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath,
+      bookPath: bookPathForTickPath(tickPath),
+      tsIndexPath: tsIndexPathForTickPath(tickPath),
+      symbol: "DEMO",
+    })
+
+    expect(resolveReplayTarget(manifestPath)).toEqual({
+      tickPath,
+      manifestPath,
+      bookPath: bookPathForTickPath(tickPath),
+      tsIndexPath: tsIndexPathForTickPath(tickPath),
+    })
+  })
+
+  test("validates replay ticks before OpenTUI starts", () => {
+    expect(() => validateReplayTicks([
+      { symbol: "DEMO", ts: 1, price: 100 },
+      { symbol: "DEMO", ts: 2, price: 101, size: 3, side: "ask" },
+    ], "ok.jsonl")).not.toThrow()
+
+    expect(() => validateReplayTicks([
+      { ts: 1, asks: [], bids: [] },
+    ], "bad.book.jsonl")).toThrow(/does not look like tick JSONL/)
+  })
+})

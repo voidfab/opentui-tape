@@ -60,6 +60,12 @@ import {
   formatDepthPriceGroup,
   formatDepthViewMode,
 } from "./depth-controls.ts"
+import {
+  bookPathForTickPath,
+  manifestPathForTickPath,
+  tsIndexPathForTickPath,
+  writeRecordingManifest,
+} from "./replay-files.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -146,6 +152,7 @@ let depthPriceGroupIdx = 0
 // CP18 still applies whenever new state participates in label rendering.
 let recorder: TapeStore | null = null
 let recorderPath: string | null = null
+let recorderManifestPath: string | null = null
 let bookRecorderPath: string | null = null
 let bookRecorderBuffer: OrderBookSnapshot[] = []
 let bookRecorderInflight: Promise<void> | null = null
@@ -271,29 +278,40 @@ async function toggleRecording(): Promise<void> {
     const seedHex = SEED_TABLE[seedIdx]!.toString(16).toUpperCase()
     const stamp = new Date().toISOString().replace(/[:.]/g, "-")
     recorderPath = join(dir, `tape-${seedHex}-${stamp}.jsonl`)
-    bookRecorderPath = recorderPath.replace(/\.jsonl$/, ".book.jsonl")
+    recorderManifestPath = manifestPathForTickPath(recorderPath)
+    bookRecorderPath = bookPathForTickPath(recorderPath)
     bookRecorderBuffer = []
     bookRecorderCount = 0
     try {
       writeFileSync(bookRecorderPath, "")
+      writeRecordingManifest(recorderManifestPath, {
+        createdAt: new Date().toISOString(),
+        tickPath: recorderPath,
+        bookPath: bookRecorderPath,
+        tsIndexPath: tsIndexPathForTickPath(recorderPath),
+        symbol: "DEMO",
+      })
       recorder = await TapeStore.open(recorderPath, {
         flushIntervalMs: 250,
         flushThreshold: 200,
       })
-      flashTitle(`recording → ${recorderPath} + book`, DESK_THEMES[themeIdx]!.candle.bull)
+      flashTitle(`recording → ${recorderManifestPath}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.open", err)
       recorder = null
       recorderPath = null
+      recorderManifestPath = null
       bookRecorderPath = null
       bookRecorderBuffer = []
     }
   } else {
     const r = recorder
     const path = recorderPath
+    const manifestPath = recorderManifestPath
     const bookPath = bookRecorderPath
     recorder = null
     recorderPath = null
+    recorderManifestPath = null
     bookRecorderPath = null
     try {
       // Capture count BEFORE close — count() includes buffered ticks
@@ -302,7 +320,7 @@ async function toggleRecording(): Promise<void> {
       const count = await r.count()
       await flushBookRecorder(bookPath)
       await r.close()
-      flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${path}`, DESK_THEMES[themeIdx]!.candle.bull)
+      flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${manifestPath ?? path}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.close", err)
     }

@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Depth polish: crossed-book guardrails + replay recorded book streams
-2. Demo timeframe control: rebuild candles when interval changes
-3. OptionChain polish: call/put split, cursor, Greeks tooltip
-4. tape-store polish: stale-lock recovery + index compaction
-5. Demo replay: consume sibling `.book.jsonl` when present
+1. Demo replay: consume sibling `.book.jsonl` from recording manifest
+2. Depth polish: crossed-book guardrails
+3. Demo timeframe control: rebuild candles when interval changes
+4. OptionChain polish: call/put split, cursor, Greeks tooltip
+5. tape-store polish: stale-lock recovery + index compaction
 
 ## Recent (≤5)
 
+- CP34: Replay target validation + `.tape.json` recording manifest
 - CP33: OrderBook snapshot JSONL + demo sibling book recording
 - CP32: TapeStore timestamp sidecar index + seek-backed iteration
 - CP31: TapeStore lockfile coordination for single-writer safety
 - CP30: OptionChain shell atop Heatmap (IV/OI strike × expiry grid)
-- CP29: LivePriceLine overlay with dotted guide + right-edge label
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,72 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 34 — Replay target UX
+
+**Trigger**
+
+User recorded a demo session, saw the expected tick JSONL, book JSONL,
+and `.tsidx` files in `screenshots/`, then accidentally replayed the
+book/index sidecars. Replay treated those records as ticks, started the
+OpenTUI renderer, and failed inside `TradeTape` when `price` was missing.
+That left the terminal in a bad-feeling state and sometimes required a
+force kill.
+
+**Root cause**
+
+`demos/replay.ts` eagerly loaded whichever path it was handed with
+`loadTicksJsonl(...)` and only discovered schema problems after playback
+had already mutated renderables. Sidecar JSON is valid JSONL, just not
+tick JSONL, so syntax-level parsing was not enough protection.
+
+**What landed**
+
+- Added `demos/replay-files.ts`, a small recording-target helper module.
+- Replay now resolves and validates targets before `createCliRenderer(...)`
+  runs, so bad inputs exit in normal terminal mode with plain stderr.
+- `.book.jsonl` paths are rejected with a message pointing at the matching
+  tick JSONL or manifest.
+- `.jsonl.tsidx` paths are rejected with a message pointing at the tick
+  JSONL.
+- Tick records are schema-checked (`symbol`, `ts`, `price`, optional
+  `size`/`side`) before playback starts.
+- The live demo now writes a `.tape.json` manifest alongside recording
+  artefacts. The manifest is the recommended replay target and points at
+  the tick JSONL, book JSONL, and timestamp index.
+- Replay accepts either `.tape.json` or raw tick `.jsonl`, preserving
+  compatibility with older recordings.
+
+**Hurdles / notes**
+
+- This still leaves multiple physical files in `screenshots/`, but gives
+  them one obvious handle. A later packaging pass could move each session
+  into its own directory or archive if the flat folder remains noisy.
+- Replay does not yet consume the book sidecar; the manifest makes that
+  transition straightforward because the path is already discovered.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers path derivation, sidecar rejection,
+  manifest resolution, and tick-shape validation.
+
+**Verification**
+
+- Repro: replaying the recorded `.book.jsonl` now exits 2 with sidecar
+  guidance and no `TAPE_ERROR_LOG` file.
+- Repro: replaying the recorded `.jsonl.tsidx` now exits 2 with tick-file
+  guidance and no `TAPE_ERROR_LOG` file.
+- Smoke: replaying the matching tick `.jsonl` still starts normally
+  (2-second timeout exit 124, no error log).
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 5 pass, 0 fail,
+  10 expect() calls.
+- `env -u FORCE_COLOR bun test tests/` → 408 pass, 0 fail,
+  106 snapshots, 35 745 expect() calls.
+- `bun run build` → build complete; 45 source files, 10 JS artefacts,
+  37 declaration files rewritten.
 
 ---
 
