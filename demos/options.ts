@@ -3,7 +3,7 @@
  *
  * Hotkeys:
  *   q       quit
- *   m       toggle IV / OI metric
+ *   m       cycle IV / OI / bid / ask / theo metric
  *   h / l   move expiry selection
  *   k / j   move strike selection
  */
@@ -15,6 +15,7 @@ import { formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
 const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
+const METRICS: OptionMetric[] = ["iv", "openInterest", "bid", "ask", "theo"]
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 const root = renderer.root
@@ -132,13 +133,14 @@ const putDetail = new TextRenderable(root.ctx, {
 })
 putColumn.add(putDetail)
 
-let metric: OptionMetric = "iv"
+let metricIdx = 0
 let expiryIdx = 1
 let strikeIdx = 4
 const quotes = commonChainOptions.quotes
 
 function refresh(): void {
-  const max = metric === "iv" ? 1 : 2400
+  const metric = METRICS[metricIdx]!
+  const max = metricMax(metric)
   const selection = { expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! }
   for (const chain of [callChain, putChain]) {
     chain.setMetric(metric)
@@ -148,7 +150,23 @@ function refresh(): void {
   callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"))
   putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"))
   title.content =
-    `options · split calls / puts · ${metric === "iv" ? "IV surface" : "open interest"} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
+    `options · split calls / puts · ${metricLabel(metric)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
+}
+
+function metricMax(metric: OptionMetric): number {
+  if (metric === "iv") return 1
+  if (metric === "openInterest") return 2400
+  return 16
+}
+
+function metricLabel(metric: OptionMetric): string {
+  switch (metric) {
+    case "iv": return "IV surface"
+    case "openInterest": return "open interest"
+    case "bid": return "bid premium"
+    case "ask": return "ask premium"
+    case "theo": return "theoretical premium"
+  }
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
@@ -195,7 +213,7 @@ renderer.keyInput.on("keypress", (event) => {
       process.exit(0)
       return
     case "m":
-      metric = metric === "iv" ? "openInterest" : "iv"
+      metricIdx = (metricIdx + 1) % METRICS.length
       refresh()
       return
     case "h":

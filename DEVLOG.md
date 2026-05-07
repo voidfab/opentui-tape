@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. Recording polish: migrate old flat artefacts into session folders
 4. Replay list polish: render image thumbnails in a picker
-5. OptionChain polish: bid/ask/theo heat metrics
+5. OptionChain polish: metric-specific domains / legends
 
 ## Recent (≤5)
 
+- CP50: OptionChain premium heat metrics
 - CP49: Option quotes carry bid/ask/theo detail fields
 - CP48: Replay list shows preview PNG dimensions
 - CP47: `pro` demo theme using requested palette
 - CP46: OptionChain demo side detail rows
-- CP45: Recording manifests persist counts/duration for `--list`
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,47 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 50 — Option premium heat metrics
+
+**Trigger**
+
+CP49 added premium fields to selected-contract details. The heatmap itself
+still only supported IV and OI, so the new data could not be inspected
+across strikes/expiries.
+
+**What landed**
+
+- `OptionMetric` now supports `bid`, `ask`, and `theo`.
+- `buildOptionChainSurface()` projects bid/ask/theo just like IV/OI.
+- OptionChain selection summaries label the active premium metric.
+- `demos/options.ts` cycles `m` through IV, OI, bid, ask, and theo.
+
+**Hurdles / notes**
+
+- The demo uses a fixed premium domain for now. A future pass should derive
+  or display metric-specific domains and legends so the color scale is more
+  obvious during review.
+
+**Tests**
+
+- `tests/options-surface.test.ts` covers premium metric projection.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/options-surface.test.ts tests/options-detail.test.ts
+  tests/option-chain.test.ts` → typecheck clean; 11 pass, 0 fail,
+  41 expect() calls.
+- Smoke: `bun run demos/options.ts` under a 2-second timeout → expected
+  exit 124, empty error log.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 431 pass, 0 fail, 109 snapshots,
+  35 788 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

@@ -57,6 +57,17 @@ describe("buildOptionChainSurface", () => {
     expect(surface.max).toBe(1200)
   })
 
+  test("projects premium fields as heat metrics", () => {
+    const quotes: OptionQuote[] = [
+      { expiry: "2026-01-16", strike: 100, type: "call", bid: 1.20, ask: 1.30, theo: 1.25 },
+      { expiry: "2026-01-16", strike: 105, type: "call", bid: 2.20, ask: 2.40, theo: 2.30 },
+    ]
+
+    expect(buildOptionChainSurface(quotes, { metric: "bid" }).values).toEqual([2.20, 1.20])
+    expect(buildOptionChainSurface(quotes, { metric: "ask" }).values).toEqual([2.40, 1.30])
+    expect(buildOptionChainSurface(quotes, { metric: "theo" }).values).toEqual([2.30, 1.25])
+  })
+
   test("returns empty axes when no finite strikes or expiries exist", () => {
     const surface = buildOptionChainSurface([
       { expiry: "2026-01-16", strike: Number.NaN, iv: 0.20 },

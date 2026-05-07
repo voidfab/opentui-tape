@@ -345,7 +345,7 @@ function selectionSummaryText(summary: OptionChainSelectionSummary | null, metri
   const quotes = summary.quotes
   const type = quotes.length === 1 ? (quotes[0]!.type ?? "opt") : `${quotes.length} legs`
   const primary = averageMetric(quotes, metric)
-  const primaryLabel = metric === "iv" ? "IV" : "OI"
+  const primaryLabel = metricLabel(metric)
   const parts = [
     `${formatExpiry(summary.expiry)} ${summary.strike}`,
     type,
@@ -364,12 +364,12 @@ function selectionSummaryText(summary: OptionChainSelectionSummary | null, metri
 }
 
 function averageMetric(quotes: ReadonlyArray<OptionQuote>, metric: OptionMetric): number | null {
-  return averageField(quotes, metric === "iv" ? "iv" : "openInterest")
+  return averageField(quotes, metric)
 }
 
 function averageField(
   quotes: ReadonlyArray<OptionQuote>,
-  field: "iv" | "openInterest" | "delta" | "gamma" | "theta" | "vega",
+  field: "iv" | "openInterest" | "bid" | "ask" | "theo" | "delta" | "gamma" | "theta" | "vega",
 ): number | null {
   let sum = 0
   let count = 0
@@ -386,6 +386,16 @@ function formatValue(value: number | null, metric: OptionMetric): string {
   if (value === null) return "—"
   if (metric === "openInterest") return Number.isInteger(value) ? String(value) : value.toFixed(1)
   return value.toFixed(2)
+}
+
+function metricLabel(metric: OptionMetric): string {
+  switch (metric) {
+    case "iv": return "IV"
+    case "openInterest": return "OI"
+    case "bid": return "BID"
+    case "ask": return "ASK"
+    case "theo": return "THEO"
+  }
 }
 
 export { OptionChainRenderable as OptionChain }

@@ -1,5 +1,5 @@
 export type OptionType = "call" | "put"
-export type OptionMetric = "iv" | "openInterest"
+export type OptionMetric = "iv" | "openInterest" | "bid" | "ask" | "theo"
 export type OptionExpiry = string | number
 export type StrikeOrder = "ascending" | "descending"
 
@@ -115,7 +115,7 @@ export function buildOptionChainSurface(
 }
 
 function metricValue(quote: OptionQuote, metric: OptionMetric): number | null {
-  const value = metric === "iv" ? quote.iv : quote.openInterest
+  const value = quote[metric]
   return typeof value === "number" && Number.isFinite(value) ? value : null
 }
 
