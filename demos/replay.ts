@@ -132,7 +132,7 @@ if (args.list) {
     const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
     const duration = formatSessionDuration(session.createdAt, session.endedAt)
     const counts = formatSessionCounts(session.tickCount, session.bookCount)
-    const preview = session.previewPath === undefined ? "" : ` preview=${session.previewPath}`
+    const preview = formatSessionPreview(session.previewPath, session.previewWidth, session.previewHeight)
     process.stdout.write(`${idx + 1}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${preview}\n`)
   }
   process.exit(0)
@@ -167,6 +167,16 @@ function formatSessionDuration(createdAt: string, endedAt: string | undefined): 
   const minutes = Math.floor(seconds / 60)
   const rest = seconds % 60
   return ` · ${minutes}m${rest.toString().padStart(2, "0")}s`
+}
+
+function formatSessionPreview(
+  previewPath: string | undefined,
+  width: number | undefined,
+  height: number | undefined,
+): string {
+  if (previewPath === undefined) return ""
+  const dims = width === undefined || height === undefined ? "" : ` ${width}x${height}`
+  return ` preview=${previewPath}${dims}`
 }
 
 let replayTarget: ReplayTarget

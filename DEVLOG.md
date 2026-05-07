@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP48: Replay list shows preview PNG dimensions
 - CP47: `pro` demo theme using requested palette
 - CP46: OptionChain demo side detail rows
 - CP45: Recording manifests persist counts/duration for `--list`
 - CP44: Recording stop writes session `preview.png`
-- CP43: Replay `--list` shows recent recording sessions
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 48 — Replay preview dimensions
+
+**Trigger**
+
+CP44 added `preview.png` and CP45 surfaced the preview path in `--list`.
+The next small polish step is showing whether that image is real and how
+large it is.
+
+**What landed**
+
+- Replay session metadata reads PNG dimensions from the preview header.
+- `bun run demos/replay.ts --list` appends `WIDTHxHEIGHT` after
+  `preview=...` when a readable PNG is present.
+- Missing or invalid previews still list the path without failing the
+  session scan.
+
+**Hurdles / notes**
+
+- The PNG reader is intentionally tiny: it validates the PNG signature and
+  reads IHDR width/height only. That is enough for list metadata and avoids
+  a rendering dependency in the CLI path.
+
+**Tests**
+
+- `tests/replay-files.test.ts` writes a small PNG header fixture and checks
+  preview dimensions flow through `listRecordingSessions()`.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 12 pass, 0 fail,
+  18 expect() calls.
+- Smoke: generated a temp session with an `800x600` preview header and ran
+  `TAPE_SCREENSHOT_DIR=/tmp/opentui-tape-cp48-list bun run
+  demos/replay.ts --list` → output included `preview=... 800x600`.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 430 pass, 0 fail, 109 snapshots,
+  35 785 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

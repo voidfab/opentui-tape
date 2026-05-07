@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -163,6 +163,7 @@ describe("replay file targeting", () => {
       bookCount: 7,
       symbol: "NEW",
     })
+    writePngHeader(newPaths.previewPath, 640, 480)
     utimesSync(oldPaths.manifestPath, new Date("2026-05-07T00:00:00.000Z"), new Date("2026-05-07T00:00:00.000Z"))
     utimesSync(newPaths.manifestPath, new Date("2026-05-07T00:01:00.000Z"), new Date("2026-05-07T00:01:00.000Z"))
 
@@ -171,6 +172,8 @@ describe("replay file targeting", () => {
       symbol: session.symbol,
       tickPath: session.tickPath,
       previewPath: session.previewPath,
+      previewWidth: session.previewWidth,
+      previewHeight: session.previewHeight,
       tickCount: session.tickCount,
       bookCount: session.bookCount,
       endedAt: session.endedAt,
@@ -180,6 +183,8 @@ describe("replay file targeting", () => {
         symbol: "NEW",
         tickPath: newPaths.tickPath,
         previewPath: newPaths.previewPath,
+        previewWidth: 640,
+        previewHeight: 480,
         tickCount: 700,
         bookCount: 7,
         endedAt: "2026-05-07T00:01:07.000Z",
@@ -189,6 +194,8 @@ describe("replay file targeting", () => {
         symbol: "OLD",
         tickPath: oldPaths.tickPath,
         previewPath: undefined,
+        previewWidth: undefined,
+        previewHeight: undefined,
         tickCount: undefined,
         bookCount: undefined,
         endedAt: undefined,
@@ -229,3 +236,13 @@ describe("replay file targeting", () => {
     ], "bad.book.jsonl")).toThrow(/does not look like order-book JSONL/)
   })
 })
+
+function writePngHeader(path: string, width: number, height: number): void {
+  const bytes = Buffer.alloc(24)
+  bytes.set([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], 0)
+  bytes.writeUInt32BE(13, 8)
+  bytes.write("IHDR", 12, "ascii")
+  bytes.writeUInt32BE(width, 16)
+  bytes.writeUInt32BE(height, 20)
+  writeFileSync(path, bytes)
+}

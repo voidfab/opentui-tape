@@ -42,6 +42,8 @@ export interface RecordingSessionInfo extends ReplayTarget {
   readonly createdAt: string
   readonly endedAt?: string
   readonly mtimeMs: number
+  readonly previewWidth?: number
+  readonly previewHeight?: number
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
@@ -226,6 +228,7 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
   }
 
   const target = readReplayManifest(manifestPath)
+  const previewDims = target.previewPath === undefined ? null : pngDimensions(target.previewPath)
   return {
     sessionDir,
     manifestPath,
@@ -235,11 +238,35 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
     ...(target.bookPath !== undefined ? { bookPath: target.bookPath } : {}),
     ...(target.tsIndexPath !== undefined ? { tsIndexPath: target.tsIndexPath } : {}),
     ...(target.previewPath !== undefined ? { previewPath: target.previewPath } : {}),
+    ...(previewDims !== null ? { previewWidth: previewDims.width, previewHeight: previewDims.height } : {}),
     ...(manifest.endedAt !== undefined ? { endedAt: manifest.endedAt } : {}),
     ...(manifest.tickCount !== undefined ? { tickCount: manifest.tickCount } : {}),
     ...(manifest.bookCount !== undefined ? { bookCount: manifest.bookCount } : {}),
     ...(manifest.symbol !== undefined ? { symbol: manifest.symbol } : {}),
   }
+}
+
+function pngDimensions(path: string): { width: number, height: number } | null {
+  let bytes: Buffer
+  try {
+    bytes = readFileSync(path)
+  } catch {
+    return null
+  }
+  if (bytes.length < 24) return null
+  if (
+    bytes[0] !== 0x89 ||
+    bytes[1] !== 0x50 ||
+    bytes[2] !== 0x4E ||
+    bytes[3] !== 0x47 ||
+    bytes[4] !== 0x0D ||
+    bytes[5] !== 0x0A ||
+    bytes[6] !== 0x1A ||
+    bytes[7] !== 0x0A
+  ) return null
+  const width = bytes.readUInt32BE(16)
+  const height = bytes.readUInt32BE(20)
+  return width > 0 && height > 0 ? { width, height } : null
 }
 
 function resolveManifestPath(manifestPath: string, value: string): string {
