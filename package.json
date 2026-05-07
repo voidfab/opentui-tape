@@ -19,6 +19,10 @@
       "types": "./dist/charsets/index.d.ts",
       "import": "./dist/charsets/index.js"
     },
+    "./patterns": {
+      "types": "./dist/patterns/index.d.ts",
+      "import": "./dist/patterns/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -47,8 +51,8 @@
   "scripts": {
     "build": "bun scripts/build.ts",
     "prepublishOnly": "bun run build && bun test",
-    "test": "bun test",
-    "test:watch": "bun test --watch",
+    "test": "bun test tests/",
+    "test:watch": "bun test --watch tests/",
     "typecheck": "tsc --noEmit",
     "bench": "bun bench/index.ts",
     "demo": "bun demos/desk.ts",

@@ -7,7 +7,126 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Changed (CP 14 — liquid-market continuity in non-gap fixtures)
+- Multi-bar fixtures for **engulfing**, **harami**, **soldiers /
+  crows**, **three inside up/down**, **three outside up/down**, and
+  **tweezer** now use `bar[N+1].open == bar[N].close`. The exit
+  price of one bar is the entry price of the next — what real
+  candlestick charts show in liquid, efficient markets. Snapshots
+  are visibly cell-aligned at the body-touch row.
+- Fixtures for patterns that are *defined* by gaps (piercing line,
+  dark cloud cover, kicker, morning/evening star, morning/evening
+  doji star, abandoned baby) intentionally retain the gap their
+  definition requires.
+- 3 new geometric-invariant tests in
+  `tests/visual/multi-bar-patterns.visual.test.ts`:
+  - bullish-harami: B.open price equals A.close price (numeric).
+  - three-white-soldiers: B.open == A.close && C.open == B.close.
+  - three-inside-up: bar A's body bottom row == bar B's body bottom
+    row (cell-level alignment).
+- `docs/patterns.md` updated:
+  - new "Liquid-market continuity" section in Conventions.
+  - OHLC tables for the 12 affected patterns updated.
+- All 22 multi-bar snapshots regenerated.
+
+### Added (CP 13 — `classifyAll` + `PatternAnnotated` overlay)
+- `classifyAll(bars, options?)` — pure function that walks the bar
+  series and returns every indexed match (`{ index, matches[] }`).
+  Cost is O(n) where each step's classify is O(1) (max 3-bar
+  trailing window).
+- `IndexedMatches` type exported from the patterns module.
+- New `PatternAnnotated` Renderable in `src/renderables/PatternAnnotated.ts`.
+  Wraps a Candle's bar series and renders a 1-row overlay above
+  it: each bar column whose top match exceeds `confidenceFloor`
+  shows a bias glyph (▲ bullish / ▼ bearish / ◆ neutral). Default
+  confidence floor 0.50, tunable via constructor / `setConfidenceFloor`.
+- `defaultPatternAnnotatedTheme()` and `PatternAnnotatedTheme` /
+  `PatternMarker` types exported from the package root.
+- New `tests/visual/pattern-annotated.visual.test.ts` — 4 snapshot
+  fixtures (engulfing bull/bear, doji neutral, morning-star) plus
+  2 behavioural tests (low-confidence suppression, `getMatches`
+  reflects the bar series).
+- Demo (`demos/desk.ts`): `PatternAnnotated` row sits above the
+  Candle, syncs theme colours on theme cycle, clears on `r`
+  reset, updates on each bar-roll alongside the title-bar tag.
+- Helper change: `tests/visual/helpers.ts` and `rescale.visual`
+  now prepend a `\n` to the captured frame so the first row sits
+  on its own line in the snapshot output. Aligns every row to
+  column 0 visually for byte-for-byte snapshot review. All 49
+  visual snapshots regenerated.
+- `bun test` scoped to `tests/` in `package.json` so Bun no
+  longer discovers vendored test files in `_ref/`.
+
+### Changed (CP 12 — multi-bar snapshot layout)
+- Multi-bar visual fixtures now use `BAR_WIDTH = 1, GUTTER = 1`
+  (one cell per bar, one cell of breathing room) so adjacent
+  bars are visually adjacent. Previous `BAR_WIDTH = 5` with
+  right-anchored single bars left 4 cells of dead space left
+  of every bar, making transitions hard to read.
+- Each multi-bar snapshot now derives its scale from its own
+  bar prices via `autoScale` with 5% padding. Snapshots fill
+  ~90% of available height regardless of pattern. Per-pattern
+  scale overrides removed from the test fixtures.
+- `HEIGHT` bumped from 13 to 15 in the multi-bar suite for
+  more vertical resolution.
+- All 22 multi-bar snapshots regenerated. No classifier or
+  rendering changes — the cell-math was already correct.
+
+### Added (CP 11 — full pattern catalog from SVG audit + live demo classifier)
+- 12 new patterns added to the classifier (full SVG reference set):
+  - `bullish-kicker`, `bearish-kicker` — gap-on-advance-side reversal.
+  - `tweezer-top`, `tweezer-bottom` — matching highs / lows two-bar
+    reversal. Tunable via new `tweezerTolerance` option in
+    `ClassifyOptions` (default 0.10).
+  - `morning-doji-star`, `evening-doji-star` — variant where the
+    middle bar is a doji. Returned in addition to `morning-star` /
+    `evening-star` for the same fixture.
+  - `bullish-abandoned-baby`, `bearish-abandoned-baby` — strictest
+    doji-star variant: the doji's *full range* (incl. wicks) gaps
+    on both sides.
+  - `three-inside-up`, `three-inside-down` — confirmed-harami
+    three-bar pattern.
+  - `three-outside-up`, `three-outside-down` — confirmed-engulfing
+    three-bar pattern.
+- 12 new visual snapshot fixtures + matching unit tests (24 new
+  unit tests). Total: 26 named patterns. Total tests: 169 pass.
+- `Candle.getBars()` — read-only snapshot of the live bar series.
+  Lets consumers (and the demo) call `classify()` on the live
+  stream without re-implementing tick aggregation.
+- Demo: live pattern detection in the title bar. On every bar-roll,
+  the demo runs `classify(finalizedBars)` and shows the top match
+  (e.g. `▲ bullish-engulfing 0.78`). Title fg colour is tinted to
+  match the bullish/bearish/neutral bias so the bias is visible at
+  a glance.
+- `docs/patterns.md` extended with the 12 new patterns and the
+  `tweezerTolerance` option.
+
+### Added (CP 10 — pattern classifier)
+- `classify(input, options?)` — pure-function candle pattern
+  classifier exported from `opentui-tape` and from a new
+  `opentui-tape/patterns` sub-export. Accepts an `OHLC` or
+  `OHLC[]`; returns `PatternMatch[]` sorted by descending
+  confidence. Multi-match (a sequence may produce several named
+  patterns), tunable thresholds via `ClassifyOptions`.
+- Single-bar catalog: doji, long-legged-doji, gravestone-doji,
+  dragonfly-doji, bullish/bearish-marubozu, hammer, hanging-man,
+  inverted-hammer, shooting-star, bullish/bearish-spinning-top.
+- Multi-bar catalog: bullish/bearish-engulfing,
+  bullish/bearish-harami, piercing-line, dark-cloud-cover,
+  three-white-soldiers, three-black-crows, morning-star,
+  evening-star.
+- `tests/patterns.test.ts` — 36 unit tests covering each named
+  pattern, the public API surface (purity, sorting, custom
+  thresholds), and the negative cases for engulfing / harami /
+  piercing-line / soldiers / morning-star.
+- `tests/visual/multi-bar-patterns.visual.test.ts` — 10 snapshot
+  fixtures + 4 cell-stream geometric invariants. OHLC values
+  match the classifier unit tests so a silhouette change
+  surfaces in both suites.
+- Multi-bar section added to `docs/patterns.md` with the
+  canonical OHLC tables and classifier API summary.
+
+### Added (CP 9)
 - `captureFrame(buffer)` and `renderFrameToPng(frame, opts)` —
   exported from `opentui-tape`. Captures any OpenTUI buffer's per-cell
   state (char + fg + bg) and rasterizes block / box-drawing /

@@ -5,6 +5,533 @@ hurdles, future ideas, things to keep in mind.
 
 ---
 
+## 2026-05-07 · Checkpoint 14 — Liquid-market continuity in non-gap fixtures
+
+**User feedback**
+
+> Three Inside Up / Down: the SVG shows green candle, the exit of
+> candle 1 is the entry of candle 2, red candle, the exit of candle 2
+> is the entry to candle 3. In our snapshot neither the entry or exit
+> of candle 1 is the entry of candle 2.
+>
+> In a vast majority of multi-candle patterns where the markets are
+> liquid and efficient the expectation should be that the exit of one
+> candle is the entry to another, only in low trading volume
+> environments do you really see mal-structured candles.
+
+**Diagnosis**
+
+The OHLC fixtures across multi-bar patterns were technically valid
+for the classifier (they matched the named pattern's predicate) but
+unrealistic for liquid markets. Concretely: in three-inside-up the
+prior fixture had `A.close = 99.8` and `B.open = 100.4` — a $0.60
+gap. In real markets bar B opens at or extremely near bar A's close.
+
+**Fix**
+
+Redesigned all non-gap multi-bar fixtures so `bar[N+1].open ==
+bar[N].close`. Exact equality, no rounding tolerance. The
+classifier predicates already accept boundary-inclusive comparisons
+(e.g. `mb.bodyBot <= ma.bodyBot` for engulfing) so this works
+without classifier changes.
+
+Patterns affected (12):
+- bullish/bearish-engulfing
+- bullish/bearish-harami
+- three-white-soldiers / three-black-crows
+- three-inside-up / three-inside-down
+- three-outside-up / three-outside-down
+- tweezer-top / tweezer-bottom (already had this property; added a
+  doc-comment to confirm)
+
+Patterns intentionally NOT touched (definitionally gapped):
+- piercing-line (gap-down recovery)
+- dark-cloud-cover (gap-up failure)
+- bullish/bearish-kicker (full-gap reversal)
+- morning/evening-star
+- morning/evening-doji-star
+- bullish/bearish-abandoned-baby
+
+**Continuity verified at three layers**
+
+1. Numeric equality of `B.open === A.close` (and C ↔ B for 3-bar
+   patterns) — new dedicated unit-test fixtures.
+2. Same row index for the matching body extremes in the rendered
+   cell stream — added a `three inside up — B.open == A.close
+   == bar A's body bottom row` invariant test that fetches both
+   bars' max-y body cells and asserts row equality.
+3. Visual snapshot inspection — the new harami snapshot shows bar A
+   and bar B sharing row 12 (where A.close = B.open = 99.8). Three-
+   inside-up shows three rows of overlap between A and B at the
+   touch boundary; the "exit-of-B / entry-of-C" boundary is row 10
+   shared across columns 2 (B's ▄) and 4 (C's ▀).
+
+**Test fixture updates**
+
+`tests/patterns.test.ts` updated to use the same OHLC values as the
+visual fixtures — kept the principle from CP 10 that the unit tests
+and visual snapshots share canonical OHLC, so a fixture change
+surfaces in both.
+
+`tests/visual/multi-bar-patterns.visual.test.ts` updated; 22 multi-
+bar snapshots regenerated. The single `classifyAll` test (which uses
+its own bars) was also tweaked to use liquid-market continuity.
+
+`docs/patterns.md` got a new "Liquid-market continuity" section in
+Conventions documenting the convention and the gap-pattern
+exceptions, plus updated OHLC tables for the 12 affected patterns.
+
+**Test count**: 182 pass (was 179 at CP 13). Typecheck clean. 49
+snapshots.
+
+**One subtle thing for future me**
+
+The classifier's body-containment predicates use boundary-inclusive
+comparisons (`<=` and `>=` on bodyTop/bodyBot). That choice already
+admitted the liquid-market case but the fixtures were drifting away
+from it. The boundary-inclusive predicate is intentional: in real
+markets, you DO see exact equality between bar boundaries on
+high-tick-rate venues. If we later want a stricter "gap required"
+mode for piercing/dark-cloud (which currently demand the gap), the
+predicates already use strict `<` / `>` for those — see
+piercing-line's `b.open < a.low` check. So the two regimes coexist
+in the existing classifier without contradiction.
+
+---
+
+## 2026-05-07 · Checkpoint 13 — Snapshot leading-newline + classifyAll + PatternAnnotated overlay
+
+**Trigger**
+
+User flagged a 1-character horizontal shift on the top line of
+every snapshot — the first row was indented by the opening quote
+character while subsequent rows started at column 0. Asked for
+the leading row to sit on its own line. Then asked to continue
+with the recommended next steps from CP11.
+
+**Snapshot newline fix**
+
+Modified `tests/visual/helpers.ts` `renderToFrame` to prepend a
+`\n` to the captured frame. The serialized snapshot now reads:
+
+```
+"
+│  
+█  
+█  
+..."
+```
+
+instead of:
+```
+"│  
+█  
+█  
+..."
+```
+
+Every row aligns at column 0 visually. All 49 visual snapshots
+regenerated cleanly. The rescale visual test had its own internal
+`renderTwiceAndCapture` helper that bypassed `renderToFrame`;
+fixed it to prepend the same `\n` so its byte-for-byte
+comparison still holds.
+
+**Pre-existing test discovery leak**
+
+Bun's `bun test` was discovering vendored test files in
+`_ref/charting/uWrap-main/` (the user dropped third-party
+references there in a recent session). Scoped the npm script
+to `bun test tests/` so only project tests run.
+
+**`classifyAll(bars, options?)` walker**
+
+Added the trailing-bar walker described in DESIGN.md §12 and
+CP11's wrap-up. Returns `IndexedMatches[]` where each entry is
+`{ index, matches }` for positions with at least one hit.
+
+Cost is O(n) — each step calls `classify(bars.slice(0, i+1))`
+which itself is O(1) (max 3-bar trailing window). For a 10k-bar
+backfill, this is well under 100 ms.
+
+**`PatternAnnotated` Renderable**
+
+Wraps the Candle's bar layout in a single-row overlay. For each
+bar column whose trailing-bar top-match exceeds `confidenceFloor`,
+the corresponding column shows ▲ / ▼ / ◆ (bull / bear / neutral).
+Right-anchored to match Candle's bar layout — the marker for bar
+at index `i` lands at column `width - visible + (i - startBar)`.
+
+Cache: hashes the bar count and the trailing OHLC values to skip
+re-running `classifyAll` when only layout changed. Last-bar
+mutations (`Candle.onTick` updating high/low/close mid-bar) bust
+the cache via the tail hash. Earlier bars are effectively
+immutable in normal streaming flows.
+
+**Demo wiring**
+
+Added a 1-row `PatternAnnotated` above the Candle. Syncs theme
+on each cycle (markers use the candle's bull/bear/doji
+foreground colours so the overlay reads consistently). Resets
+on `r` alongside the rest of the live state. Updates on each
+bar-roll using the same finalized-bars slice the title tag uses.
+
+**Hurdles**
+
+- The width=1 test renderer produces an empty frame (`length === 0`)
+  in `captureCharFrame`. Caused the doji-shows-◆ snapshot test
+  to come up empty. Bumped the test fixture to width=3 with a
+  right-anchored single bar — works, snapshots cleanly.
+- `low-confidence patterns are suppressed` test originally used
+  a textbook doji `bar(100, 100.5, 99.5, 100)`. Doji body=0
+  yields confidence 1.0 from the doji classifier — the test's
+  `floor: 1.0` accepts it (`>= 1.0`). Switched to an asymmetric
+  near-doji `bar(100, 100.5, 99.95, 100.01)` which produces a
+  plain doji at confidence ~0.6, suppressed by floor 0.90.
+- The bullish/bearish-engulfing test fixtures' first bar is too
+  small to match anything single-bar (body 0.4/range 0.7 → not
+  doji, not marubozu, not hammer). So `classifyAll` only puts
+  one entry at index 1 (the engulfing bar). Marker only renders
+  on bar 2, which is correct. Documented the per-fixture
+  expected match positions in the test descriptions.
+
+**Test count**: 179 pass (was 170 at CP12). 49 snapshots, 330
+expect() calls. Typecheck clean. Demo runs.
+
+**What this enables for future work**
+
+- **Backfill annotations.** Any chart with historical bars can
+  call `classifyAll(history)` once and lay down a marker row
+  with all named patterns highlighted. The annotation renderable
+  doesn't care whether bars came from a live stream or a CSV
+  load.
+- **Plugin classifiers** (DESIGN.md §12). The current API
+  signature `(bars, options) → matches` is the contract a
+  plugin would implement. Once a second non-built-in consumer
+  asks for a classifier, we'll add a registration API and
+  default to merging built-in + plugin matches in the result.
+- **Annotation row in tape-store consumers.** When `tape-store`
+  ships, the same `PatternAnnotated` renderable can subscribe
+  to a tape-store query (durable bar series) instead of an
+  in-memory array. No API change required.
+
+---
+
+## 2026-05-07 · Checkpoint 12 — Multi-bar snapshot layout fix (no rendering bugs)
+
+**Trigger**
+
+User reported: "Three Inside Up / Down: transition from first
+candle to the second is not properly aligned. Harami: second
+column in the snapshot is mid candle. Some are cell perfect in
+terms of height alignment, and some are a few cells off."
+
+**Diagnosis (no actual rendering bug)**
+
+I traced the cell-stream for the harami fixture against the
+snapshot. The cell-math output matched the snapshot byte-for-byte
+— bar B's body really IS at row 8-9 inside bar A's body (rows
+1-12). That's the correct geometry for a harami: bar B is
+*supposed* to sit at mid-height of bar A.
+
+What the user perceived as "incorrect" was a layout problem:
+
+1. **`BAR_WIDTH = 5` with right-anchored single bars left a 4-cell
+   void to the left of every bar.** Each Candle was 5 wide but
+   only rendered 1 cell of ink in the rightmost column. With
+   `GUTTER = 2` between bars, adjacent bars ended up 7 columns
+   apart (e.g. col 4 and col 11). The visual gap made bars look
+   "disconnected" rather than "transitioning".
+2. **Per-pattern scale variance.** Most fixtures used the default
+   `{min: 98, max: 102.5}`, but kicker / three-inside / three-
+   outside / abandoned-baby each used different scales sized to
+   their own price ranges. Same prices mapped to different rows
+   across snapshots → the user's "few cells off" observation.
+
+**Fix**
+
+- `BAR_WIDTH = 1, GUTTER = 1`. Bars now sit at columns
+  `i * 2`. Adjacent bars are visually adjacent — the transition
+  is obvious. Bar B at mid-height of bar A in a harami is now
+  cell-aligned with bar A's body cells, so the inside-body
+  relationship is unambiguous.
+- `autoScale` per fixture (5% padding). Each snapshot fits its
+  own bars at full vertical resolution. `HEIGHT` bumped to 15
+  to give more rows for the snug-fit bars.
+- All 22 snapshots regenerated. The new layout reads
+  significantly cleaner — the geometric relationship between
+  adjacent bars (engulf, harami, kicker gap, tweezer matching
+  high/low, star gapping) is visually verifiable from the
+  snapshot text.
+
+**Trade-off the new layout makes**
+
+Snapshots are NOT directly comparable across patterns (a price
+of 100 can be at row 8 in one snapshot and row 5 in another).
+Each snapshot is internally consistent across its bars. Documented
+this in the test file's header comment so future readers don't
+mistake it for a bug.
+
+**Geometric invariants updated**
+
+The cell-stream invariant tests (`cellsForBar`) now also derive
+their scale via `autoScale` over the fixture's bars, matching what
+`frameForBars` uses for the snapshot. Added one new invariant for
+three-inside-up: bar C's body extends above bar A's top (smaller
+min row) — confirms the "confirming bar" semantic at the
+cell-stream level.
+
+**Files touched**
+
+- `tests/visual/multi-bar-patterns.visual.test.ts` — layout
+  constants + autoScale + invariant updates.
+- `tests/visual/__snapshots__/multi-bar-patterns.visual.test.ts.snap`
+  — regenerated. 22 snapshots.
+
+**Test count**: 170 pass (added one new invariant). Typecheck clean.
+
+**One note for future me**
+
+The single-bar suite (`tests/visual/one-bar-patterns.visual.test.ts`)
+still uses `BAR_WIDTH = 5` with right-anchored single bars. That's
+fine — there's only one bar per snapshot, so no transition issue.
+Left as-is.
+
+---
+
+## 2026-05-07 · Checkpoint 11 — Full SVG-driven catalog + live demo classifier
+
+**Trigger**
+
+User dropped 38 reference SVGs into `_ref/svg/` from a charting site
+and asked: "make sure we have specific visual tests for all of these
+and that it aligns with your expectations." Then: "move on to the
+next recommended move."
+
+**SVG audit**
+
+After tagging the generic candle types (Green/Red/TCG_Candles_Colour
+— not patterns) and de-duping the existing 22, **12 patterns were
+missing** from CP 10's catalog:
+
+| Pattern | Family | Notes |
+|---|---|---|
+| Bullish/Bearish Kicker | 2-bar | Gap on the advance side; opposite-direction long bodies. Strong context-free reversal. |
+| Tweezer Top / Bottom | 2-bar | Matching highs (top) or lows (bottom) within tunable tolerance. Required a new `tweezerTolerance` option. |
+| Morning/Evening Doji Star | 3-bar | Variant of Morning/Evening Star where the middle bar is a doji. Emitted alongside the standard star match. |
+| Bullish/Bearish Abandoned Baby | 3-bar | Strictest doji-star: doji's *full range* (high to low, including wicks) gaps below/above BOTH neighbours. |
+| Three Inside Up/Down | 3-bar | Bullish/Bearish Harami + bar 3 closing past bar 1's open (confirms the harami reversal). |
+| Three Outside Up/Down | 3-bar | Bullish/Bearish Engulfing + bar 3 closing past bar 2's close (confirms the engulfing reversal). |
+
+For each: classifier predicate, ramp-based confidence, unit tests
+(positive + at least one negative case), visual snapshot fixture,
+and entry in `docs/patterns.md` with the canonical OHLC table.
+
+**Design decisions worth noting**
+
+- **Doji-star variants are additive, not exclusive.** A morning doji
+  star fixture matches `morning-star` AND `morning-doji-star` (and
+  potentially `bullish-abandoned-baby` if the strictest gap holds).
+  All three appear in the result, sorted by descending confidence.
+  The caller picks the most-confident match for display.
+- **Three-Inside / Three-Outside are reversal-confirmation patterns
+  that share a substring of conditions with their 2-bar precursors.**
+  They re-evaluate the harami/engulfing predicate independently
+  rather than depending on the 2-bar matcher having fired — keeps
+  each multi-bar predicate self-contained, so future thresholds can
+  diverge between the precursor and the confirmation.
+- **`tweezerTolerance` is dimensionless: |Δhigh| / max(rangeA, rangeB).**
+  Default 0.10 (10% of the larger bar's range). Allows real-world
+  matches that aren't pixel-perfect highs.
+- **Kicker is the strongest 2-bar signal in the catalog.** Confidence
+  is a triple-min over (large body A, large body B, gap size). Gap
+  is computed as `(b.open - a.open) / a.range` for bullish; the
+  ramp tops out at 30% of A's range above A's open.
+
+**Demo wiring (the "next recommended move")**
+
+Added `Candle.getBars()` — a read-only snapshot — so the demo can
+run `classify()` on the live bar series without duplicating the
+tick-aggregation logic. The demo's tick loop now calls `classify()`
+once per bar-roll (excluding the freshly-opened bar so the
+classifier sees the *finalized* trailing bar at the tail) and
+shows the top match in the title bar with bias-tinted colour:
+
+```
+tape · DEMO · default · 500ms bars · maxSize=auto · ▲ bullish-engulfing 0.78
+                                                    ^^^                    
+                                                    bull-coloured
+```
+
+Arrows: ▲ bullish, ▼ bearish, ◆ neutral (doji family). The pattern
+tag disappears when no match exceeds the per-pattern confidence
+floor on the most recent bar.
+
+**Hurdles**
+
+- One SVG misled me. `Morning_Doji_Star.svg` shows the doji's body
+  at y=603..610 — *above* (in price terms) bar 1's close at y=611.
+  By the strict textbook gap rule (doji body top < bar 1 close)
+  this would not match. The chart-site schematic appears to allow
+  the doji to sit at or just above bar 1's close. Resolution: the
+  morning-doji-star classifier uses `mb.bodyTop ≤ a.close` (≤, not
+  <) for doji-star variants, since a doji body is essentially a
+  line. The standard morning-star keeps the strict `<`. The
+  `bullish-abandoned-baby` predicate is the strictest of the three
+  and uses full-range gaps, so it does NOT match the relaxed
+  schematic.
+- Visual snapshot for the bullish kicker rendered the bull bar's
+  body partly above the buffer's top row (the gap is large relative
+  to the scale). Fixed by widening the per-test scale to
+  `{ min: 98, max: 104.5 }`. Lesson: pattern fixtures sometimes
+  need a per-pattern scale, not a shared one.
+- Demo had to slice off the freshly-opened bar before classifying.
+  When `bucket > currentBar` fires, `Candle.onTick` has just
+  pushed a new bar with O==H==L==C. Classifying that bar produces
+  a degenerate-flat doji; not what the user wants to see in the
+  title bar. Slice with `bars.slice(0, -1)` to feed the classifier
+  the bar that just *finalized*.
+
+**Catalog totals**
+
+- **Single-bar patterns: 12** (12 names: doji, long-legged-doji,
+  gravestone-doji, dragonfly-doji, bullish/bearish-marubozu, hammer,
+  hanging-man, inverted-hammer, shooting-star,
+  bullish/bearish-spinning-top).
+- **Two-bar patterns: 8** (4 names per direction: engulfing, harami,
+  piercing-line/dark-cloud-cover, kicker, tweezer-top/bottom).
+- **Three-bar patterns: 12** (4 named pairs: soldiers/crows,
+  morning-star/evening-star, morning-doji-star/evening-doji-star,
+  bullish/bearish-abandoned-baby, three-inside-up/down,
+  three-outside-up/down).
+
+Total: **26 named pattern matches** the classifier can emit.
+
+**Test count**: 169 pass (was 138 at CP 10). 45 snapshots, 308
+expect() calls. Typecheck clean.
+
+**What this unblocks**
+
+1. **PatternAnnotated overlay** — a Renderable that wraps `Candle`
+   and overdraws palette modulations or marks on bars whose latest
+   `classify(window)` result exceeds a confidence floor. The hook
+   is now trivially available via `Candle.getBars()`. Hold off
+   until a real consumer asks for it (DESIGN.md §12 plugin-API
+   policy).
+2. **Multi-window classification** — currently `classify(bars)`
+   only returns trailing-bar matches. A future `classifyAll(bars)`
+   could walk the array and report all hits with their indices,
+   useful for backfill / chart annotations.
+3. **Pattern-context refinement** — the classifier is context-free
+   today (Hammer ≡ Hanging Man only differ by body colour). A
+   future option `trendContext: { lookback: number }` could
+   compute a simple trend signal from the prior N bars and refine
+   the bull/bear flag accordingly. Out of scope for now.
+
+---
+
+## 2026-05-07 · Checkpoint 10 — Multi-bar pattern catalog + classifier
+
+**Goal**
+
+Build the pattern classification module sketched in DESIGN.md §12,
+on top of the single-bar visual catalog from CP 6. Pure-function,
+no rendering coupling, multi-match — the foundation for the
+"background process to identify and classify when shapes/patterns
+are identified" the user has been pulling toward.
+
+**Shipped**
+
+- `src/patterns/index.ts` — `classify(input, options?)` returning
+  `PatternMatch[]` sorted by descending confidence. Both single-bar
+  and multi-bar dispatch from one entry point. Confidence built
+  with a `ramp(value, lo, hi)` soft-step helper and a `combine(...)`
+  min-aggregate (weakest sub-criterion wins, so any match's
+  confidence is bounded by its weakest gate).
+- Catalog: 12 single-bar patterns (the CP 6 catalog) plus 10 multi-bar
+  patterns (engulfing / harami / piercing line / dark cloud cover /
+  three white soldiers / three black crows / morning star /
+  evening star).
+- `tests/patterns.test.ts` — 36 unit tests, including negative
+  cases ("partial overlap is not engulfing", "no gap is not piercing
+  line", "harami body must be inside outer body").
+- `tests/visual/multi-bar-patterns.visual.test.ts` — 10 snapshot
+  fixtures + 4 cell-stream geometric invariants. Same OHLC values
+  as the unit tests, so any divergence surfaces in both places.
+- Docs: extended `docs/patterns.md` with multi-bar canonical OHLC
+  tables and a classifier API summary.
+- Wiring: re-exported from `src/index.ts` and added a
+  `opentui-tape/patterns` sub-export to `package.json` for users
+  who want the classifier without the renderable surface.
+
+**Design decisions worth noting (for future revisits)**
+
+| Decision | Why |
+|---|---|
+| `classify(bars)` only returns trailing-bar matches | Returning every single-bar match for every position in a long history would explode output for a streaming caller. Inspect specific bars with `classify(bars[i])`. |
+| "Small body" for multi-bar patterns is RELATIVE, not absolute | A textbook harami's "small inner body" can have `body/range = 0.4` and still be small *relative* to the outer bar's body. The classifier uses `body(B) ≤ 0.5 × body(A)` for harami, and similar ratios for stars. The single-bar `smallBodyRatio` (default 0.30) only governs single-bar shapes (hammer, star, spinning top). |
+| Hammer ≡ Hanging Man and Inverted Hammer ≡ Shooting Star resolved by body colour | The classifier has no notion of preceding trend, so it can't distinguish them on context. It returns the bull-named pattern when `close > open` and the bear-named one when `close < open`. Doji bodies (`open == close`) emit BOTH names with bullish=null implicitly via separate paths. |
+| `confidence` is the min over sub-criteria, not the product | Multiplication double-counts redundant signals (e.g. "this is a doji body" AND "this body is a doji body"). Min keeps the score honest: only as confident as the weakest gate. |
+| Char-only snapshots are colour-blind for direction | Bullish-engulfing and bearish-engulfing produce identical *silhouettes* at our resolution — the difference is fg colour, which `captureCharFrame` doesn't capture. Same as hammer ≡ hanging-man from CP 6. The classifier (which sees colours via the OHLC `close - open` sign) distinguishes them; the snapshot suite only locks the shape. Documented inline in `docs/patterns.md` and in the visual test file. |
+
+**Hurdles**
+
+- Initial test failures (6 of 36) on the first run all traced to
+  three causes:
+  1. **`a.bodyBot` typo in soldiers/crows.** I dereferenced the raw
+     `OHLC` instead of the computed `Metrics` — `a.bodyBot` is
+     undefined, so `b.open > a.bodyBot` was always false. The TS
+     compiler didn't catch it because OHLC has no excess-property
+     check at the access site (just gives `undefined`). **Lesson:**
+     when a function takes parallel `(bar, metrics)` pairs, prefix
+     metrics consistently (`m_a` / `ma`) to make the typo visible.
+  2. **Harami's "small body" used `bodyRatio`** (against the bar's
+     own range), not the conventional relative-to-outer criterion.
+     Switched to `mb.body ≤ ma.body * 0.5`. Same fix for star
+     middle-body.
+  3. **The custom-thresholds API test fixture didn't exercise the
+     boundary it claimed.** Bar `(100, 101, 99, 100.4)` has bodyRatio
+     0.2, well below the default 0.30 — so it was already a
+     spinning top. Replaced with `(99.6, 101, 99, 100.3)` which
+     sits at bodyRatio 0.35, in the gap between default 0.30 and
+     a relaxed 0.40.
+
+- The `bun run build` script references `scripts/build.ts` which
+  doesn't exist in the repo. Pre-existing issue unrelated to this
+  CP. `bun run typecheck` is the actual quality gate; build can be
+  fixed separately.
+
+- The visual test layout uses a `BoxRenderable(flexDirection: "row")`
+  parent and per-bar `marginLeft: GUTTER` to space bars cleanly. Took
+  one iteration to find — first attempt tried to set `.left` directly
+  on each Candle, which Yoga ignores when the parent is a flex
+  container.
+
+**Cleanup happened this CP**
+
+- Deleted the empty `tests/visual/doji-shapes.visual.test.ts` stub
+  and its matching `__snapshots__/doji-shapes.visual.test.ts.snap`
+  per the punch list at the top of CP 9.
+
+**Test count**: 138 pass (88 + 36 classifier + 10 multi-bar visual +
+4 multi-bar invariants). Typecheck clean.
+
+**What this unblocks (for the next session)**
+
+1. **Visual annotation overlay** — a Renderable that wraps `Candle`
+   and overdraws palette modulations or marks on bars whose latest
+   `classify()` result exceeds a confidence floor. The hook described
+   in DESIGN.md §12. Pure layer on top; no changes to `Candle` itself.
+2. **Plugin registration API** — DESIGN.md §12 calls this out as
+   intentionally deferred until two real consumers prove the
+   signature. Tape's own demo is consumer #1; the annotation
+   overlay above could become #2.
+3. **Demo integration** — the demo's synthetic tick stream produces
+   bars at user-cycled intervals; calling `classify(bars)` after
+   each bar-roll and printing the top match in the title bar would
+   be a natural end-to-end smoke test.
+
+---
+
 ## 2026-05-06 · Checkpoint 9 — Body-wick adjacency bridging + PNG capture + realistic depth
 
 **The remaining outliers from checkpoint 8**
