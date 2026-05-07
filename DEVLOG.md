@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. tape-store polish: stale-lock recovery + index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
-3. OptionChain polish: split-pane per-side summary detail
-4. Recording polish: migrate old flat artefacts into session folders
-5. Replay list polish: render image thumbnails in a picker
+3. Recording polish: migrate old flat artefacts into session folders
+4. Replay list polish: render image thumbnails in a picker
+5. OptionChain polish: bid/ask/theo fields once quotes support them
 
 ## Recent (≤5)
 
+- CP46: OptionChain demo side detail rows
 - CP45: Recording manifests persist counts/duration for `--list`
 - CP44: Recording stop writes session `preview.png`
 - CP43: Replay `--list` shows recent recording sessions
 - CP42: Replay `--latest` loads newest recording session
-- CP41: Portable relative manifest paths for recording sessions
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,51 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 46 — OptionChain side detail rows
+
+**Trigger**
+
+The split calls/puts demo showed two heatmaps, but the selected contract
+detail was still cramped inside the OptionChain renderable. The demo needs
+clear per-side summaries so a reviewer can compare call vs put exposure
+without squinting.
+
+**What landed**
+
+- Added `demos/options-detail.ts` for selected-side lookup and compact
+  detail formatting.
+- `demos/options.ts` now renders dedicated CALL and PUT detail rows under
+  each pane.
+- The OptionChain heatmap marker remains active, but the built-in summary
+  row is disabled in the demo to avoid duplicate text.
+
+**Hurdles / notes**
+
+- The detail formatter uses ASCII Greek names (`D/G/T/V`) rather than
+  symbols so the row stays predictable across terminals and snapshots.
+- Bid/ask/theo are still future work because `OptionQuote` does not carry
+  those fields yet.
+
+**Tests**
+
+- `tests/options-detail.test.ts` covers side selection, compact detail
+  formatting, and missing-selection text.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/options-detail.test.ts` → typecheck clean; 3 pass, 0 fail,
+  4 expect() calls.
+- Smoke: `bun run demos/options.ts` under a 2-second timeout → expected
+  exit 124, empty error log.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 429 pass, 0 fail, 109 snapshots,
+  35 781 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

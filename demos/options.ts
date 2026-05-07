@@ -11,6 +11,7 @@
 import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { OptionChain } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
+import { formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
 const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
@@ -86,7 +87,7 @@ const commonChainOptions = {
   max: 1,
   strikeLabelWidth: 5,
   selection: { expiry: EXPIRIES[1]!, strike: STRIKES[4]! },
-  showSelection: true,
+  showSelection: false,
   theme: {
     bg: RGBA.fromValues(0, 0, 0, 1),
     header: RGBA.fromValues(0.66, 0.70, 0.78, 1),
@@ -104,6 +105,15 @@ const callChain = new OptionChain(root.ctx, {
 })
 callColumn.add(callChain)
 
+const callDetail = new TextRenderable(root.ctx, {
+  id: "callDetail",
+  width: "100%",
+  height: 1,
+  content: "",
+  fg: RGBA.fromValues(0.78, 0.88, 0.78, 1),
+})
+callColumn.add(callDetail)
+
 const putChain = new OptionChain(root.ctx, {
   id: "putChain",
   width: "100%",
@@ -113,17 +123,30 @@ const putChain = new OptionChain(root.ctx, {
 })
 putColumn.add(putChain)
 
+const putDetail = new TextRenderable(root.ctx, {
+  id: "putDetail",
+  width: "100%",
+  height: 1,
+  content: "",
+  fg: RGBA.fromValues(0.92, 0.78, 0.80, 1),
+})
+putColumn.add(putDetail)
+
 let metric: OptionMetric = "iv"
 let expiryIdx = 1
 let strikeIdx = 4
+const quotes = commonChainOptions.quotes
 
 function refresh(): void {
   const max = metric === "iv" ? 1 : 2400
+  const selection = { expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! }
   for (const chain of [callChain, putChain]) {
     chain.setMetric(metric)
     chain.setDomain(0, max)
-    chain.setSelection({ expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! })
+    chain.setSelection(selection)
   }
+  callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"))
+  putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"))
   title.content =
     `options · split calls / puts · ${metric === "iv" ? "IV surface" : "open interest"} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
 }
