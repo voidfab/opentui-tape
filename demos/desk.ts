@@ -66,6 +66,7 @@ process.on("unhandledRejection", (err) => { logFatal("unhandledRejection", err);
 import {
   Candle, OrderBook, TradeTape, PatternAnnotated,
   YAxis, XAxis, InfoBar, VolumePane,
+  PerfHud, PerfMonitor,
   captureFrame, renderFrameToPng,
   classify,
   syntheticTicks, syntheticBookEvolver,
@@ -74,7 +75,7 @@ import {
 } from "../src/index.ts"
 import type {
   Tick, CandleTheme, DepthTheme, CandleStyle,
-  OrderBookTheme, TradeTapeTheme,
+  OrderBookTheme, TradeTapeTheme, PerfHudTheme,
   PatternMatch,
 } from "../src/index.ts"
 
@@ -300,14 +301,33 @@ const tradeTape = new TradeTape(renderer.root.ctx, {
 })
 rightCol.add(tradeTape)
 
-const help = new TextRenderable(renderer.root.ctx, {
-  id: "help",
+const footerRow = new BoxRenderable(renderer.root.ctx, {
+  id: "footerRow",
+  flexDirection: "row",
   width: "100%",
   height: 1,
-  content: "",
   marginTop: 1,
 })
-root.add(help)
+root.add(footerRow)
+
+const help = new TextRenderable(renderer.root.ctx, {
+  id: "help",
+  flexGrow: 1,
+  height: 1,
+  content: "",
+})
+footerRow.add(help)
+
+// PerfMonitor sized for a typical 1 kHz tick stream over a 1 s window
+// (1 000 ticks + ≤ 100 frames ≪ default 4 096 cap).
+const perfMonitor = new PerfMonitor({ windowMs: 1000 })
+const perfHud = new PerfHud(renderer.root.ctx, {
+  id: "perfHud",
+  width: 20,
+  height: 1,
+  monitor: perfMonitor,
+})
+footerRow.add(perfHud)
 
 // ─── Live state ────────────────────────────────────────────────────────────
 
@@ -358,6 +378,15 @@ function applyTheme(): void {
     bg:      t.candle.bg,
   }
   tradeTape.setTheme(tapeTheme)
+  // PerfHud reads as faded chrome (label = help fade) with the candle's
+  // bull as the value tint so high-rate streams pop.
+  const perfTheme: Partial<PerfHudTheme> = {
+    label: t.help,
+    value: t.candle.bull,
+    warn:  t.candle.bear,
+    bg:    t.candle.bg,
+  }
+  perfHud.setTheme(perfTheme)
   // Sync the marker colours to the candle's bull/bear/doji palette so
   // the marker row reads consistently with the chart it sits above.
   annotation.setTheme({
@@ -606,6 +635,13 @@ tickTimer = setInterval(() => {
   if (recorder !== null) {
     try { recorder.write(enrichedTick) } catch (err) { logFatal("recorder.write", err) }
   }
+  // Track input rate (TPS). PerfHud self-records frames inside its
+  // own renderSelf, so FPS is auto-tracked. The poke nudges the HUD
+  // to re-render so its displayed numbers stay live as the tick
+  // stream advances — without it, the HUD only updates when something
+  // else asks the renderer to paint.
+  perfMonitor.recordTick()
+  perfHud.poke()
 }, TICK_INTERVAL)
 
 // ─── Save current frame as PNG ─────────────────────────────────────────────

@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP24: PerfMonitor + PerfHud wired into live/replay demos
 - CP23: replay.ts demo + record/replay render-equivalence integration test
 - CP22: Demo `c` hotkey records ticks via TapeStore + flashTitle helper
 - CP21: tape-store v0 — durable append-only TapeStore + 19 tests
 - CP20: TradeTape Renderable + demo wiring with side-inference
-- CP19: JSONL fixture I/O + render-equivalence golden test
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,73 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 24 — PerfMonitor + PerfHud
+
+**Trigger**
+
+After CP23 closed the record/replay loop, the demos still lacked a
+quick way to see whether replay speed, render coalescing, or high tick
+rates were stressing the terminal. The half-started work in the tree
+had the right idea: a tiny library monitor plus a one-row HUD.
+
+**What landed**
+
+- `src/perf/perf-monitor.ts` — `PerfMonitor` tracks tick and frame
+  timestamps in independent sliding windows. `windowMs` defaults to
+  1 second, `maxEvents` defaults to 4 096, and both are clamped away
+  from invalid values. The injected `now` clock keeps tests fully
+  deterministic.
+- `src/renderables/PerfHud.ts` — one-row `Renderable` for `TPS` and
+  `FPS`. It records one frame inside `renderSelf`, warns when FPS
+  drops below `warnFps`, supports `showTps` / `showFps`, and follows
+  the usual partial-theme pattern.
+- Root exports now include `PerfMonitor`, `PerfHud`, their option
+  types, `PerfHudTheme`, and `defaultPerfHudTheme`. The renderables
+  barrel exports the HUD too.
+- `demos/desk.ts` adds a footer row: help text flexes left, PerfHud
+  sits at width 20 on the right. Each input tick calls
+  `perfMonitor.recordTick()` and `perfHud.poke()`.
+- `demos/replay.ts` gets the same footer HUD, with `maxEvents` raised
+  to 8 000 so accelerated playback can report multi-thousand TPS
+  without clipping.
+- README now lists OrderBook, TradeTape, and PerfHud in the public
+  renderable inventory, adds a short performance-monitoring example,
+  and updates the phase table through the current alpha surface.
+
+**Tests**
+
+- `tests/perf-monitor.test.ts` — 10 unit tests covering empty state,
+  reset, sliding-window math, independent tick/frame counters,
+  sub-second windows, bounded memory, `maxEvents: 1`, and robust
+  defaults.
+- `tests/visual/perf-hud.visual.test.ts` — 4 deterministic snapshots:
+  combined TPS/FPS, FPS-only warning case, high-TPS k-suffix, and the
+  first measured HUD frame from an otherwise empty monitor.
+
+**Verification**
+
+- `bun test tests/` → 359 pass, 0 fail, 95 snapshots,
+  35 631 expect() calls.
+- `bun run typecheck` → clean.
+- `bun run build` → build complete; 39 source files, 10 JS artefacts,
+  32 declaration files rewritten.
+- `timeout 2 env -u FORCE_COLOR bun run demos/desk.ts` → expected
+  timeout exit 124, empty stderr.
+- `timeout 2 env -u FORCE_COLOR bun run demos/replay.ts
+  /tmp/tape-replay-smoke.jsonl --speed=4` → expected timeout exit
+  124, empty stderr.
+
+**Notes**
+
+- The HUD displays `FPS 1.0` on its first render because rendering the
+  HUD is itself a measured frame. The visual test name now says that
+  directly instead of calling it a zero-rate frame.
+- The monitor implementation is a bounded timestamp array, not a ring
+  buffer; docs were corrected so the complexity story matches the
+  code actually shipped.
 
 ---
 

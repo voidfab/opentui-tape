@@ -1,0 +1,25 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`PerfHud visual 60 FPS / 1 200 TPS reads as expected 1`] = `
+"
+TPS 1.20k  FPS 61.0 
+"
+`;
+
+exports[`PerfHud visual low FPS triggers warn colour (not visible in char snapshot but snapshot stable) 1`] = `
+"
+FPS 16.0            
+"
+`;
+
+exports[`PerfHud visual high TPS uses k-suffix formatting 1`] = `
+"
+TPS 5.00k           
+"
+`;
+
+exports[`PerfHud visual empty monitor renders zero TPS and the current frame 1`] = `
+"
+TPS 0  FPS 1.0      
+"
+`;

@@ -20,3 +20,7 @@ export {
   type InfoBarTheme, defaultInfoBarTheme,
   type InfoBarSummary, summarizeBars,
 } from "./InfoBar.ts"
+export {
+  PerfHud, PerfHudRenderable, type PerfHudOptions,
+  type PerfHudTheme, defaultPerfHudTheme,
+} from "./PerfHud.ts"

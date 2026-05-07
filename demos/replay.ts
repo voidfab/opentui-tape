@@ -30,6 +30,7 @@ import { basename, join } from "node:path"
 import {
   Candle, OrderBook, TradeTape, PatternAnnotated,
   YAxis, XAxis, InfoBar, VolumePane,
+  PerfHud, PerfMonitor,
   captureFrame, renderFrameToPng,
   classify,
   syntheticBookEvolver,
@@ -38,7 +39,7 @@ import {
 } from "../src/index.ts"
 import type {
   Tick, CandleTheme, DepthTheme, CandleStyle,
-  OrderBookTheme, TradeTapeTheme,
+  OrderBookTheme, TradeTapeTheme, PerfHudTheme,
   PatternMatch,
 } from "../src/index.ts"
 
@@ -276,10 +277,23 @@ const tradeTape = new TradeTape(renderer.root.ctx, {
 })
 rightCol.add(tradeTape)
 
-const help = new TextRenderable(renderer.root.ctx, {
-  id: "help", width: "100%", height: 1, content: "", marginTop: 1,
+const footerRow = new BoxRenderable(renderer.root.ctx, {
+  id: "footerRow", flexDirection: "row", width: "100%", height: 1, marginTop: 1,
 })
-root.add(help)
+root.add(footerRow)
+
+const help = new TextRenderable(renderer.root.ctx, {
+  id: "help", flexGrow: 1, height: 1, content: "",
+})
+footerRow.add(help)
+
+// Replay can drive 8x and beyond; size for a few thousand events/window.
+const perfMonitor = new PerfMonitor({ windowMs: 1000, maxEvents: 8_000 })
+const perfHud = new PerfHud(renderer.root.ctx, {
+  id: "perfHud", width: 20, height: 1,
+  monitor: perfMonitor,
+})
+footerRow.add(perfHud)
 
 // ─── Theme application ────────────────────────────────────────────────────
 
@@ -298,6 +312,10 @@ function applyTheme(): void {
     neutral: t.help, size: t.help, bg: t.candle.bg,
   }
   tradeTape.setTheme(tapeTheme)
+  const perfTheme: Partial<PerfHudTheme> = {
+    label: t.help, value: t.candle.bull, warn: t.candle.bear, bg: t.candle.bg,
+  }
+  perfHud.setTheme(perfTheme)
   annotation.setTheme({
     bullish: { glyph: "▲", fg: t.candle.bull, bg: t.candle.bg },
     bearish: { glyph: "▼", fg: t.candle.bear, bg: t.candle.bg },
@@ -409,6 +427,8 @@ function applyTick(tick: Tick): void {
     )
   tradeTape.push(inferredSide === undefined ? tick : { ...tick, side: inferredSide })
   lastTradePrice = tick.price
+  perfMonitor.recordTick()
+  perfHud.poke()
 }
 
 // ─── Playback driver ───────────────────────────────────────────────────────

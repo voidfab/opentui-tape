@@ -83,6 +83,13 @@ export {
 // ─── tape-store v0 — durable append-only persistence ────────────────────────
 export { TapeStore, type TapeStoreOptions } from "./store/index.ts"
 
+// ─── Perf monitoring ─────────────────────────────────────────────────────────
+export { PerfMonitor, type PerfMonitorOptions } from "./perf/index.ts"
+export {
+  PerfHud, PerfHudRenderable, type PerfHudOptions,
+  type PerfHudTheme, defaultPerfHudTheme,
+} from "./renderables/PerfHud.ts"
+
 // ─── Pattern annotation overlay ──────────────────────────────────────────────
 export {
   PatternAnnotated, PatternAnnotatedRenderable,

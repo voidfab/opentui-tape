@@ -7,10 +7,11 @@ ladders, option chains, and ticker tables — with **sub-cell precision** via
 [OpenTUI]: https://github.com/anomalyco/opentui
 [opentui-glyphfit]: https://github.com/voidfab/opentui-glyphfit
 
-> Status: **0.2.0-alpha — Phase 2.5 chrome pass shipped**. Candle,
-> Sparkline, DepthLadder, YAxis, XAxis, InfoBar, VolumePane,
-> PatternAnnotated, plus a composite `Chart` Renderable and a 26-pattern
-> classifier. Options, tables, and animations land across phases 3–4.
+> Status: **0.2.0-alpha**. Candle, Sparkline, DepthLadder, OrderBook,
+> TradeTape, YAxis, XAxis, InfoBar, VolumePane, PatternAnnotated,
+> PerfHud, plus a composite `Chart` Renderable, a 26-pattern classifier,
+> seeded replay streams, and tape-store persistence. Options and heatmaps
+> land across phases 3–4.
 > See [DESIGN.md](./DESIGN.md).
 
 ![demo](https://raw.githubusercontent.com/voidfab/opentui-tape/master/docs/media/demo.gif)
@@ -95,6 +96,9 @@ new XAxis(ctx, options)              // single-row time/date labels
 new InfoBar(ctx, options)            // symbol · last · change · H / L · volume
 new VolumePane(ctx, options)         // column-aligned volume bars
 new PatternAnnotated(ctx, options)   // single-row bias glyph overlay
+new OrderBook(ctx, options)          // mirrored bid/ask depth ladder
+new TradeTape(ctx, options)          // newest-at-top recent prints
+new PerfHud(ctx, options)            // one-row TPS / FPS monitor
 ```
 
 Each accepts standard `RenderableOptions` (width/height/flex/etc.) plus a
@@ -117,6 +121,25 @@ const hits = classifyAll(bars)
 
 26 named single-, two-, and three-bar patterns with multi-match output
 sorted by descending confidence. Tunable thresholds via `ClassifyOptions`.
+
+### Performance monitoring
+
+```ts
+import { PerfHud, PerfMonitor } from "opentui-tape"
+
+const monitor = new PerfMonitor({ windowMs: 1000 })
+const hud = new PerfHud(ctx, { width: 20, height: 1, monitor })
+
+stream.on("tick", tick => {
+  monitor.recordTick()
+  chart.onTick(tick)
+  hud.poke()
+})
+```
+
+`PerfMonitor` tracks ticks and rendered frames in independent sliding
+windows. `PerfHud` records a frame each time it renders, so consumers only
+need to call `recordTick()` from their input loop.
 
 ### Cell-math (pure)
 
@@ -180,8 +203,8 @@ visual changes.
 | 1   | **shipped** | Candle, Sparkline, cell-math primitives, CANDLE / SPARK charsets |
 | 2   | **shipped** | DepthLadder + DEPTH charset, screenshot capture |
 | 2.5 | **shipped** | Pattern classifier (26 names), PatternAnnotated, YAxis, XAxis, InfoBar, VolumePane, composite `Chart` Renderable |
-| 2.6 | next | `tape-store` v0 (durable ring buffer), `OrderBook` composite, `CANDLE_BOX` charset variant |
-| 3   | planned | OptionChain, Heatmap, Greeks display |
+| 2.6 | **shipped** | `tape-store` v0, JSONL replay, `OrderBook`, `TradeTape`, `CANDLE_BOX`, `PerfHud` |
+| 3   | next | Heatmap, OptionChain, Greeks display |
 | 4   | planned | TickerTable, Shimmer, Drawer, AXIS charset, React bindings |
 | 5   | planned | Themes, devtools overlay, starter template |
 
