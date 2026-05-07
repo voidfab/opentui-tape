@@ -310,6 +310,72 @@ describe("TapeStore — demo-shaped record/replay scenario", () => {
   })
 })
 
+describe("TapeStore — full record/replay render-equivalence", () => {
+  /**
+   * The headline integration test for the record/replay loop:
+   *
+   *   1. Drive a Candle with N seeded ticks AND write each tick to a
+   *      TapeStore at the same time (mirrors `desk.ts`'s `c` hotkey).
+   *   2. Capture the recording-side Candle's final frame.
+   *   3. Close the store, reload via loadTicksJsonl.
+   *   4. Drive a fresh Candle with the reloaded ticks.
+   *   5. Capture the playback-side Candle's final frame.
+   *   6. Assert byte-equality.
+   *
+   * If this ever fails, recording-then-replaying produces a different
+   * picture from the live session — the loop has a leak somewhere
+   * (buffer flush ordering, JSONL precision, generator iteration
+   * order). It's the most expensive test in the suite (two renderers,
+   * one I/O round-trip) but it guards the whole record/replay product
+   * promise in a single assertion.
+   */
+  test("record + replay produces a byte-identical Candle frame", async () => {
+    const { Candle } = await import("../src/index.ts")
+    const { createTestRenderer } = await import("@opentui/core/testing")
+    const { BoxRenderable, RGBA } = await import("@opentui/core")
+
+    const SEED = 0xFEED_BEEF
+    const N = 800
+    const path = tmpPath("record-replay-equiv")
+
+    async function renderFromTicks(ticks: Iterable<Tick>): Promise<string> {
+      const { renderer, renderOnce, captureCharFrame } =
+        await createTestRenderer({ width: 50, height: 14 })
+      const ctx = renderer.root.ctx
+      const root = new BoxRenderable(ctx, {
+        width: "100%", height: "100%",
+        backgroundColor: RGBA.fromValues(0, 0, 0, 1),
+      })
+      renderer.root.add(root)
+      const candle = new Candle(ctx, {
+        width: 50, height: 14,
+        barInterval: 500,
+      })
+      root.add(candle)
+      for (const tick of ticks) candle.onTick(tick)
+      await renderOnce()
+      const frame = captureCharFrame()
+      renderer.destroy()
+      return frame
+    }
+
+    // --- Recording side: drive Candle + capture to disk ----------------
+    const ticks = collect(syntheticTicks({ seed: SEED, startTs: 0 }), N)
+    const store = await TapeStore.open(path, {
+      flushIntervalMs: 0, flushThreshold: 200,
+    })
+    for (const tick of ticks) store.write(tick)
+    await store.close()
+    const liveFrame = await renderFromTicks(ticks)
+
+    // --- Replay side: reload from disk + drive fresh Candle -----------
+    const reloaded = await loadTicksJsonl(path)
+    const replayFrame = await renderFromTicks(reloaded)
+
+    expect(replayFrame).toBe(liveFrame)
+  })
+})
+
 describe("TapeStore — render-equivalence with replay primitives", () => {
   /**
    * Integration test: 1 000-tick seeded stream → tape-store → reload via

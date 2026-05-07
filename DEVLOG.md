@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. `bun run demos/replay.ts <path>` — replay a JSONL fixture through the demo
-2. Heatmap renderable — palette-driven grid for option chains / correlation
+1. Heatmap renderable — palette-driven grid for option chains / correlation
+2. Extract demo layout to shared module; desk.ts and replay.ts dedup
 3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-4. Streaming JSONL writer (chunked flush) for >100 MB streams
+4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
 5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
 
 ## Recent (≤5)
 
+- CP23: replay.ts demo + record/replay render-equivalence integration test
 - CP22: Demo `c` hotkey records ticks via TapeStore + flashTitle helper
 - CP21: tape-store v0 — durable append-only TapeStore + 19 tests
 - CP20: TradeTape Renderable + demo wiring with side-inference
 - CP19: JSONL fixture I/O + render-equivalence golden test
-- CP18: Seeded synthetic stream + replay determinism + teardown-race fix
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,106 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 23 — Replay demo + record/replay render-equivalence
+
+**Trigger**
+
+Top of CP22's "Next" queue. Recording (CP22) without replay was half
+the loop. With `bun run demos/replay.ts <path>` the cycle closes:
+record a session, kill the demo, replay the JSONL, see the same
+geometry play back.
+
+**What landed**
+
+- `demos/replay.ts` — standalone playback demo. Argv parser supports
+  `<path.jsonl>`, `--fast` (no inter-tick wait), `--speed=N`
+  (multiplier on wall-clock pace). Exits 2 with usage when path is
+  missing.
+- Layout mirrors `desk.ts`: InfoBar, YAxis, PatternAnnotated, Candle,
+  VolumePane, XAxis, OrderBook, TradeTape — same renderables, same
+  themes, same chrome. Only the input source differs.
+- Hotkeys: `q t b p s` mirror the live demo. `<` / `>` halve / double
+  speed (or jump from MAX to 8x when slowing). `r` restarts playback
+  from the beginning of the fixture.
+- Playback driver: async `playbackLoop()`. For each tick, computes
+  `dt = (next.ts - prev.ts) / speed`, awaits `Math.min(dt, 1000)`
+  (capping so a 30-minute gap in the fixture doesn't lock up the
+  UI), then applies. `Infinity` speed means no waiting — a 200-tick
+  fixture replays in milliseconds in `--fast` mode.
+- OrderBook stream: recorded fixtures only carry ticks, so the
+  replay derives a deterministic book stream from a
+  `syntheticBookEvolver` seeded by hashing the first tick's ts +
+  price. Same fixture → same book replay. Acknowledged in the
+  "Next" queue: a real solution captures the OrderBook stream
+  alongside the ticks.
+- Title bar: `tape · REPLAY · {filename} · {N/M ticks} · {speed}x`
+  with `MAX` badge when `--fast`. Patterns / pause / box / theme
+  badges work the same as the live demo.
+- `tradeTape.push` honours an existing `tick.side` if the recording
+  has one; otherwise falls back to the same price-direction
+  inference the live demo uses. Real recordings from upstream feeds
+  with native side data will render with correct colours.
+
+**Smoke tests**
+
+- `bun run demos/replay.ts /tmp/tape-replay-smoke.jsonl --fast` →
+  clean exit on SIGTERM, empty error log.
+- `bun run demos/replay.ts /tmp/does-not-exist.jsonl` → exits 2
+  with `replay: file not found: ...`.
+- `bun run demos/replay.ts` → exits 2 with usage.
+
+**Headline integration test**
+
+`tests/tape-store.test.ts` gains a "record + replay produces a
+byte-identical Candle frame" test. The recording side drives a
+Candle with N=800 seeded ticks AND writes each to a TapeStore. Frame
+captured. Store closed, ticks reloaded via `loadTicksJsonl`, fed
+through a fresh Candle. Frame captured. Asserted byte-equal.
+
+If this test ever fails, the record/replay loop has a leak —
+buffer flush ordering, JSONL precision, generator iteration —
+and the entire `c`/`replay.ts` pipeline is broken. It's the most
+expensive test in the suite (two test renderers + one I/O round-
+trip) but it guards the whole product promise in one assertion.
+
+**Test count**: 345 pass (was 344 at CP22, +1). 91 snapshots,
+35 612 expect() calls. Typecheck clean. Build clean. Replay demo
+runs 2 s under `timeout` with empty error log.
+
+**Tradeoffs noted (not yet acted on)**
+
+- `replay.ts` and `desk.ts` share ~150 lines of layout and theme
+  code. Worth extracting to a shared module before a third demo
+  exists. Added to "Next" as item 2.
+- The synthetic book-replay-from-tick-hash is a stopgap. A
+  realistic record/replay session needs the actual book snapshots
+  saved at recording time. Added to "Next" as item 4.
+
+**Hurdles**
+
+- The `<` / `>` keys come through openTUI as `event.sequence` (not
+  `event.name`) on most terminals because the keys carry shift
+  modifiers. Fell through the `switch` and into the
+  `event.sequence` branch — same pattern as the existing `+` / `-`
+  handler in `desk.ts`. Worth memoising as a tip but not yet
+  pin-worthy.
+- First-cut `restartPlayback()` reset cursor to 0 but didn't
+  re-launch the loop, so pressing `r` after the loop had finished
+  silently did nothing. Added a check: if cursor was at end and
+  the loop is no longer in flight, re-spawn `playbackLoop()`. The
+  guard `!alive === false` is awkward but correct given the
+  shutdown flag's semantics.
+
+**Next obvious steps**
+
+1. Heatmap renderable. Last big primitive in the Phase 3 inventory.
+2. Demo dedup — extract layout / theme bundle / lifecycle to a
+   shared module. desk.ts and replay.ts both consume it.
+3. tape-store v1 — lockfile coordination so a recording session
+   can be inspected by a separate replay process while ongoing.
 
 ---
 
