@@ -17,3 +17,7 @@ export {
   syntheticBookEvolver,
   type SyntheticBookOptions, type SyntheticBookEvolver,
 } from "./synthetic-book.ts"
+export {
+  writeTicksJsonl, encodeTicksJsonl,
+  readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
+} from "./jsonl.ts"

@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. tape-store v0 — durable ring buffer for cross-process replay
-2. Trade tape sub-pane on OrderBook (uses tick.size / tick.side already in stream)
-3. Heatmap renderable — palette-driven grid for option chains / correlation
-4. JSONL fixture loader + golden-replay tests for long streams
-5. CANDLE_BOX coverage across multi-bar pattern visual fixtures
+1. tape-store v0 — durable append-only log built on JSONL primitives
+2. Heatmap renderable — palette-driven grid for option chains / correlation
+3. Streaming JSONL writer (chunked flush) for >100 MB streams
+4. CANDLE_BOX coverage across multi-bar pattern visual fixtures
+5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
 
 ## Recent (≤5)
 
-- CP18: Seeded synthetic stream + replay determinism tests
+- CP20: TradeTape Renderable + demo wiring with side-inference
+- CP19: JSONL fixture I/O + render-equivalence golden test
+- CP18: Seeded synthetic stream + replay determinism + teardown-race fix
 - CP17: CANDLE_BOX charset + OrderBook composite + demo wiring
 - CP16: Alpha publish setup (0.2.0-alpha.0, scripts/build.ts)
-- CP15: Phase 2.5 chrome — YAxis / XAxis / InfoBar / VolumePane / Chart
-- CP14: Liquid-market continuity in non-gap multi-bar fixtures
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,190 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 20 — TradeTape Renderable + demo wiring
+
+**Trigger**
+
+Item 1 in CP19's "Next" queue. The package's name is _tape_; the
+ticker tape was conspicuously missing from the renderable inventory.
+
+**What landed**
+
+- `src/renderables/TradeTape.ts` — new Renderable. Pre-allocated ring
+  buffer (`Tick[]` of length `capacity`), O(1) `push(tick)`, never
+  allocates after construction. `setTrades(...)` for bulk replace,
+  `clear()`, `size()`, `setCapacity(n)` (preserves newest entries on
+  shrink), `setTheme(partial)`.
+- Layout per row: `[HH:MM:SS] [price+arrow] [size]`. Newest trade at
+  the top; older trades scroll down and off the bottom. Side arrow:
+  `↑` for `tick.side === "ask"` (taker hit ask, bullish print),
+  `↓` for `"bid"` (bearish), `·` otherwise. Price text colour
+  matches the arrow.
+- Column-allocation priority is **time → price → size**. Price never
+  truncates — if there's no room, columns drop. `padLeft` truncates
+  by taking leading characters (not trailing) so a price that exceeds
+  its column shows the magnitude rather than the cents.
+- Size formatter handles K / M / B suffixes (matches OrderBook).
+- Re-exported from main `src/index.ts` (`TradeTape`, `TradeTapeOptions`,
+  `TradeTapeTheme`, `defaultTradeTapeTheme`).
+
+**Demo (`demos/desk.ts`)**
+
+- Right column is now a flex-column box with the OrderBook on top
+  (flex-grow) and an 8-row TradeTape below it.
+- New helper `resetPanels()` consolidates the panel-clear logic that
+  was duplicated between the `r` and `n` hotkeys (and adds the new
+  tape-clear call). Both keys go through it now.
+- Tape side inference: synthetic ticks don't carry a `side`, so the
+  demo derives one per print: `tick.price > prevPrice` → "ask"
+  (buyer), `<` → "bid" (seller), `===` → "trade" (neutral). Real
+  feeds will pass `tick.side` through directly. Cleared via
+  `lastTradePrice = null` on reset.
+- `applyTheme` now also feeds a `Partial<TradeTapeTheme>` so the
+  buy/sell colours mirror the candle palette and the time / size
+  / neutral text uses the help-fade tone.
+
+**Tests**
+
+- `tests/trade-tape.test.ts` — 7 unit tests for the ring buffer:
+  empty start, push grows up to capacity, clear, setTrades with
+  truncation, setCapacity preserves newest on shrink, setCapacity
+  preserves all on grow, default capacity = height.
+- `tests/visual/trade-tape.visual.test.ts` — 5 snapshots: mixed
+  buy/sell/neutral with newest-at-top order, ring-buffer overflow,
+  narrow-width column collapse, K/M size suffixes, timestamps off.
+
+**Test count**: 324 pass (was 312 at CP19, +12). 91 snapshots,
+35 574 expect() calls. Typecheck clean. Build clean. Demo runs
+2 s under `timeout` with empty error log.
+
+**Hurdles**
+
+- First-cut column allocator gave size priority over price, leading
+  to truncated `00.05↑` (the leading `1` chopped off `100.05↑`) at
+  width 22. Inverted the priority and fixed `padLeft`'s slice
+  direction so any future overflow truncates trailing rather than
+  leading characters — losing the cents is recoverable, losing the
+  magnitude is not.
+- `setCapacity` initially overwrote the ring before reading from it
+  (a subtle "for i in 0..filled, write to new[i]" bug that read from
+  a half-overwritten old buffer). Fixed by collecting the
+  newest-first snapshot into a temporary array, swapping the
+  storage, then writing back. Costs one allocation per resize call —
+  acceptable for what's a rare operation.
+- "Size column collapses when width is too narrow" snapshot shows
+  time and price running together with no separator at width=15.
+  Considered hiding the time column entirely in that case but
+  decided not to: HH:MM:SS is fixed-width, so the eye can still
+  parse the boundary, and dropping 8 cells of useful info to gain
+  one cell of whitespace is a bad trade. Documented the choice in
+  the snapshot.
+
+**Next obvious steps**
+
+1. `tape-store` v0 — JSONL primitives + ring-buffer trim + writer
+   coordination.
+2. Optional `side` emission in `syntheticTicks` so the demo can drop
+   its price-direction inference hack and use `tick.side` directly.
+
+---
+
+## 2026-05-07 · Checkpoint 19 — JSONL fixture I/O
+
+**Trigger**
+
+Item 4 from the CP18 "Next" queue. Replayability needs durable storage:
+seeded streams give us reproducibility within a single run, but
+cross-run / cross-tool / cross-machine replay needs a file format.
+JSONL (newline-delimited JSON) is the obvious choice — every standard
+unix tool can inspect it, every language has a one-line decoder, and
+JS's `JSON.stringify` round-trips IEEE-754 doubles losslessly.
+
+**What landed**
+
+- `src/replay/jsonl.ts` — four-function surface:
+  - `encodeTicksJsonl(source)` — pure string encoder (sync iterable)
+  - `decodeTicksJsonl(text)` — pure string decoder (generator)
+  - `writeTicksJsonl(path, source)` — file writer accepting sync OR
+    async iterables; returns `{ count, bytes }`
+  - `readTicksJsonl(path)` — async generator reading from disk
+  - `loadTicksJsonl(path)` — convenience eager-load wrapper
+- Re-exported from `src/replay/index.ts` and the main `src/index.ts`.
+- Format: one `JSON.stringify(tick)` per line, `\n`-terminated. Empty
+  input writes a 0-byte file. Decoder skips blank lines (so file
+  concatenation is valid) and tolerates a missing final newline.
+  Malformed lines throw `SyntaxError` — silent corruption would
+  surface much later as bad chart geometry, which is the worst kind
+  of test failure.
+
+**Tests** (`tests/jsonl-roundtrip.test.ts` — 13 tests)
+
+Three layers of coverage:
+
+1. **String layer** (encode/decode):
+   - empty round-trip, single tick, optional fields preserved /
+     omitted by presence, missing trailing newline tolerated, blank
+     lines skipped, malformed lines throw, 1 000-tick precision
+     preservation across the seeded stream.
+2. **Filesystem layer** (write/read):
+   - Returned `count` and `bytes` match the file on disk, 1 000-tick
+     write+read round-trips field-identically, accepts async
+     iterables, generator stops cleanly mid-stream (cancellation
+     test), empty file handled.
+3. **Render-equivalence golden test**:
+   - 2 000-tick seeded stream rendered through a Candle in-memory
+     vs. the same stream written to JSONL and read back must
+     produce a byte-identical character frame. This is the test
+     that justifies fixtures: if it ever fails, fixtures and live
+     generators are no longer interchangeable, and any "load
+     fixture, render, snapshot" pattern is broken.
+
+Tests use `mkdtempSync` for parallel-safe tmp paths; `afterAll` does
+best-effort cleanup of the dir.
+
+**Test count**: 312 pass (was 299 at CP18, +13 new). 86 snapshots,
+35 557 expect() calls. Typecheck clean.
+
+**Decisions**
+
+- **No committed fixture file.** The render-equivalence test proves
+  on every run that the JSONL output of seed=N is byte-equal to the
+  in-memory generator's output of seed=N. Committing a `.jsonl`
+  fixture would only catch a different problem (PRNG algorithm
+  drift), and the existing long-stream visual snapshot at seed=42
+  N=5000 already does that. Avoid committing redundant artefacts.
+- **Buffered write, not streaming.** v0 holds the encoded text in
+  memory before flushing once. Fine for fixtures up to a few
+  hundred MB. Streaming chunked writes are a `tape-store`
+  responsibility and live on the "Next" queue.
+- **Schema validation deferred.** The decoder trusts that lines are
+  well-formed Tick literals and only validates JSON syntax. A
+  strict-mode option (`{ validate: true }` checking `symbol: string,
+  ts: number, price: number`) is a future addition once an external
+  consumer hits a bad file; over-engineering now would just slow
+  the hot read path.
+
+**Hurdles**
+
+- Initial encoder used `lines.join("\n")` without a trailing newline,
+  which made concatenated files have two records on the boundary
+  line. Fixed by appending `"\n"` only when there are records (so
+  empty input still writes 0 bytes).
+- The `toAsync` adapter in jsonl.ts originally branched on
+  `Symbol.iterator` first, which caused trouble when an
+  `AsyncIterable` accidentally also exposed a sync iterator (e.g.
+  Bun's `ReadableStream` shim). Re-ordered to check
+  `Symbol.asyncIterator` first.
+
+**Next obvious steps**
+
+1. `TradeTape` Renderable — newest-at-top scrolling list of recent
+   prints, side-tinted, fed by `Tick` push.
+2. `tape-store` v0 — durable append-only log on top of the JSONL
+   primitives plus size / age trimming.
 
 ---
 
@@ -132,6 +316,34 @@ Two reasons to invest in this now rather than later:
   final frame — order of `setBars`/`setBook`/`renderOnce` mattered.
   Pinned the test order in `replay.visual.test.ts` and documented
   the requirement: re-render after the LAST mutation only.
+- TDZ on first run: `applyTheme()` calls `refreshLabels()` which
+  reads `SEED_TABLE[seedIdx]`, but those were declared in the
+  synthetic-stream section AFTER `applyTheme()` ran. Fix: hoisted
+  `SEED_TABLE` and `seedIdx` up alongside the other module-scope
+  mode flags (`themeIdx`, `intervalIdx`, `candleStyle`). Caught by
+  the user — added a `process.on("uncaughtException")` /
+  `unhandledRejection` handler that mirrors fatal errors to a
+  stable file (`/tmp/opentui-tape-demo.err`, override via
+  `TAPE_ERROR_LOG`) so future TDZ / async crashes are copy-pastable
+  even when the renderer's mouse-capture mode blocks system copy.
+
+**Bonus fix: TextBuffer-destroyed teardown race**
+
+The error-log handler immediately surfaced the long-standing
+TextBuffer-destroyed race that's been on the cleanup punch list
+since CP15: a tick fires after the renderer is destroyed (e.g.
+SIGTERM from `timeout` or a CI runner), tries to mutate
+`title.content`, hits `TextBuffer is destroyed`. Fixed by adding
+an `alive` lifecycle flag plus a unified `shutdown(exitCode)`
+that:
+
+- clears the tick timer
+- destroys the renderer once
+- exits cleanly
+
+`SIGINT` / `SIGTERM` and the `q` hotkey all route through the same
+`shutdown` path. The flag is checked at the top of the tick handler
+so any in-flight tick after teardown begins becomes a no-op.
 
 **Next obvious steps** (mirrors the Top "Next" header)
 
@@ -290,8 +502,7 @@ Typecheck clean. Build emits 10 JS artefacts + 23 d.ts.
 
 **Cleanup punch list (carried forward)**
 
-- TextBuffer-destroyed teardown race on `q` quit at process exit.
-  Pre-existing.
+- (resolved in CP18) TextBuffer-destroyed teardown race.
 
 **Next obvious steps**
 

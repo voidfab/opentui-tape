@@ -1,0 +1,44 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`TradeTape visual mixed buy / sell / neutral trades — newest at top 1`] = `
+"
+00:00:07 100.05↑     4
+00:00:06 100.03↓    12
+00:00:05 100.04↑     7
+00:00:04 100.04·     3
+00:00:03 100.02↓     9
+00:00:02 100.05↑     1
+"
+`;
+
+exports[`TradeTape visual ring buffer overflow — older entries scroll off 1`] = `
+"
+00:00:08 100.35↓     8
+00:00:07 100.30↑     7
+00:00:06 100.25↓     6
+00:00:05 100.20↑     5
+"
+`;
+
+exports[`TradeTape visual size column collapses when width is too narrow 1`] = `
+"
+00:00:01100.05↑
+00:00:02100.03↓
+               
+"
+`;
+
+exports[`TradeTape visual size formatter handles K / M suffixes 1`] = `
+"
+00:00:03 200.00↑   1.5M 
+00:00:02 199.95↓  25.0K 
+00:00:01 199.90↑    750 
+"
+`;
+
+exports[`TradeTape visual timestamps off — only price + size 1`] = `
+"
+100.05↑      4
+100.03↓     12
+"
+`;

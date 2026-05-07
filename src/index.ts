@@ -31,6 +31,10 @@ export {
   type OrderBookTheme, defaultOrderBookTheme, type OrderBookSide,
 } from "./renderables/OrderBook.ts"
 export {
+  TradeTape, TradeTapeRenderable, type TradeTapeOptions,
+  type TradeTapeTheme, defaultTradeTapeTheme,
+} from "./renderables/TradeTape.ts"
+export {
   YAxis, YAxisRenderable, type YAxisRenderableOptions,
   type YAxisTheme, defaultYAxisTheme,
 } from "./renderables/YAxis.ts"
@@ -67,11 +71,13 @@ export {
   type PatternMatch, type ClassifyOptions, type IndexedMatches,
 } from "./patterns/index.ts"
 
-// ─── Replay primitives (seeded streams + book evolver) ──────────────────────
+// ─── Replay primitives (seeded streams + book evolver + JSONL I/O) ──────────
 export {
   seededPrng, gaussianFrom,
   syntheticTicks, take, collect, type SyntheticTicksOptions,
   syntheticBookEvolver, type SyntheticBookOptions, type SyntheticBookEvolver,
+  writeTicksJsonl, encodeTicksJsonl,
+  readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
 } from "./replay/index.ts"
 
 // ─── Pattern annotation overlay ──────────────────────────────────────────────

@@ -9,12 +9,12 @@
  *   │ DEMO  Last 100.05 ↑ +0.05 (+0.05%)  H 100.50  L 99.80  V 1.2K   │
  *   ├──────┬─────────────────────────────────┬───────────────────────┤
  *   │ y    │ pattern annotation row          │ order book            │
- *   │ axis │ candle chart (flex-grow)        │   asks (top → best)   │
- *   │ (9w) │                                 │   spread / mid        │
- *   │      ├─────────────────────────────────┤   bids (best → bot)   │
- *   │      │ volume column chart             │   30 wide             │
- *   │      ├─────────────────────────────────┤                       │
- *   │      │ x-axis time labels (HH:MM)      │                       │
+ *   │ axis │ candle chart (flex-grow)        │   asks / spread / bids│
+ *   │ (9w) │                                 │   (flex-grow)         │
+ *   │      ├─────────────────────────────────┼───────────────────────┤
+ *   │      │ volume column chart             │ trade tape            │
+ *   │      ├─────────────────────────────────┤   newest at top       │
+ *   │      │ x-axis time labels (HH:MM)      │   8 rows × 30 wide    │
  *   ├──────┴─────────────────────────────────┴───────────────────────┤
  *   │ q quit · t theme · b box · i interval · r reset · p pause · s  │
  *   └────────────────────────────────────────────────────────────────┘
@@ -34,10 +34,36 @@
 import {
   createCliRenderer, BoxRenderable, TextRenderable, RGBA,
 } from "@opentui/core"
-import { writeFileSync, mkdirSync, existsSync } from "node:fs"
+import { writeFileSync, appendFileSync, mkdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
+
+// ─── Error fallback ────────────────────────────────────────────────────────
+//
+// OpenTUI puts the terminal into raw + mouse-capture mode. When an exception
+// fires (init TDZ, async tick handler, etc.) the framework draws an error
+// UI but the mouse-capture mode blocks system text selection — the error is
+// visible but un-copyable.
+//
+// Mirror every uncaught error to a stable file path so the user has a copy-
+// pastable artefact regardless of what the on-screen UI is doing. The file
+// is appended (one per invocation), then the process exits with a non-zero
+// code so the shell sees the failure cleanly.
+const ERR_LOG = process.env["TAPE_ERROR_LOG"] ?? "/tmp/opentui-tape-demo.err"
+
+function logFatal(label: string, err: unknown): void {
+  const ts = new Date().toISOString()
+  const stack = err instanceof Error ? err.stack ?? err.message : String(err)
+  try {
+    appendFileSync(ERR_LOG, `\n[${ts}] ${label}\n${stack}\n`)
+  } catch { /* if even appendFileSync fails, fall through to stderr */ }
+  // Also surface on stderr so it's visible after the renderer tears down.
+  process.stderr.write(`\n${label}: see ${ERR_LOG}\n${stack}\n`)
+}
+
+process.on("uncaughtException", (err) => { logFatal("uncaughtException", err); process.exit(1) })
+process.on("unhandledRejection", (err) => { logFatal("unhandledRejection", err); process.exit(1) })
 import {
-  Candle, OrderBook, PatternAnnotated,
+  Candle, OrderBook, TradeTape, PatternAnnotated,
   YAxis, XAxis, InfoBar, VolumePane,
   captureFrame, renderFrameToPng,
   classify,
@@ -46,7 +72,7 @@ import {
 } from "../src/index.ts"
 import type {
   Tick, CandleTheme, DepthTheme, CandleStyle,
-  OrderBookTheme,
+  OrderBookTheme, TradeTapeTheme,
   PatternMatch,
 } from "../src/index.ts"
 
@@ -243,14 +269,34 @@ const xAxis = new XAxis(renderer.root.ctx, {
 })
 chartCol.add(xAxis)
 
-const book = new OrderBook(renderer.root.ctx, {
-  id: "orderBook",
+const rightCol = new BoxRenderable(renderer.root.ctx, {
+  id: "rightCol",
+  flexDirection: "column",
   width: 30,
   height: "100%",
   marginLeft: 1,
+})
+contentRow.add(rightCol)
+
+const TRADE_TAPE_HEIGHT = 8
+
+const book = new OrderBook(renderer.root.ctx, {
+  id: "orderBook",
+  width: "100%",
+  flexGrow: 1,
   pricePrecision: 2,
 })
-contentRow.add(book)
+rightCol.add(book)
+
+const tradeTape = new TradeTape(renderer.root.ctx, {
+  id: "tradeTape",
+  width: "100%",
+  height: TRADE_TAPE_HEIGHT,
+  marginTop: 1,
+  pricePrecision: 2,
+  capacity: TRADE_TAPE_HEIGHT,
+})
+rightCol.add(tradeTape)
 
 const help = new TextRenderable(renderer.root.ctx, {
   id: "help",
@@ -292,6 +338,17 @@ function applyTheme(): void {
     bg:       t.depth.bg,
   }
   book.setTheme(bookTheme)
+  // TradeTape buy/sell colours mirror the candle palette so an upward
+  // print reads as the same colour as a green candle.
+  const tapeTheme: Partial<TradeTapeTheme> = {
+    time:    t.help,
+    buy:     t.candle.bull,
+    sell:    t.candle.bear,
+    neutral: t.help,
+    size:    t.help,
+    bg:      t.candle.bg,
+  }
+  tradeTape.setTheme(tapeTheme)
   // Sync the marker colours to the candle's bull/bear/doji palette so
   // the marker row reads consistently with the chart it sits above.
   annotation.setTheme({
@@ -407,8 +464,28 @@ function nextTick(): Tick {
   return next.value
 }
 
-const tickTimer = setInterval(() => {
-  if (paused) return
+// Lifecycle flag: gates renderable mutations once teardown begins so a
+// late-firing tick (or signal handler running between renderer.destroy
+// and process.exit) doesn't write to a destroyed TextBuffer. This is the
+// fix for the long-standing TextBuffer-destroyed teardown race carried
+// in the cleanup punch list since CP15.
+let alive = true
+let tickTimer: ReturnType<typeof setInterval> | undefined
+let lastTradePrice: number | null = null
+
+function shutdown(exitCode: number): void {
+  if (!alive) return
+  alive = false
+  if (tickTimer !== undefined) clearInterval(tickTimer)
+  try { renderer.destroy() } catch { /* destroy is idempotent in spirit */ }
+  process.exit(exitCode)
+}
+
+process.on("SIGINT",  () => shutdown(0))
+process.on("SIGTERM", () => shutdown(0))
+
+tickTimer = setInterval(() => {
+  if (!alive || paused) return
   const tick = nextTick()
   const bucket = bucketOf(tick.ts)
 
@@ -448,6 +525,18 @@ const tickTimer = setInterval(() => {
   xAxis.setBars(liveBars)
   volume.setBars(liveBars)
   book.setBook(bookEvolver.next(tick.price))
+  // TradeTape side inference: ticks above the previous print are
+  // buyer-initiated (took the ask), ticks below are seller-initiated
+  // (took the bid), unchanged are neutral. The synthetic generator
+  // doesn't emit `side`, so the demo derives it here. Real feeds
+  // should pass through `tick.side` directly.
+  const inferredSide: Tick["side"] | undefined =
+    lastTradePrice === null ? undefined
+    : tick.price > lastTradePrice ? "ask"
+    : tick.price < lastTradePrice ? "bid"
+    : "trade"
+  tradeTape.push(inferredSide === undefined ? tick : { ...tick, side: inferredSide })
+  lastTradePrice = tick.price
 }, TICK_INTERVAL)
 
 // ─── Save current frame as PNG ─────────────────────────────────────────────
@@ -477,14 +566,27 @@ function saveScreenshot(): void {
   }, 1500)
 }
 
+function resetPanels(): void {
+  candle.setBars([])
+  volume.setBars([])
+  annotation.setBars([])
+  infoBar.setBars([])
+  xAxis.setBars([])
+  yAxis.setScale({ min: 99.5, max: 100.5 })
+  depthMaxOverride = null
+  book.setMaxSize(null)
+  book.setBook({ asks: [], bids: [] })
+  tradeTape.clear()
+  lastTradePrice = null
+  lastPattern = null
+}
+
 // ─── Hotkeys ───────────────────────────────────────────────────────────────
 
 renderer.keyInput.on("keypress", (event) => {
   switch (event.name) {
     case "q":
-      clearInterval(tickTimer)
-      renderer.destroy()
-      process.exit(0)
+      shutdown(0)
       return
 
     case "t":
@@ -501,16 +603,7 @@ renderer.keyInput.on("keypress", (event) => {
       return
 
     case "r":
-      candle.setBars([])
-      volume.setBars([])
-      annotation.setBars([])
-      infoBar.setBars([])
-      xAxis.setBars([])
-      yAxis.setScale({ min: 99.5, max: 100.5 })
-      depthMaxOverride = null
-      book.setMaxSize(null)
-      book.setBook({ asks: [], bids: [] })
-      lastPattern = null
+      resetPanels()
       // Re-seed both streams from the same seed so reset re-traces
       // exactly the previous walk. Cycle to the next seed via `n`.
       rebuildStream()
@@ -520,13 +613,7 @@ renderer.keyInput.on("keypress", (event) => {
     case "n":
       seedIdx = (seedIdx + 1) % SEED_TABLE.length
       rebuildStream()
-      candle.setBars([])
-      volume.setBars([])
-      annotation.setBars([])
-      infoBar.setBars([])
-      xAxis.setBars([])
-      book.setBook({ asks: [], bids: [] })
-      lastPattern = null
+      resetPanels()
       refreshLabels()
       return
 
