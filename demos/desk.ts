@@ -35,7 +35,7 @@
  */
 
 import {
-  createCliRenderer, BoxRenderable, TextRenderable, RGBA,
+  createCliRenderer, type RGBA,
 } from "@opentui/core"
 import { writeFileSync, appendFileSync, mkdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
@@ -46,6 +46,12 @@ import {
   formatTargetTps,
   stepPresetIndex,
 } from "./perf-controls.ts"
+import {
+  DESK_THEMES,
+  createDemoLayout,
+  applyDemoTheme,
+  formatPatternTag,
+} from "./demo-layout.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -73,9 +79,6 @@ function logFatal(label: string, err: unknown): void {
 process.on("uncaughtException", (err) => { logFatal("uncaughtException", err); process.exit(1) })
 process.on("unhandledRejection", (err) => { logFatal("unhandledRejection", err); process.exit(1) })
 import {
-  Candle, OrderBook, TradeTape, PatternAnnotated,
-  YAxis, XAxis, InfoBar, VolumePane,
-  PerfHud, PerfMonitor,
   captureFrame, renderFrameToPng,
   classify,
   syntheticTicks, syntheticBookEvolver,
@@ -83,74 +86,8 @@ import {
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, CandleTheme, DepthTheme, CandleStyle,
-  OrderBookTheme, TradeTapeTheme, PerfHudTheme,
-  PatternMatch,
+  Tick, CandleStyle, PatternMatch,
 } from "../src/index.ts"
-
-// ─── Theme presets ─────────────────────────────────────────────────────────
-
-interface ThemeBundle {
-  readonly name: string
-  readonly candle: CandleTheme
-  readonly depth:  DepthTheme
-  readonly title:  RGBA
-  readonly help:   RGBA
-}
-
-const THEMES: ReadonlyArray<ThemeBundle> = [
-  {
-    name: "default",
-    candle: {
-      bull: RGBA.fromValues(0.40, 0.85, 0.55, 1),
-      bear: RGBA.fromValues(0.95, 0.35, 0.40, 1),
-      doji: RGBA.fromValues(0.65, 0.65, 0.65, 1),
-      bg:   RGBA.fromValues(0,    0,    0,    1),
-      wick: RGBA.fromValues(0.75, 0.75, 0.75, 1),
-    },
-    depth: {
-      bidFg: RGBA.fromValues(0.40, 0.85, 0.55, 1),
-      askFg: RGBA.fromValues(0.95, 0.35, 0.40, 1),
-      bg:    RGBA.fromValues(0,    0,    0,    1),
-    },
-    title: RGBA.fromValues(0.85, 0.85, 0.85, 1),
-    help:  RGBA.fromValues(0.55, 0.55, 0.55, 1),
-  },
-  {
-    name: "bloomberg",
-    candle: {
-      bull: RGBA.fromValues(1.00, 0.55, 0.10, 1),
-      bear: RGBA.fromValues(0.55, 0.55, 0.55, 1),
-      doji: RGBA.fromValues(0.40, 0.40, 0.40, 1),
-      bg:   RGBA.fromValues(0,    0,    0,    1),
-      wick: RGBA.fromValues(0.85, 0.85, 0.85, 1),
-    },
-    depth: {
-      bidFg: RGBA.fromValues(1.00, 0.55, 0.10, 1),
-      askFg: RGBA.fromValues(0.55, 0.55, 0.55, 1),
-      bg:    RGBA.fromValues(0,    0,    0,    1),
-    },
-    title: RGBA.fromValues(1.00, 0.55, 0.10, 1),
-    help:  RGBA.fromValues(0.65, 0.45, 0.20, 1),
-  },
-  {
-    name: "phosphor",
-    candle: {
-      bull: RGBA.fromValues(0.30, 0.95, 0.60, 1),
-      bear: RGBA.fromValues(0.10, 0.45, 0.30, 1),
-      doji: RGBA.fromValues(0.20, 0.65, 0.40, 1),
-      bg:   RGBA.fromValues(0,    0.04, 0.02, 1),
-      wick: RGBA.fromValues(0.50, 0.95, 0.65, 1),
-    },
-    depth: {
-      bidFg: RGBA.fromValues(0.30, 0.95, 0.60, 1),
-      askFg: RGBA.fromValues(0.10, 0.55, 0.35, 1),
-      bg:    RGBA.fromValues(0,    0.04, 0.02, 1),
-    },
-    title: RGBA.fromValues(0.50, 0.95, 0.65, 1),
-    help:  RGBA.fromValues(0.30, 0.65, 0.40, 1),
-  },
-]
 
 const INTERVALS_MS = [250, 500, 1000] as const
 
@@ -158,185 +95,24 @@ const INTERVALS_MS = [250, 500, 1000] as const
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 
-const root = new BoxRenderable(renderer.root.ctx, {
-  id: "root",
-  flexDirection: "column",
-  width: "100%",
-  height: "100%",
-  backgroundColor: RGBA.fromValues(0, 0, 0, 1),
-  padding: 1,
-})
-renderer.root.add(root)
-
-const title = new TextRenderable(renderer.root.ctx, {
-  id: "title",
-  width: "100%",
-  height: 1,
-  content: "",
-})
-root.add(title)
-
-const infoBar = new InfoBar(renderer.root.ctx, {
-  id: "infoBar",
-  width: "100%",
-  height: 1,
+const layout = createDemoLayout(renderer, {
   symbol: "DEMO",
-  bars: [],
+  barIntervalMs: INTERVALS_MS[1],
 })
-root.add(infoBar)
-
-const contentRow = new BoxRenderable(renderer.root.ctx, {
-  id: "contentRow",
-  flexDirection: "row",
-  width: "100%",
-  flexGrow: 1,
-  marginTop: 1,
-})
-root.add(contentRow)
-
-const Y_AXIS_WIDTH = 9
-const VOLUME_HEIGHT = 4
-
-const yAxisCol = new BoxRenderable(renderer.root.ctx, {
-  id: "yAxisCol",
-  flexDirection: "column",
-  width: Y_AXIS_WIDTH,
-  height: "100%",
-})
-contentRow.add(yAxisCol)
-
-const yAxisAnnoSpacer = new BoxRenderable(renderer.root.ctx, {
-  id: "yAxisAnnoSpacer",
-  width: "100%",
-  height: 1,
-})
-yAxisCol.add(yAxisAnnoSpacer)
-
-const yAxis = new YAxis(renderer.root.ctx, {
-  id: "yAxis",
-  width: "100%",
-  flexGrow: 1,
-  scale: { min: 99.5, max: 100.5 },
-  tickSpacing: 4,
-  precision: "auto",
-  labelWidth: Y_AXIS_WIDTH - 1,
-})
-yAxisCol.add(yAxis)
-
-const yAxisVolSpacer = new BoxRenderable(renderer.root.ctx, {
-  id: "yAxisVolSpacer",
-  width: "100%",
-  height: VOLUME_HEIGHT,
-})
-yAxisCol.add(yAxisVolSpacer)
-
-const yAxisXAxisSpacer = new BoxRenderable(renderer.root.ctx, {
-  id: "yAxisXAxisSpacer",
-  width: "100%",
-  height: 1,
-})
-yAxisCol.add(yAxisXAxisSpacer)
-
-const chartCol = new BoxRenderable(renderer.root.ctx, {
-  id: "chartCol",
-  flexDirection: "column",
-  flexGrow: 1,
-  height: "100%",
-})
-contentRow.add(chartCol)
-
-const annotation = new PatternAnnotated(renderer.root.ctx, {
-  id: "annotation",
-  width: "100%",
-  height: 1,
-  bars: [],
-  confidenceFloor: 0.50,
-})
-chartCol.add(annotation)
-
-const candle = new Candle(renderer.root.ctx, {
-  id: "candle",
-  width: "100%",
-  flexGrow: 1,
-  barInterval: INTERVALS_MS[1],
-})
-chartCol.add(candle)
-
-const volume = new VolumePane(renderer.root.ctx, {
-  id: "volume",
-  width: "100%",
-  height: VOLUME_HEIGHT,
-  bars: [],
-})
-chartCol.add(volume)
-
-const xAxis = new XAxis(renderer.root.ctx, {
-  id: "xAxis",
-  width: "100%",
-  height: 1,
-  bars: [],
-  barInterval: INTERVALS_MS[1],
-  tickCount: 5,
-  locale: "en-GB",
-})
-chartCol.add(xAxis)
-
-const rightCol = new BoxRenderable(renderer.root.ctx, {
-  id: "rightCol",
-  flexDirection: "column",
-  width: 30,
-  height: "100%",
-  marginLeft: 1,
-})
-contentRow.add(rightCol)
-
-const TRADE_TAPE_HEIGHT = 8
-
-const book = new OrderBook(renderer.root.ctx, {
-  id: "orderBook",
-  width: "100%",
-  flexGrow: 1,
-  pricePrecision: 2,
-})
-rightCol.add(book)
-
-const tradeTape = new TradeTape(renderer.root.ctx, {
-  id: "tradeTape",
-  width: "100%",
-  height: TRADE_TAPE_HEIGHT,
-  marginTop: 1,
-  pricePrecision: 2,
-  capacity: TRADE_TAPE_HEIGHT,
-})
-rightCol.add(tradeTape)
-
-const footerRow = new BoxRenderable(renderer.root.ctx, {
-  id: "footerRow",
-  flexDirection: "row",
-  width: "100%",
-  height: 1,
-  marginTop: 1,
-})
-root.add(footerRow)
-
-const help = new TextRenderable(renderer.root.ctx, {
-  id: "help",
-  flexGrow: 1,
-  height: 1,
-  content: "",
-})
-footerRow.add(help)
-
-// PerfMonitor sized for a typical 1 kHz tick stream over a 1 s window
-// (1 000 ticks + ≤ 100 frames ≪ default 4 096 cap).
-const perfMonitor = new PerfMonitor({ windowMs: 1000 })
-const perfHud = new PerfHud(renderer.root.ctx, {
-  id: "perfHud",
-  width: 20,
-  height: 1,
-  monitor: perfMonitor,
-})
-footerRow.add(perfHud)
+const {
+  title,
+  infoBar,
+  yAxis,
+  annotation,
+  candle,
+  volume,
+  xAxis,
+  book,
+  tradeTape,
+  help,
+  perfMonitor,
+  perfHud,
+} = layout
 
 // ─── Live state ────────────────────────────────────────────────────────────
 
@@ -360,101 +136,18 @@ let recorder: TapeStore | null = null
 let recorderPath: string | null = null
 
 function applyTheme(): void {
-  const t = THEMES[themeIdx]!
-  candle.setTheme(t.candle)
-  // VolumePane mirrors the candle palette so each volume bar uses the
-  // same bull/bear/doji colour as its corresponding candle.
-  volume.setTheme(t.candle)
-  // OrderBook accepts a partial theme; the underlying DepthTheme fields
-  // map directly, and the price-label colours track the bid/ask hue so
-  // the labels read as the matching side.
-  const bookTheme: Partial<OrderBookTheme> = {
-    bidFg:    t.depth.bidFg,
-    askFg:    t.depth.askFg,
-    bidPrice: t.depth.bidFg,
-    askPrice: t.depth.askFg,
-    size:     t.help,
-    separator:t.help,
-    bg:       t.depth.bg,
-  }
-  book.setTheme(bookTheme)
-  // TradeTape buy/sell colours mirror the candle palette so an upward
-  // print reads as the same colour as a green candle.
-  const tapeTheme: Partial<TradeTapeTheme> = {
-    time:    t.help,
-    buy:     t.candle.bull,
-    sell:    t.candle.bear,
-    neutral: t.help,
-    size:    t.help,
-    bg:      t.candle.bg,
-  }
-  tradeTape.setTheme(tapeTheme)
-  // PerfHud reads as faded chrome (label = help fade) with the candle's
-  // bull as the value tint so high-rate streams pop.
-  const perfTheme: Partial<PerfHudTheme> = {
-    label: t.help,
-    value: t.candle.bull,
-    warn:  t.candle.bear,
-    bg:    t.candle.bg,
-  }
-  perfHud.setTheme(perfTheme)
-  // Sync the marker colours to the candle's bull/bear/doji palette so
-  // the marker row reads consistently with the chart it sits above.
-  annotation.setTheme({
-    bullish: { glyph: "▲", fg: t.candle.bull, bg: t.candle.bg },
-    bearish: { glyph: "▼", fg: t.candle.bear, bg: t.candle.bg },
-    neutral: { glyph: "◆", fg: t.candle.doji, bg: t.candle.bg },
-    bg:      t.candle.bg,
-  })
-  // The y-axis label colour follows the help/title fade so labels feel
-  // like chrome rather than fighting the chart for attention.
-  yAxis.setTheme({
-    label: t.help,
-    axis:  t.candle.wick ?? t.title,
-    bg:    t.candle.bg,
-  })
-  // X-axis follows the same chrome fade.
-  xAxis.setTheme({
-    label: t.help,
-    bg:    t.candle.bg,
-  })
-  // The info bar's bull/bear use the candle palette so an up-tick is
-  // immediately recognisable as the same colour as a green candle.
-  infoBar.setTheme({
-    symbol:    t.title,
-    label:     t.help,
-    value:     t.title,
-    bull:      t.candle.bull,
-    bear:      t.candle.bear,
-    separator: t.help,
-    bg:        t.candle.bg,
-  })
+  applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
   refreshLabels()
 }
 
-/**
- * Format the top pattern match for display. Returns a short tag like
- * "▲ bullish-engulfing 0.78" or empty string when no pattern matched
- * above the per-pattern floor on the latest finalized bar.
- *
- * The arrow uses ▲ for bullish, ▼ for bearish, ◆ for neutral (doji
- * family) so the bias is visible at a glance even before reading the
- * pattern name.
- */
-function formatPattern(m: PatternMatch | null): string {
-  if (m === null) return ""
-  const arrow = m.bullish === true ? "▲" : m.bullish === false ? "▼" : "◆"
-  return `${arrow} ${m.name} ${m.confidence.toFixed(2)}`
-}
-
 function refreshLabels(): void {
-  const t = THEMES[themeIdx]!
+  const t = DESK_THEMES[themeIdx]!
   const interval = INTERVALS_MS[intervalIdx]!
   const maxLabel = depthMaxOverride === null ? "auto" : depthMaxOverride.toString()
   const styleBadge = candleStyle === "box" ? " · box" : ""
   const stateBadge = paused ? " · PAUSED" : ""
   const recBadge = recorder !== null ? " · ● REC" : ""
-  const patternTag = lastPattern ? ` · ${formatPattern(lastPattern)}` : ""
+  const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
   const seedTag = ` · seed=0x${SEED_TABLE[seedIdx]!.toString(16).toUpperCase()}`
   const targetTps = formatTargetTps(LIVE_TICK_INTERVAL_PRESETS_MS[tickIntervalIdx]!)
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
@@ -559,7 +252,7 @@ async function toggleRecording(): Promise<void> {
         flushIntervalMs: 250,
         flushThreshold: 200,
       })
-      flashTitle(`recording → ${recorderPath}`, THEMES[themeIdx]!.candle.bull)
+      flashTitle(`recording → ${recorderPath}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.open", err)
       recorder = null
@@ -576,7 +269,7 @@ async function toggleRecording(): Promise<void> {
       // what ends up on disk.
       const count = await r.count()
       await r.close()
-      flashTitle(`recorded ${count} ticks → ${path}`, THEMES[themeIdx]!.candle.bull)
+      flashTitle(`recorded ${count} ticks → ${path}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.close", err)
     }
@@ -679,12 +372,12 @@ function saveScreenshot(): void {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
 
   const ts = new Date().toISOString().replace(/[:.]/g, "-")
-  const themeName = THEMES[themeIdx]!.name
+  const themeName = DESK_THEMES[themeIdx]!.name
   const filename = `tape-${themeName}-${ts}.png`
   const path = join(dir, filename)
   writeFileSync(path, png)
 
-  flashTitle(`saved → ${path}`, THEMES[themeIdx]!.candle.bull)
+  flashTitle(`saved → ${path}`, DESK_THEMES[themeIdx]!.candle.bull)
 }
 
 /**
@@ -728,7 +421,7 @@ renderer.keyInput.on("keypress", (event) => {
       return
 
     case "t":
-      themeIdx = (themeIdx + 1) % THEMES.length
+      themeIdx = (themeIdx + 1) % DESK_THEMES.length
       applyTheme()
       return
 

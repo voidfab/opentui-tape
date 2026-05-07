@@ -206,7 +206,7 @@ export class TapeStore {
       clearTimeout(this.timer)
       this.timer = null
     }
-    if (this.buffer.length > 0) await this.flush()
+    await this.flush()
     if (this.maxCount !== undefined) await this.trim()
     this.closed = true
   }

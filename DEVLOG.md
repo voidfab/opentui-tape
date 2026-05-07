@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Extract demo layout to shared module; desk.ts and replay.ts dedup
-2. Depth v2: realistic spread, cumulative view, price grouping
-3. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
-4. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-5. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+1. Depth v2: realistic spread, cumulative view, price grouping
+2. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
+3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
+5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
 
 ## Recent (≤5)
 
+- CP27: Shared demo layout/theme module for desk + replay
 - CP26: Heatmap cell-math + renderable for palette-driven grids
 - CP25: Demo controls for target TPS + FPS warning threshold
 - CP24: PerfMonitor + PerfHud wired into live/replay demos
 - CP23: replay.ts demo + record/replay render-equivalence integration test
-- CP22: Demo `c` hotkey records ticks via TapeStore + flashTitle helper
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,78 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 27 — Shared demo layout
+
+**Trigger**
+
+After CP25/CP26, `desk.ts` and `replay.ts` had the same chart layout,
+theme fan-out, pattern-label formatting, dimensions, and footer HUD wiring
+copied in two places. The next item in the trimmed queue was to dedup that
+before adding another depth/option-chain mode on top of the demos.
+
+**What landed**
+
+- `demos/demo-layout.ts` now owns the shared demo chrome:
+  root/title/info row, y-axis column, pattern row, Candle, VolumePane,
+  XAxis, right-side OrderBook/TradeTape, footer help text, PerfMonitor,
+  and PerfHud.
+- The shared module also owns demo dimensions (`Y_AXIS_WIDTH`,
+  `VOLUME_HEIGHT`, `TRADE_TAPE_HEIGHT`, `BAR_INTERVAL_MS`), theme bundles,
+  `applyDemoTheme(...)`, and `formatPatternTag(...)`.
+- `desk.ts` keeps its live-stream, recording, seed, TPS, and label logic,
+  but delegates the common layout/theme work.
+- `replay.ts` keeps CLI parsing, playback timing, speed controls, and
+  replay labels, but delegates the same layout/theme work.
+- Replay intentionally keeps the smaller theme cycle (`default`,
+  `phosphor`), while desk keeps (`default`, `bloomberg`, `phosphor`).
+- While verifying the full suite, a pre-existing TapeStore close race
+  surfaced: threshold-triggered `writeMany(...)` flushes could still be
+  in flight after `close()` if the buffer had already been drained.
+  `close()` now always routes through `flush()`, which awaits inflight
+  writes before returning.
+
+**Tests**
+
+- `tests/demo-layout.test.ts` — 3 tests covering shared dimensions, theme
+  list shape, and pattern tag formatting for bullish/bearish/neutral/empty
+  matches.
+- `tests/tape-store.test.ts` gained a regression case for closing
+  immediately after a threshold-triggered flush.
+
+**Verification**
+
+- Targeted: `bun test tests/demo-layout.test.ts` → 3 pass, 0 fail,
+  10 expect() calls.
+- Targeted: `bun test tests/tape-store.test.ts --test-name-pattern
+  "writeMany|close waits"` → 2 pass, 0 fail, 2 expect() calls.
+- `bun test tests/` → 375 pass, 0 fail, 98 snapshots,
+  35 665 expect() calls.
+- `bun run typecheck` → clean.
+- `bun run build` → build complete; 41 source files, 10 JS artefacts,
+  34 declaration files rewritten.
+- Smoke: `timeout 2 env -u FORCE_COLOR bun run demos/desk.ts` → expected
+  timeout exit 124, empty stderr/error log.
+- Smoke: `timeout 2 env -u FORCE_COLOR bun run demos/replay.ts
+  /tmp/tape-replay-layout-smoke.jsonl --speed=4` → expected timeout exit
+  124, empty stderr/error log.
+
+**Hurdles / notes**
+
+- I kept `refreshLabels(...)` local in each demo. The labels are where the
+  demo-specific state lives, and pushing that into the helper would have
+  made the extraction more abstract without actually reducing drift risk.
+- Line-count change after extraction: `desk.ts` 803 → 496,
+  `replay.ts` 558 → 362, with `demo-layout.ts` carrying the shared
+  376-line surface.
+- The first full-suite pass exposed the TapeStore race above. The
+  isolated `writeMany` test passed on its own, which matched the code
+  read: it was a timing-sensitive close/inflight interaction rather than
+  a deterministic serialization bug.
+- This sets up the next depth checkpoint nicely: the new depth mode and
+  grouping hotkeys should only need to be wired through one shared layout.
 
 ---
 
