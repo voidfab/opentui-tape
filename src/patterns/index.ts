@@ -46,6 +46,16 @@ export interface PatternMatch {
 }
 
 /**
+ * One bar position in a series along with every pattern that matched
+ * with the trailing bar at that index. The `index` is the absolute
+ * position in the input array (0-based). Returned by `classifyAll`.
+ */
+export interface IndexedMatches {
+  readonly index: number
+  readonly matches: PatternMatch[]
+}
+
+/**
  * Tunable thresholds. Defaults are tuned for equities/indices at
  * everyday volatility — crypto and FX traders may want to override.
  * All ratios are dimensionless; they apply to a bar's `high - low`
@@ -87,6 +97,12 @@ export interface ClassifyOptions {
    * Default 0.20.
    */
   readonly wickSymmetryRatio?: number
+  /**
+   * Maximum |A.high - B.high| / max(A.range, B.range) for the highs (or
+   * lows) of two adjacent bars to count as "matching" (tweezer top /
+   * tweezer bottom). Default 0.10.
+   */
+  readonly tweezerTolerance?: number
 }
 
 const DEFAULTS = {
@@ -96,6 +112,7 @@ const DEFAULTS = {
   marubozuBodyRatio: 0.95,
   longWickRatio:     2.00,
   wickSymmetryRatio: 0.20,
+  tweezerTolerance:  0.10,
 } as const
 
 // ─── Public API ──────────────────────────────────────────────────────────────
@@ -132,6 +149,38 @@ export function classify(
   if (bars.length >= 3) pushThreeBarMatches(bars, opts, out)
 
   out.sort((a, b) => b.confidence - a.confidence)
+  return out
+}
+
+/**
+ * Walk the bar series and run `classify` for every position, returning
+ * every hit with the absolute index of its trailing bar.
+ *
+ * Each `IndexedMatches` entry's `matches` array is what
+ * `classify(bars.slice(0, index + 1))` would produce — the trailing-bar
+ * window ending at `index`. Positions with no matches are omitted.
+ *
+ * Use cases:
+ *   - Backfilling a chart with markers for every named pattern.
+ *   - Statistics: count occurrences of each pattern over a price history.
+ *   - Annotation overlays (see `PatternAnnotated` renderable).
+ *
+ * Cost is O(n) where each classification is O(1) — the trailing-bar
+ * window is at most 3 bars deep, so the total work scales linearly with
+ * the input size.
+ */
+export function classifyAll(
+  bars: ReadonlyArray<OHLC>,
+  options?: ClassifyOptions,
+): IndexedMatches[] {
+  const out: IndexedMatches[] = []
+  for (let i = 0; i < bars.length; i++) {
+    const window = bars.slice(0, i + 1)
+    const matches = classify(window, options)
+    if (matches.length > 0) {
+      out.push({ index: i, matches })
+    }
+  }
   return out
 }
 
@@ -419,6 +468,73 @@ function pushTwoBarMatches(bars: ReadonlyArray<OHLC>, opts: Opts, out: PatternMa
       out.push({ name: "dark-cloud-cover", confidence: conf, bullish: false })
     }
   }
+
+  // ── Kicker (gap-reversal) ──
+  // The strongest 2-bar reversal: bar B opens with a complete gap on the
+  // SAME SIDE that it advances. A bear bar A followed by a bull bar B
+  // whose open is at or above A.open is a bullish kicker — sentiment
+  // flipped instantly with no overlap on the gap side. Mirror for bearish.
+  if (ma.body > 0 && mb.body > 0
+      && ma.bodyRatio >= opts.largeBodyRatio
+      && mb.bodyRatio >= opts.largeBodyRatio
+      && ma.bullish !== null && mb.bullish !== null
+      && ma.bullish !== mb.bullish) {
+    if (mb.bullish === true && b.open >= a.open) {
+      const gapStrength = (b.open - a.open) / Math.max(ma.range, 1e-9)
+      const conf = combine(
+        ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+        ramp(mb.bodyRatio, opts.largeBodyRatio, 0.95),
+        ramp(gapStrength, 0, 0.30),
+      )
+      out.push({ name: "bullish-kicker", confidence: conf, bullish: true })
+    }
+    if (mb.bullish === false && b.open <= a.open) {
+      const gapStrength = (a.open - b.open) / Math.max(ma.range, 1e-9)
+      const conf = combine(
+        ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+        ramp(mb.bodyRatio, opts.largeBodyRatio, 0.95),
+        ramp(gapStrength, 0, 0.30),
+      )
+      out.push({ name: "bearish-kicker", confidence: conf, bullish: false })
+    }
+  }
+
+  // ── Tweezer Top / Tweezer Bottom ──
+  // Two adjacent bars whose highs (top) or lows (bottom) are essentially
+  // equal — typically with opposite bodies — signalling support/
+  // resistance exhaustion at that level. Tweezer is context-free in shape:
+  // it's the matching extreme that defines it.
+  const maxRange = Math.max(ma.range, mb.range, 1e-9)
+  const highsMatch = Math.abs(a.high - b.high) / maxRange <= opts.tweezerTolerance
+  const lowsMatch  = Math.abs(a.low  - b.low ) / maxRange <= opts.tweezerTolerance
+  if (highsMatch && ma.body > 0 && mb.body > 0
+      && ma.bullish !== null && mb.bullish !== null
+      && ma.bullish !== mb.bullish) {
+    // Tweezer Top: bull A then bear B (reversal at highs).
+    if (ma.bullish === true && mb.bullish === false) {
+      const tightness = 1 - (Math.abs(a.high - b.high) / maxRange) / opts.tweezerTolerance
+      const conf = combine(
+        ramp(ma.bodyRatio, 0.30, 0.80),
+        ramp(mb.bodyRatio, 0.30, 0.80),
+        ramp(tightness, 0.5, 1),
+      )
+      out.push({ name: "tweezer-top", confidence: conf, bullish: false })
+    }
+  }
+  if (lowsMatch && ma.body > 0 && mb.body > 0
+      && ma.bullish !== null && mb.bullish !== null
+      && ma.bullish !== mb.bullish) {
+    // Tweezer Bottom: bear A then bull B (reversal at lows).
+    if (ma.bullish === false && mb.bullish === true) {
+      const tightness = 1 - (Math.abs(a.low - b.low) / maxRange) / opts.tweezerTolerance
+      const conf = combine(
+        ramp(ma.bodyRatio, 0.30, 0.80),
+        ramp(mb.bodyRatio, 0.30, 0.80),
+        ramp(tightness, 0.5, 1),
+      )
+      out.push({ name: "tweezer-bottom", confidence: conf, bullish: true })
+    }
+  }
 }
 
 // ─── Three-bar classifiers ───────────────────────────────────────────────────
@@ -524,6 +640,145 @@ function pushThreeBarMatches(bars: ReadonlyArray<OHLC>, opts: Opts, out: Pattern
         ramp(penetration, 0, 0.90),
       )
       out.push({ name: "evening-star", confidence: conf, bullish: false })
+    }
+  }
+
+  // ── Morning Doji Star / Evening Doji Star ──
+  // Variant of morning/evening star where the middle bar has a doji
+  // body (open ≈ close). Emitted IN ADDITION to the morning/evening
+  // star match — the doji-star variant is a stricter, higher-confidence
+  // form. We re-run the gap-and-penetration tests so the criteria are
+  // independent of the standard star match's pass/fail.
+  const middleIsDoji = mb.bodyRatio <= opts.dojiBodyRatio
+  if (middleIsDoji) {
+    if (ma.bullish === false && ma.bodyRatio >= opts.largeBodyRatio
+        && mc.bullish === true && mc.bodyRatio >= opts.largeBodyRatio) {
+      const starGapsDown = mb.bodyTop <= a.close   // ≤, not <, since doji body is essentially a line
+      const aMid = (ma.bodyTop + ma.bodyBot) / 2
+      const closesIntoA = c.close > aMid
+      if (starGapsDown && closesIntoA) {
+        const penetration = (c.close - aMid) / Math.max(ma.body / 2, 1e-9)
+        const conf = combine(
+          ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(mc.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(opts.dojiBodyRatio - mb.bodyRatio, 0, opts.dojiBodyRatio),
+          ramp(penetration, 0, 0.90),
+        )
+        out.push({ name: "morning-doji-star", confidence: conf, bullish: true })
+      }
+    }
+    if (ma.bullish === true && ma.bodyRatio >= opts.largeBodyRatio
+        && mc.bullish === false && mc.bodyRatio >= opts.largeBodyRatio) {
+      const starGapsUp = mb.bodyBot >= a.close
+      const aMid = (ma.bodyTop + ma.bodyBot) / 2
+      const closesIntoA = c.close < aMid
+      if (starGapsUp && closesIntoA) {
+        const penetration = (aMid - c.close) / Math.max(ma.body / 2, 1e-9)
+        const conf = combine(
+          ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(mc.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(opts.dojiBodyRatio - mb.bodyRatio, 0, opts.dojiBodyRatio),
+          ramp(penetration, 0, 0.90),
+        )
+        out.push({ name: "evening-doji-star", confidence: conf, bullish: false })
+      }
+    }
+  }
+
+  // ── Bullish / Bearish Abandoned Baby ──
+  // Strictest of the doji-star family: the doji middle bar's *entire
+  // range* (high to low, not just body) gaps below (bullish) or above
+  // (bearish) BOTH neighbours' ranges. The doji is "abandoned" — no
+  // wick touches the prior or following bar. Strong reversal.
+  if (middleIsDoji) {
+    if (ma.bullish === false && ma.bodyRatio >= opts.largeBodyRatio
+        && mc.bullish === true && mc.bodyRatio >= opts.largeBodyRatio) {
+      const fullGapDownFromA = b.high < a.low
+      const fullGapUpToC     = b.high < c.low
+      if (fullGapDownFromA && fullGapUpToC) {
+        const gapADepth = (a.low - b.high) / Math.max(ma.range, 1e-9)
+        const gapCDepth = (c.low - b.high) / Math.max(mc.range, 1e-9)
+        const conf = combine(
+          ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(mc.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(opts.dojiBodyRatio - mb.bodyRatio, 0, opts.dojiBodyRatio),
+          ramp(Math.min(gapADepth, gapCDepth), 0, 0.10),
+        )
+        out.push({ name: "bullish-abandoned-baby", confidence: conf, bullish: true })
+      }
+    }
+    if (ma.bullish === true && ma.bodyRatio >= opts.largeBodyRatio
+        && mc.bullish === false && mc.bodyRatio >= opts.largeBodyRatio) {
+      const fullGapUpFromA = b.low > a.high
+      const fullGapDownToC = b.low > c.high
+      if (fullGapUpFromA && fullGapDownToC) {
+        const gapADepth = (b.low - a.high) / Math.max(ma.range, 1e-9)
+        const gapCDepth = (b.low - c.high) / Math.max(mc.range, 1e-9)
+        const conf = combine(
+          ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(mc.bodyRatio, opts.largeBodyRatio, 0.95),
+          ramp(opts.dojiBodyRatio - mb.bodyRatio, 0, opts.dojiBodyRatio),
+          ramp(Math.min(gapADepth, gapCDepth), 0, 0.10),
+        )
+        out.push({ name: "bearish-abandoned-baby", confidence: conf, bullish: false })
+      }
+    }
+  }
+
+  // ── Three Inside Up / Down ──
+  // Confirmed harami: bars 1+2 are a harami (bullish or bearish), and
+  // bar 3 closes past bar 1's open in the harami's implied direction.
+  // Three Inside Up = bullish-harami + bar 3 bull closing > A.open.
+  // Three Inside Down = bearish-harami + bar 3 bear closing < A.open.
+  const haramiInsideBody = mb.bodyTop <= ma.bodyTop && mb.bodyBot >= ma.bodyBot
+  const haramiBSmall = mb.body <= ma.body * 0.5
+  const haramiALarge = ma.bodyRatio >= opts.largeBodyRatio
+  if (haramiInsideBody && haramiBSmall && haramiALarge) {
+    if (ma.bullish === false && mc.bullish === true && c.close > a.open) {
+      const conf = combine(
+        ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+        ramp(1 - mb.body / Math.max(ma.body, 1e-9), 0.5, 0.85),
+        ramp(mc.bodyRatio, 0.40, 0.80),
+        ramp((c.close - a.open) / Math.max(ma.range, 1e-9), 0, 0.20),
+      )
+      out.push({ name: "three-inside-up", confidence: conf, bullish: true })
+    }
+    if (ma.bullish === true && mc.bullish === false && c.close < a.open) {
+      const conf = combine(
+        ramp(ma.bodyRatio, opts.largeBodyRatio, 0.95),
+        ramp(1 - mb.body / Math.max(ma.body, 1e-9), 0.5, 0.85),
+        ramp(mc.bodyRatio, 0.40, 0.80),
+        ramp((a.open - c.close) / Math.max(ma.range, 1e-9), 0, 0.20),
+      )
+      out.push({ name: "three-inside-down", confidence: conf, bullish: false })
+    }
+  }
+
+  // ── Three Outside Up / Down ──
+  // Confirmed engulfing: bars 1+2 are an engulfing, and bar 3 closes
+  // further past bar 2's close in the engulfing's direction.
+  // Three Outside Up = bullish-engulfing + bar 3 bull closing > B.close.
+  // Three Outside Down = bearish-engulfing + bar 3 bear closing < B.close.
+  const engulfsBody = mb.bodyTop >= ma.bodyTop && mb.bodyBot <= ma.bodyBot
+  if (engulfsBody && ma.body > 0 && mb.body > 0
+      && ma.bullish !== null && mb.bullish !== null && ma.bullish !== mb.bullish) {
+    if (mb.bullish === true && mc.bullish === true && c.close > b.close) {
+      const conf = combine(
+        ramp(ma.bodyRatio, 0.20, 0.50),
+        ramp(mb.bodyRatio, 0.40, 0.80),
+        ramp(mc.bodyRatio, 0.40, 0.80),
+        ramp((c.close - b.close) / Math.max(mb.range, 1e-9), 0, 0.20),
+      )
+      out.push({ name: "three-outside-up", confidence: conf, bullish: true })
+    }
+    if (mb.bullish === false && mc.bullish === false && c.close < b.close) {
+      const conf = combine(
+        ramp(ma.bodyRatio, 0.20, 0.50),
+        ramp(mb.bodyRatio, 0.40, 0.80),
+        ramp(mc.bodyRatio, 0.40, 0.80),
+        ramp((b.close - c.close) / Math.max(mb.range, 1e-9), 0, 0.20),
+      )
+      out.push({ name: "three-outside-down", confidence: conf, bullish: false })
     }
   }
 }
