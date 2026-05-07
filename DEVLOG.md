@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. OptionChain polish: split-pane calls/puts view
-2. tape-store polish: stale-lock recovery + index compaction
-3. Replay seek: stream book snapshots instead of full sidecar load
-4. Recording polish: portable relative paths inside manifests
-5. Demo navigation: quick-load newest recording session
+1. tape-store polish: stale-lock recovery + index compaction
+2. Replay seek: stream book snapshots instead of full sidecar load
+3. Recording polish: portable relative paths inside manifests
+4. Demo navigation: quick-load newest recording session
+5. OptionChain polish: split-pane per-side summary detail
 
 ## Recent (≤5)
 
+- CP40: OptionChain split calls/puts demo panes
 - CP39: OptionChain selection marker, Greeks summary, demo
 - CP38: True demo timeframe rebuild via tick→OHLC aggregation
 - CP37: Recording session folders + directory replay target
 - CP36: OrderBook crossed-book guardrails and warning separator
-- CP35: Replay consumes recorded `.book.jsonl` via manifest
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,57 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 40 — OptionChain split panes
+
+**Trigger**
+
+After CP39 added a selected-cell marker and Greeks summary, the next
+OptionChain review item was a split calls/puts view. The existing renderable
+already supports `optionType`, so the safest design was composition: two
+OptionChain instances, one filtered to calls and one to puts, sharing the
+same selected strike/expiry.
+
+**What landed**
+
+- `demos/options.ts` now renders side-by-side CALLS and PUTS panes.
+- The panes share metric and selection controls:
+  - `m` toggles IV / open interest
+  - `h/l` moves expiry
+  - `k/j` moves strike
+- Each pane keeps its own side-filtered selection summary, so call and put
+  Greeks/metric values can diverge naturally.
+- Added a split-pane visual snapshot that composes two OptionChains in a
+  row and verifies both selected cells render markers.
+
+**Hurdles / notes**
+
+- This intentionally does not add a new `OptionChainSplit` renderable yet.
+  Composition is enough for demo review and avoids locking in a layout API
+  before we know whether consumers want horizontal split, vertical split, or
+  a linked pair of separate panes.
+- The next useful OptionChain polish is richer per-side summary content once
+  we decide how much data should fit in one terminal row.
+
+**Tests**
+
+- `tests/visual/option-chain.visual.test.ts` now includes a split calls/puts
+  snapshot with shared selection.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/visual/option-chain.visual.test.ts -u` → typecheck clean;
+  5 pass, 0 fail, 5 snapshots.
+- Smoke: `timeout 2 env -u FORCE_COLOR TAPE_ERROR_LOG=/tmp/opentui-tape-options.err
+  bun run demos/options.ts` → expected timeout exit 124, no error log.
+- `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 423 pass, 0 fail, 109 snapshots,
+  35 774 expect() calls.
+- `bun run build` → build complete; 46 source files, 10 JS artefacts,
+  38 declaration files rewritten.
 
 ---
 

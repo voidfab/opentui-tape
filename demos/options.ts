@@ -4,18 +4,16 @@
  * Hotkeys:
  *   q       quit
  *   m       toggle IV / OI metric
- *   t       cycle all / calls / puts
  *   h / l   move expiry selection
  *   k / j   move strike selection
  */
 
 import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { OptionChain } from "../src/index.ts"
-import type { OptionMetric, OptionQuote, OptionType } from "../src/index.ts"
+import type { OptionMetric, OptionQuote } from "../src/index.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
 const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
-const TYPE_MODES = [null, "call", "put"] as const satisfies ReadonlyArray<OptionType | null>
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 const root = renderer.root
@@ -34,6 +32,7 @@ const pane = new BoxRenderable(root.ctx, {
   id: "pane",
   width: "100%",
   flexGrow: 1,
+  flexDirection: "row",
 })
 root.add(pane)
 
@@ -41,15 +40,47 @@ const help = new TextRenderable(root.ctx, {
   id: "help",
   width: "100%",
   height: 1,
-  content: "q quit · m metric · t type · h/l expiry · k/j strike",
+  content: "q quit · m metric · h/l expiry · k/j strike",
   fg: RGBA.fromValues(0.50, 0.50, 0.50, 1),
 })
 root.add(help)
 
-const chain = new OptionChain(root.ctx, {
-  id: "chain",
-  width: "100%",
+const callColumn = new BoxRenderable(root.ctx, {
+  id: "callColumn",
+  flexDirection: "column",
+  flexGrow: 1,
   height: "100%",
+})
+pane.add(callColumn)
+
+const putColumn = new BoxRenderable(root.ctx, {
+  id: "putColumn",
+  flexDirection: "column",
+  flexGrow: 1,
+  height: "100%",
+  marginLeft: 1,
+})
+pane.add(putColumn)
+
+const callTitle = new TextRenderable(root.ctx, {
+  id: "callTitle",
+  width: "100%",
+  height: 1,
+  content: "CALLS",
+  fg: RGBA.fromValues(0.42, 0.88, 0.58, 1),
+})
+callColumn.add(callTitle)
+
+const putTitle = new TextRenderable(root.ctx, {
+  id: "putTitle",
+  width: "100%",
+  height: 1,
+  content: "PUTS",
+  fg: RGBA.fromValues(0.96, 0.42, 0.48, 1),
+})
+putColumn.add(putTitle)
+
+const commonChainOptions = {
   quotes: syntheticOptionQuotes(),
   min: 0,
   max: 1,
@@ -62,22 +93,39 @@ const chain = new OptionChain(root.ctx, {
     strike: RGBA.fromValues(0.58, 0.62, 0.70, 1),
     selection: RGBA.fromValues(1.00, 0.95, 0.72, 1),
   },
+} as const
+
+const callChain = new OptionChain(root.ctx, {
+  id: "callChain",
+  width: "100%",
+  flexGrow: 1,
+  ...commonChainOptions,
+  optionType: "call",
 })
-pane.add(chain)
+callColumn.add(callChain)
+
+const putChain = new OptionChain(root.ctx, {
+  id: "putChain",
+  width: "100%",
+  flexGrow: 1,
+  ...commonChainOptions,
+  optionType: "put",
+})
+putColumn.add(putChain)
 
 let metric: OptionMetric = "iv"
-let typeIdx = 0
 let expiryIdx = 1
 let strikeIdx = 4
 
 function refresh(): void {
-  const typeMode = TYPE_MODES[typeIdx]!
-  chain.setMetric(metric)
-  chain.setOptionType(typeMode)
-  chain.setDomain(metric === "iv" ? 0 : 0, metric === "iv" ? 1 : 2400)
-  chain.setSelection({ expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! })
+  const max = metric === "iv" ? 1 : 2400
+  for (const chain of [callChain, putChain]) {
+    chain.setMetric(metric)
+    chain.setDomain(0, max)
+    chain.setSelection({ expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! })
+  }
   title.content =
-    `options · ${metric === "iv" ? "IV surface" : "open interest"} · ${typeMode ?? "calls+puts"} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
+    `options · split calls / puts · ${metric === "iv" ? "IV surface" : "open interest"} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
@@ -119,10 +167,6 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "m":
       metric = metric === "iv" ? "openInterest" : "iv"
-      refresh()
-      return
-    case "t":
-      typeIdx = (typeIdx + 1) % TYPE_MODES.length
       refresh()
       return
     case "h":

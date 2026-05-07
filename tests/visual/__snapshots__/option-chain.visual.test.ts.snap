@@ -35,3 +35,14 @@ exports[`OptionChain visual selected contract renders marker and Greeks summary 
 02/20 100 call IV 0.50 Δ 0.55 Γ 0.08 Θ -0.03 V 0.22   
 "
 `;
+
+exports[`OptionChain visual split calls and puts panes can share the same selected cell 1`] = `
+"
+CALL                                   PUT                                  
+       01/16      02/20      03/20            01/16      02/20      03/20   
+110 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓▓▓▓  110 ▓▓▓▓▓▓▓▓▓▓▓▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+100 ▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓◆▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓  100 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓◆▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+ 90 ░░░░░░░░░░░▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓▓▓▓   90 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓▓▓▓
+02/20 100 call IV 0.50 Δ 0.55 Γ 0.08   02/20 100 put IV 0.60 Δ -0.55        
+"
+`;
