@@ -63,6 +63,7 @@ export {
 export {
   OptionChain, OptionChainRenderable, type OptionChainOptions,
   type OptionChainTheme, defaultOptionChainTheme,
+  type OptionChainSelection, type OptionChainSelectionSummary,
 } from "./renderables/OptionChain.ts"
 export {
   InfoBar, InfoBarRenderable, type InfoBarOptions,

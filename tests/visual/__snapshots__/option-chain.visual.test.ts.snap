@@ -25,3 +25,13 @@ exports[`OptionChain visual setQuotes and setMetric update the rendered surface 
 ░░░▒▒▒▓▓▓
 "
 `;
+
+exports[`OptionChain visual selected contract renders marker and Greeks summary 1`] = `
+"
+         01/16            02/20            03/20      
+110 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+100 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓◆▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+ 90 ░░░░░░░░░░░░░░░░░▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+02/20 100 call IV 0.50 Δ 0.55 Γ 0.08 Θ -0.03 V 0.22   
+"
+`;

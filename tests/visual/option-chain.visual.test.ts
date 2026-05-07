@@ -7,7 +7,7 @@ const QUOTES: OptionQuote[] = [
   { expiry: "2026-02-20", strike: 110, type: "call", iv: 0.40, openInterest: 200 },
   { expiry: "2026-03-20", strike: 110, type: "call", iv: 0.60, openInterest: 800 },
   { expiry: "2026-01-16", strike: 100, type: "call", iv: 0.30, openInterest: 300 },
-  { expiry: "2026-02-20", strike: 100, type: "call", iv: 0.50, openInterest: 600 },
+  { expiry: "2026-02-20", strike: 100, type: "call", iv: 0.50, openInterest: 600, delta: 0.55, gamma: 0.08, theta: -0.03, vega: 0.22 },
   { expiry: "2026-03-20", strike: 100, type: "call", iv: 0.80, openInterest: 900 },
   { expiry: "2026-01-16", strike: 90, type: "call", iv: 0.10, openInterest: 1200 },
   { expiry: "2026-02-20", strike: 90, type: "call", iv: 0.35, openInterest: 500 },
@@ -56,6 +56,23 @@ describe("OptionChain visual", () => {
       })
       chain.setQuotes(QUOTES)
       chain.setMetric("iv")
+      root.add(chain)
+      return chain
+    })
+    expect(frame).toMatchSnapshot()
+  })
+
+  test("selected contract renders marker and Greeks summary", async () => {
+    const frame = await renderToFrame(54, 5, (ctx, root) => {
+      const chain = new OptionChain(ctx, {
+        width: 54, height: 5,
+        quotes: QUOTES,
+        min: 0, max: 1,
+        strikeLabelWidth: 3,
+        optionType: "call",
+        selection: { expiry: "2026-02-20", strike: 100 },
+        showSelection: true,
+      })
       root.add(chain)
       return chain
     })

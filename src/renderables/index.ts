@@ -35,4 +35,5 @@ export {
 export {
   OptionChain, OptionChainRenderable, type OptionChainOptions,
   type OptionChainTheme, defaultOptionChainTheme,
+  type OptionChainSelection, type OptionChainSelectionSummary,
 } from "./OptionChain.ts"

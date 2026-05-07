@@ -11,6 +11,10 @@ export interface OptionQuote {
   readonly iv?: number
   /** Open interest for the contract. */
   readonly openInterest?: number
+  readonly delta?: number
+  readonly gamma?: number
+  readonly theta?: number
+  readonly vega?: number
 }
 
 export interface OptionSurfaceOptions {

@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. OptionChain polish: call/put split, cursor, Greeks tooltip
+1. OptionChain polish: split-pane calls/puts view
 2. tape-store polish: stale-lock recovery + index compaction
 3. Replay seek: stream book snapshots instead of full sidecar load
 4. Recording polish: portable relative paths inside manifests
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP39: OptionChain selection marker, Greeks summary, demo
 - CP38: True demo timeframe rebuild via tick→OHLC aggregation
 - CP37: Recording session folders + directory replay target
 - CP36: OrderBook crossed-book guardrails and warning separator
 - CP35: Replay consumes recorded `.book.jsonl` via manifest
-- CP34: Replay target validation + `.tape.json` recording manifest
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,60 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 39 — OptionChain selection polish
+
+**Trigger**
+
+The OptionChain shell could render IV/OI surfaces, but there was no way to
+point at a specific strike/expiry and inspect contract details. The roadmap
+called this out as cursor + Greeks tooltip polish.
+
+**What landed**
+
+- `OptionQuote` now supports optional Greeks: `delta`, `gamma`, `theta`,
+  and `vega`.
+- `OptionChain` accepts a `selection` and can reserve a bottom summary row
+  with `showSelection`.
+- Selected cells render a `◆` marker over the heat surface.
+- `getSelectionSummary()` returns the selected quotes, respecting
+  `optionType` filters.
+- `setSelection(...)` moves or clears the selected contract at runtime.
+- The selection summary row shows expiry, strike, call/put/all mode, active
+  metric value, and available averaged Greeks.
+- Added `demos/options.ts`, a deterministic standalone OptionChain demo with
+  `m` metric toggle, `t` type filter, and `h/l/k/j` selection movement.
+
+**Hurdles / notes**
+
+- This is a cursor/summary layer, not the full split-pane call/put layout.
+  The split-pane version remains queued because it needs a stronger layout
+  decision than the current single-surface shell.
+- Summary values average multiple legs when calls+puts are selected. That is
+  appropriate for the current aggregated surface, but a future split view
+  should show separate call and put summaries.
+
+**Tests**
+
+- `tests/option-chain.test.ts` covers selected summaries, optionType
+  narrowing, and clearing/moving selection.
+- `tests/visual/option-chain.visual.test.ts` covers the marker and Greeks
+  summary row.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/option-chain.test.ts tests/visual/option-chain.visual.test.ts` →
+  typecheck clean; 7 pass, 0 fail, 4 snapshots, 11 expect() calls.
+- Smoke: `timeout 2 env -u FORCE_COLOR TAPE_ERROR_LOG=/tmp/opentui-tape-options.err
+  bun run demos/options.ts` → expected timeout exit 124, no error log.
+- `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 422 pass, 0 fail, 108 snapshots,
+  35 773 expect() calls.
+- `bun run build` → build complete; 46 source files, 10 JS artefacts,
+  38 declaration files rewritten.
 
 ---
 
