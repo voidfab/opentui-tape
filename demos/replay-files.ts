@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, type Dirent } from "node:fs"
-import { dirname, isAbsolute, join } from "node:path"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, type Dirent } from "node:fs"
+import { basename, dirname, isAbsolute, join } from "node:path"
 import type { OrderBookSnapshot } from "../src/index.ts"
 
 export const RECORDING_MANIFEST_KIND = "opentui-tape-recording"
@@ -47,6 +47,15 @@ export interface RecordingSessionInfo extends ReplayTarget {
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
+}
+
+export interface PackagedRecordingSession {
+  readonly sessionDir: string
+  readonly manifestPath: string
+  readonly tickPath: string
+  readonly bookPath?: string
+  readonly tsIndexPath?: string
+  readonly previewPath?: string
 }
 
 export class ReplayInputError extends Error {
@@ -120,6 +129,50 @@ export function writeRecordingManifest(
     version: RECORDING_MANIFEST_VERSION,
     ...manifest,
   }, null, 2) + "\n")
+}
+
+export function packageFlatRecordingSession(path: string, sessionDir = defaultSessionDirForPath(path)): PackagedRecordingSession {
+  if (isDirectory(path)) {
+    throw new ReplayInputError(`pack: ${path} is already a directory. Use --list or --latest to inspect sessions.`)
+  }
+
+  const source = resolveReplayTarget(path)
+  if (!existsSync(source.tickPath)) {
+    throw new ReplayInputError(`pack: tick JSONL not found: ${source.tickPath}`)
+  }
+
+  const paths = recordingPathsForSessionDir(sessionDir)
+  mkdirSync(paths.sessionDir, { recursive: true })
+  copyFileSync(source.tickPath, paths.tickPath)
+
+  const hasBook = source.bookPath !== undefined && existsSync(source.bookPath)
+  const hasIndex = source.tsIndexPath !== undefined && existsSync(source.tsIndexPath)
+  const hasPreview = source.previewPath !== undefined && existsSync(source.previewPath)
+  if (hasBook) copyFileSync(source.bookPath!, paths.bookPath)
+  if (hasIndex) copyFileSync(source.tsIndexPath!, paths.tsIndexPath)
+  if (hasPreview) copyFileSync(source.previewPath!, paths.previewPath)
+
+  const oldManifest = source.manifestPath === undefined ? null : safeReadRecordingManifest(source.manifestPath)
+  writeRecordingManifest(paths.manifestPath, {
+    createdAt: oldManifest?.createdAt ?? new Date().toISOString(),
+    ...(oldManifest?.endedAt !== undefined ? { endedAt: oldManifest.endedAt } : {}),
+    tickPath: "recording.jsonl",
+    ...(hasBook ? { bookPath: "recording.book.jsonl" } : {}),
+    ...(hasIndex ? { tsIndexPath: "recording.jsonl.tsidx" } : {}),
+    ...(hasPreview ? { previewPath: "preview.png" } : {}),
+    ...(oldManifest?.tickCount !== undefined ? { tickCount: oldManifest.tickCount } : {}),
+    ...(oldManifest?.bookCount !== undefined ? { bookCount: oldManifest.bookCount } : {}),
+    ...(oldManifest?.symbol !== undefined ? { symbol: oldManifest.symbol } : {}),
+  })
+
+  return {
+    sessionDir: paths.sessionDir,
+    manifestPath: paths.manifestPath,
+    tickPath: paths.tickPath,
+    ...(hasBook ? { bookPath: paths.bookPath } : {}),
+    ...(hasIndex ? { tsIndexPath: paths.tsIndexPath } : {}),
+    ...(hasPreview ? { previewPath: paths.previewPath } : {}),
+  }
 }
 
 export function resolveReplayTarget(path: string): ReplayTarget {
@@ -214,6 +267,24 @@ function readRecordingManifest(path: string): RecordingManifest {
   }
 
   return parsed
+}
+
+function safeReadRecordingManifest(path: string): RecordingManifest | null {
+  try {
+    return readRecordingManifest(path)
+  } catch {
+    return null
+  }
+}
+
+function defaultSessionDirForPath(path: string): string {
+  const tickPath = path.endsWith(".tape.json")
+    ? path.slice(0, -".tape.json".length) + ".jsonl"
+    : path
+  const dir = dirname(tickPath)
+  const file = basename(tickPath)
+  const stem = file.endsWith(".jsonl") ? file.slice(0, -".jsonl".length) : file
+  return join(dir, stem)
 }
 
 function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {

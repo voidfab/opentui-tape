@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. tape-store polish: stale-lock recovery + index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
-3. Recording polish: migrate old flat artefacts into session folders
-4. Replay list polish: render image thumbnails in a picker
-5. OptionChain polish: metric-specific domains / legends
+3. Replay list polish: render image thumbnails in a picker
+4. OptionChain polish: metric-specific domains / legends
+5. Replay pack polish: optional move mode / collision policy
 
 ## Recent (≤5)
 
+- CP51: Replay `--pack` packages flat recordings
 - CP50: OptionChain premium heat metrics
 - CP49: Option quotes carry bid/ask/theo detail fields
 - CP48: Replay list shows preview PNG dimensions
 - CP47: `pro` demo theme using requested palette
-- CP46: OptionChain demo side detail rows
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,52 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 51 — Pack flat recordings
+
+**Trigger**
+
+Old recordings could exist as loose `tape.jsonl`, `.book.jsonl`,
+`.jsonl.tsidx`, and `.tape.json` files. CP37+ prefers session folders, so
+reviewers need a path from old flat artefacts into the packaged layout.
+
+**What landed**
+
+- Added `packageFlatRecordingSession()` in `demos/replay-files.ts`.
+- Added CLI support:
+  `bun run demos/replay.ts --pack path/to/tape.jsonl`
+- Packing copies the flat tick tape plus present book/index/preview sidecars
+  into `path/to/tape/`.
+- The generated session manifest uses portable relative paths.
+
+**Hurdles / notes**
+
+- Packing is intentionally copy-based, not destructive. A future move mode
+  can remove old files after a successful package, but copy-first is safer
+  while users may still have loose recordings around.
+- Existing target directory collision policy is still simple overwrite for
+  matching artifact filenames; this is now explicit in the Next queue.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers packaging a flat recording with book
+  and timestamp-index sidecars.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 13 pass, 0 fail,
+  23 expect() calls.
+- Smoke: packed `/tmp/opentui-tape-cp51-pack/tape-FLAT.jsonl` via
+  `bun run demos/replay.ts --pack ...` → portable
+  `tape-FLAT/recording.tape.json` created.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 432 pass, 0 fail, 109 snapshots,
+  35 793 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

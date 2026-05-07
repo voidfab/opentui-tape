@@ -7,6 +7,7 @@
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...jsonl
  *   bun run demos/replay.ts --latest    # newest session in screenshots/
  *   bun run demos/replay.ts --list      # recent sessions in screenshots/
+ *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl
  *   bun run demos/replay.ts <path> --fast      # max-speed (no sleeping)
  *   bun run demos/replay.ts <path> --speed=4   # 4x wall-clock
  *
@@ -51,6 +52,7 @@ import {
 import {
   findLatestRecordingSession,
   listRecordingSessions,
+  packageFlatRecordingSession,
   ReplayInputError,
   resolveReplayTarget,
   validateReplayBookSnapshots,
@@ -90,6 +92,7 @@ interface ReplayArgs {
   readonly fast: boolean
   readonly list: boolean
   readonly latest: boolean
+  readonly pack: boolean
   readonly speed: number
 }
 
@@ -98,11 +101,13 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let fast = false
   let list = false
   let latest = false
+  let pack = false
   let speed = 1
   for (const arg of argv.slice(2)) {
     if (arg === "--fast") { fast = true; continue }
     if (arg === "--list") { list = true; continue }
     if (arg === "--latest") { latest = true; continue }
+    if (arg === "--pack") { pack = true; continue }
     if (arg.startsWith("--speed=")) {
       const n = Number(arg.slice("--speed=".length))
       if (Number.isFinite(n) && n > 0) speed = n
@@ -113,11 +118,11 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list> [--fast | --speed=N]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, speed }
 }
 
 const args = parseArgs(process.argv)
@@ -134,6 +139,21 @@ if (args.list) {
     const counts = formatSessionCounts(session.tickCount, session.bookCount)
     const preview = formatSessionPreview(session.previewPath, session.previewWidth, session.previewHeight)
     process.stdout.write(`${idx + 1}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${preview}\n`)
+  }
+  process.exit(0)
+}
+
+if (args.pack) {
+  if (args.path === null) {
+    process.stderr.write("pack: pass a flat tick JSONL or .tape.json manifest path\n")
+    process.exit(2)
+  }
+  try {
+    const packed = packageFlatRecordingSession(args.path)
+    process.stdout.write(`packed → ${packed.sessionDir}\n`)
+  } catch (err) {
+    process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`)
+    process.exit(2)
   }
   process.exit(0)
 }

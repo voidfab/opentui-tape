@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -7,6 +7,7 @@ import {
   findLatestRecordingSession,
   listRecordingSessions,
   manifestPathForTickPath,
+  packageFlatRecordingSession,
   ReplayInputError,
   recordingPathsForSessionDir,
   resolveReplayTarget,
@@ -201,6 +202,46 @@ describe("replay file targeting", () => {
         endedAt: undefined,
       },
     ])
+  })
+
+  test("packages flat recording artefacts into a portable session directory", () => {
+    const flatRoot = join(tmpRoot, "flat-pack")
+    mkdirSync(flatRoot, { recursive: true })
+    const tickPath = join(flatRoot, "tape-FLAT.jsonl")
+    const bookPath = bookPathForTickPath(tickPath)
+    const tsIndexPath = tsIndexPathForTickPath(tickPath)
+    const manifestPath = manifestPathForTickPath(tickPath)
+    writeFileSync(tickPath, "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n")
+    writeFileSync(bookPath, "{\"ts\":1,\"asks\":[],\"bids\":[]}\n")
+    writeFileSync(tsIndexPath, "{\"version\":1}\n")
+    writeRecordingManifest(manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      endedAt: "2026-05-07T00:00:03.000Z",
+      tickPath,
+      bookPath,
+      tsIndexPath,
+      tickCount: 1,
+      bookCount: 1,
+      symbol: "DEMO",
+    })
+
+    const packed = packageFlatRecordingSession(manifestPath)
+    expect(packed.sessionDir).toBe(join(flatRoot, "tape-FLAT"))
+    expect(existsSync(packed.tickPath)).toBe(true)
+    expect(existsSync(packed.bookPath!)).toBe(true)
+    expect(existsSync(packed.tsIndexPath!)).toBe(true)
+    expect(JSON.parse(readFileSync(packed.manifestPath, "utf8"))).toEqual({
+      kind: "opentui-tape-recording",
+      version: 1,
+      createdAt: "2026-05-07T00:00:00.000Z",
+      endedAt: "2026-05-07T00:00:03.000Z",
+      tickPath: "recording.jsonl",
+      bookPath: "recording.book.jsonl",
+      tsIndexPath: "recording.jsonl.tsidx",
+      tickCount: 1,
+      bookCount: 1,
+      symbol: "DEMO",
+    })
   })
 
   test("rejects directories without a recording manifest", () => {
