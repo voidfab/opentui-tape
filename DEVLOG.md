@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. tape-store polish: stale-lock recovery + index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
-3. Recording polish: portable relative paths inside manifests
-4. Demo navigation: quick-load newest recording session
-5. OptionChain polish: split-pane per-side summary detail
+3. Demo navigation: quick-load newest recording session
+4. OptionChain polish: split-pane per-side summary detail
+5. Recording polish: migrate old flat artefacts into session folders
 
 ## Recent (≤5)
 
+- CP41: Portable relative manifest paths for recording sessions
 - CP40: OptionChain split calls/puts demo panes
 - CP39: OptionChain selection marker, Greeks summary, demo
 - CP38: True demo timeframe rebuild via tick→OHLC aggregation
 - CP37: Recording session folders + directory replay target
-- CP36: OrderBook crossed-book guardrails and warning separator
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,54 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 41 — Portable recording manifests
+
+**Trigger**
+
+CP37 made each recording a session directory, but the manifest still stored
+cwd-relative paths like `screenshots/tape-.../recording.jsonl`. Moving that
+directory elsewhere would break replay unless the JSON was hand-edited.
+
+**What landed**
+
+- New desk recordings write portable manifest paths:
+  - `recording.jsonl`
+  - `recording.book.jsonl`
+  - `recording.jsonl.tsidx`
+- Replay resolves relative manifest paths from the manifest's directory.
+- Absolute paths still resolve as-is.
+- Old cwd-relative manifests still work when the referenced path exists
+  from the current working directory.
+- Directory replay remains the recommended handle for packaged sessions.
+
+**Hurdles / notes**
+
+- The resolver intentionally checks cwd-relative paths before joining with
+  the manifest directory. That preserves CP34-CP40 recordings that already
+  contain `screenshots/...` values.
+- A future migration command could pack old flat artefacts into a session
+  folder, but replay compatibility is already maintained.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers relative manifest path resolution.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 10 pass, 0 fail,
+  16 expect() calls.
+- Smoke: generated a portable session, moved its directory, and replayed
+  the moved directory path directly (2-second timeout exit 124,
+  no error log).
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 424 pass, 0 fail, 109 snapshots,
+  35 775 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

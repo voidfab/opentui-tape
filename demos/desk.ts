@@ -333,9 +333,9 @@ async function toggleRecording(): Promise<void> {
       writeFileSync(bookRecorderPath, "")
       writeRecordingManifest(recorderManifestPath, {
         createdAt: new Date().toISOString(),
-        tickPath: recorderPath,
-        bookPath: bookRecorderPath,
-        tsIndexPath: paths.tsIndexPath,
+        tickPath: "recording.jsonl",
+        bookPath: "recording.book.jsonl",
+        tsIndexPath: "recording.jsonl.tsidx",
         symbol: "DEMO",
       })
       recorder = await TapeStore.open(recorderPath, {

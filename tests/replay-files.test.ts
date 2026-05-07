@@ -91,6 +91,26 @@ describe("replay file targeting", () => {
     })
   })
 
+  test("resolves relative manifest paths from the manifest directory", () => {
+    const sessionDir = join(tmpRoot, "portable-session")
+    mkdirSync(sessionDir, { recursive: true })
+    const paths = recordingPathsForSessionDir(sessionDir)
+    writeRecordingManifest(paths.manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath: "recording.jsonl",
+      bookPath: "recording.book.jsonl",
+      tsIndexPath: "recording.jsonl.tsidx",
+      symbol: "DEMO",
+    })
+
+    expect(resolveReplayTarget(paths.manifestPath)).toEqual({
+      tickPath: paths.tickPath,
+      manifestPath: paths.manifestPath,
+      bookPath: paths.bookPath,
+      tsIndexPath: paths.tsIndexPath,
+    })
+  })
+
   test("rejects directories without a recording manifest", () => {
     const sessionDir = join(tmpRoot, "not-a-recording")
     mkdirSync(sessionDir, { recursive: true })

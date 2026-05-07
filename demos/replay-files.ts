@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, isAbsolute, join } from "node:path"
 import type { OrderBookSnapshot } from "../src/index.ts"
 
 export const RECORDING_MANIFEST_KIND = "opentui-tape-recording"
@@ -156,11 +156,17 @@ function readReplayManifest(path: string): ReplayTarget {
   }
 
   return {
-    tickPath: parsed.tickPath,
+    tickPath: resolveManifestPath(path, parsed.tickPath),
     manifestPath: path,
-    ...(parsed.bookPath !== undefined ? { bookPath: parsed.bookPath } : {}),
-    ...(parsed.tsIndexPath !== undefined ? { tsIndexPath: parsed.tsIndexPath } : {}),
+    ...(parsed.bookPath !== undefined ? { bookPath: resolveManifestPath(path, parsed.bookPath) } : {}),
+    ...(parsed.tsIndexPath !== undefined ? { tsIndexPath: resolveManifestPath(path, parsed.tsIndexPath) } : {}),
   }
+}
+
+function resolveManifestPath(manifestPath: string, value: string): string {
+  if (isAbsolute(value)) return value
+  if (existsSync(value)) return value
+  return join(dirname(manifestPath), value)
 }
 
 function siblingIfPresent(path: string): string | undefined {
