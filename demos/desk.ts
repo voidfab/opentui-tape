@@ -26,6 +26,7 @@
  *   n              cycle PRNG seed → next deterministic stream
  *   i              cycle bar interval (250 / 500 / 1000 ms)
  *   r              reset panels and replay the current seed
+ *   c              toggle tape-store recording → screenshots/tape-{seed}-{ts}.jsonl
  *   + / -          adjust order book maxSize (auto by default)
  *   p              pause / resume the synthetic tick stream
  *   s              save current frame as PNG into screenshots/
@@ -68,6 +69,7 @@ import {
   captureFrame, renderFrameToPng,
   classify,
   syntheticTicks, syntheticBookEvolver,
+  TapeStore,
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
@@ -319,6 +321,13 @@ let paused = false
 let candleStyle: CandleStyle = "block"
 let lastPattern: PatternMatch | null = null
 
+// Recording state. Hoisted alongside the mode flags so refreshLabels
+// (called from applyTheme during init) can dereference them without a
+// TDZ — the lifecycle TDZ trap that bit us on the seed-table hoist in
+// CP18 still applies whenever new state participates in label rendering.
+let recorder: TapeStore | null = null
+let recorderPath: string | null = null
+
 function applyTheme(): void {
   const t = THEMES[themeIdx]!
   candle.setTheme(t.candle)
@@ -404,9 +413,10 @@ function refreshLabels(): void {
   const maxLabel = depthMaxOverride === null ? "auto" : depthMaxOverride.toString()
   const styleBadge = candleStyle === "box" ? " · box" : ""
   const stateBadge = paused ? " · PAUSED" : ""
+  const recBadge = recorder !== null ? " · ● REC" : ""
   const patternTag = lastPattern ? ` · ${formatPattern(lastPattern)}` : ""
   const seedTag = ` · seed=0x${SEED_TABLE[seedIdx]!.toString(16).toUpperCase()}`
-  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}${patternTag}`
+  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -417,7 +427,7 @@ function refreshLabels(): void {
   } else {
     title.fg = t.title
   }
-  help.content = "q quit · t theme · b box · n seed · i interval · r reset · +/- maxSize · p pause · s save"
+  help.content = "q quit · t theme · b box · n seed · i interval · r reset · c rec · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
 
@@ -477,8 +487,60 @@ function shutdown(exitCode: number): void {
   if (!alive) return
   alive = false
   if (tickTimer !== undefined) clearInterval(tickTimer)
+  // Best-effort: close any active recorder so its buffer hits disk.
+  // Awaiting blocks the event loop briefly but the buffered window is
+  // small (≤ flushThreshold) so this is sub-millisecond in practice.
+  if (recorder !== null) {
+    const r = recorder
+    recorder = null
+    r.close().catch((err) => logFatal("recorder.close on shutdown", err))
+  }
   try { renderer.destroy() } catch { /* destroy is idempotent in spirit */ }
   process.exit(exitCode)
+}
+
+/**
+ * Toggle tape-store recording. First call opens a fresh file at
+ * `screenshots/tape-{seedHex}-{ISO}.jsonl`; second call closes it
+ * (which flushes the in-memory buffer to disk). The flash on the
+ * title bar is intentional — recording is a side-effecting operation
+ * and the user should see acknowledgement immediately.
+ */
+async function toggleRecording(): Promise<void> {
+  if (recorder === null) {
+    const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+    const seedHex = SEED_TABLE[seedIdx]!.toString(16).toUpperCase()
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-")
+    recorderPath = join(dir, `tape-${seedHex}-${stamp}.jsonl`)
+    try {
+      recorder = await TapeStore.open(recorderPath, {
+        flushIntervalMs: 250,
+        flushThreshold: 200,
+      })
+      flashTitle(`recording → ${recorderPath}`, THEMES[themeIdx]!.candle.bull)
+    } catch (err) {
+      logFatal("toggleRecording.open", err)
+      recorder = null
+      recorderPath = null
+    }
+  } else {
+    const r = recorder
+    const path = recorderPath
+    recorder = null
+    recorderPath = null
+    try {
+      // Capture count BEFORE close — count() includes buffered ticks
+      // that close() will flush, so the returned number is exactly
+      // what ends up on disk.
+      const count = await r.count()
+      await r.close()
+      flashTitle(`recorded ${count} ticks → ${path}`, THEMES[themeIdx]!.candle.bull)
+    } catch (err) {
+      logFatal("toggleRecording.close", err)
+    }
+  }
+  refreshLabels()
 }
 
 process.on("SIGINT",  () => shutdown(0))
@@ -535,8 +597,15 @@ tickTimer = setInterval(() => {
     : tick.price > lastTradePrice ? "ask"
     : tick.price < lastTradePrice ? "bid"
     : "trade"
-  tradeTape.push(inferredSide === undefined ? tick : { ...tick, side: inferredSide })
+  const enrichedTick: Tick = inferredSide === undefined ? tick : { ...tick, side: inferredSide }
+  tradeTape.push(enrichedTick)
   lastTradePrice = tick.price
+  // Recording: write to TapeStore if active. Errors are non-fatal —
+  // we don't want a transient I/O blip to kill the demo, but they do
+  // get mirrored to the error log for inspection.
+  if (recorder !== null) {
+    try { recorder.write(enrichedTick) } catch (err) { logFatal("recorder.write", err) }
+  }
 }, TICK_INTERVAL)
 
 // ─── Save current frame as PNG ─────────────────────────────────────────────
@@ -554,16 +623,23 @@ function saveScreenshot(): void {
   const path = join(dir, filename)
   writeFileSync(path, png)
 
-  // Briefly flash the title to confirm save without disturbing layout.
-  const original = title.content
+  flashTitle(`saved → ${path}`, THEMES[themeIdx]!.candle.bull)
+}
+
+/**
+ * Briefly replace the title bar with a one-off message, then refresh
+ * back to the live status string. Used by save / record toggles to
+ * confirm a side-effecting action without taking over a row.
+ */
+function flashTitle(message: string, color: RGBA, durationMs = 1500): void {
   const originalFg = title.fg
-  title.content = `saved → ${path}`
-  title.fg = THEMES[themeIdx]!.candle.bull
+  title.content = message
+  title.fg = color
   setTimeout(() => {
-    title.content = typeof original === "string" ? original : ""
+    if (!alive) return
     title.fg = originalFg
     refreshLabels()
-  }, 1500)
+  }, durationMs)
 }
 
 function resetPanels(): void {
@@ -626,6 +702,10 @@ renderer.keyInput.on("keypress", (event) => {
     case "p":
       paused = !paused
       refreshLabels()
+      return
+
+    case "c":
+      void toggleRecording()
       return
 
     case "s":

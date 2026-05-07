@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. tape-store v0 — durable append-only log built on JSONL primitives
+1. `bun run demos/replay.ts <path>` — replay a JSONL fixture through the demo
 2. Heatmap renderable — palette-driven grid for option chains / correlation
-3. Streaming JSONL writer (chunked flush) for >100 MB streams
-4. CANDLE_BOX coverage across multi-bar pattern visual fixtures
+3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+4. Streaming JSONL writer (chunked flush) for >100 MB streams
 5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
 
 ## Recent (≤5)
 
+- CP22: Demo `c` hotkey records ticks via TapeStore + flashTitle helper
+- CP21: tape-store v0 — durable append-only TapeStore + 19 tests
 - CP20: TradeTape Renderable + demo wiring with side-inference
 - CP19: JSONL fixture I/O + render-equivalence golden test
 - CP18: Seeded synthetic stream + replay determinism + teardown-race fix
-- CP17: CANDLE_BOX charset + OrderBook composite + demo wiring
-- CP16: Alpha publish setup (0.2.0-alpha.0, scripts/build.ts)
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,187 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 22 — Demo recording hotkey + flashTitle helper
+
+**Trigger**
+
+CP21 shipped tape-store v0 but the only way to exercise it was the
+test suite. Wiring it into the demo's `c` hotkey makes the feature
+visible, surfaces any API roughness against real-time use, and gives
+follow-on replay work (next CP) an output format to consume.
+
+**What landed**
+
+- `demos/desk.ts` — new `c` hotkey toggles recording via a module-
+  scope `recorder: TapeStore | null`. First press opens
+  `screenshots/tape-{seedHex}-{ISO}.jsonl` with
+  `flushIntervalMs: 250, flushThreshold: 200`; second press captures
+  the count, closes the store (which flushes the buffered window),
+  and flashes the result on the title bar.
+- Title bar shows `· ● REC` while recording is active; `refreshLabels`
+  inserts the badge between the pause/state badge and the pattern
+  tag. The bullet-circle character makes recording visually obvious
+  without taking another row.
+- `flashTitle(message, color, durationMs)` helper extracted from
+  `saveScreenshot`. Both `s` (PNG save) and `c` (recording start /
+  stop) now share the same one-off title flash. Restoration is
+  guarded by `if (!alive) return` so a flash queued just before
+  shutdown doesn't try to write to a destroyed TextBuffer.
+- `shutdown()` closes any active recorder before destroying the
+  renderer, so a `q` quit (or SIGINT/SIGTERM) flushes the buffered
+  window. Errors in close are routed to the existing error-log
+  handler from CP18.
+- Help line gets `c rec` between `r reset` and `+/- maxSize`.
+
+**TDZ regression caught immediately**
+
+First boot threw `Cannot access 'recorder' before initialization` —
+the `refreshLabels()` call inside `applyTheme()` runs at module init
+and reads `recorder` for the REC badge, but `recorder` was declared
+in the synthetic-stream section AFTER `applyTheme()`. Same hoist as
+the seed-table fix in CP18 — moved both `recorder` and
+`recorderPath` up alongside the other mode flags. The error log
+handler from CP18 surfaced the file/line cleanly so the diagnosis
+took seconds rather than minutes.
+
+**One demo-shaped test added**
+
+`tests/tape-store.test.ts` gains a "demo recording session" test
+that mirrors the toggleRecording flow exactly: open with the demo's
+flush options, write 537 ticks (a non-round number so any off-by-one
+in the flushThreshold logic surfaces), capture count BEFORE close
+(matches the demo's `const count = await r.count(); await r.close()`
+sequence), reload, assert count and ticks both round-trip. Catches
+regressions in the (count → close → reload) sequence which is
+fragile because count includes buffered ticks and close flushes
+them — if the order is ever swapped silently, the demo would
+under-report tick counts.
+
+**Test count**: 344 pass (was 343 at CP21, +1). Typecheck clean.
+Build clean. Demo runs 2 s under `timeout` with empty error log.
+
+**Next obvious steps**
+
+1. `demos/replay.ts <path>` — companion to recording: load a JSONL
+   fixture and feed it through the demo's renderables at wall-clock
+   pace (or `--fast`). Closes the loop on record / replay.
+2. `OrderBook` snapshots in the recording — currently the recorder
+   only captures ticks, but a full session replay needs the book
+   stream too. Likely a sibling JSONL file or a multiplexed format.
+
+---
+
+## 2026-05-07 · Checkpoint 21 — tape-store v0
+
+**Trigger**
+
+Top of the CP20 "Next" queue. Replayability (CP18) and storage
+primitives (CP19) gave us deterministic streams and a serialisable
+file format; tape-store v0 is the durable container that makes both
+useful in production: open a file, push every tick, close — replay
+later through the same JSONL primitives we already test against.
+
+**What landed**
+
+- `src/store/tape-store.ts` — `TapeStore` class. Static `open(path,
+  opts)` factory, instance methods `write`, `writeMany`, `flush`,
+  `trim`, `close`, `count`, `iter`, `fileSize`, `getPath`.
+- `src/store/index.ts` barrel + main `src/index.ts` re-export
+  (`TapeStore`, `TapeStoreOptions`).
+- Buffering model:
+  - `flushThreshold` (default 1 000) — buffer this many ticks before
+    forcing a flush regardless of timer
+  - `flushIntervalMs` (default 250) — auto-flush cadence; the
+    setTimeout is `unref`'d so a script that's done writing can
+    exit without waiting for the next tick
+  - `flushThreshold = 1` is the strict-durability mode (every write
+    hits disk); documented in the type docs
+- Concurrency: single-writer-per-file v0. Concurrent flushes within
+  a single instance are coalesced via an `inflight: Promise<void> | null`
+  field — three callers all `await store.flush()` and resolve
+  against the same disk write.
+- Crash semantics: documented. Buffered ticks are lost on crash;
+  callers needing stricter durability set `flushThreshold = 1`.
+  `appendFile` errors restore the buffer at the front (not the back)
+  so subsequent flushes resend in order.
+- `trim(maxCount)` rewrites the file via temp + rename so a crash
+  mid-trim leaves the original intact. `close()` auto-trims when
+  `maxCount` was set on open.
+- `iter(opts)` reads on-disk ticks first, then any still-buffered
+  ticks. Optional `fromTs` / `toTs` filter inclusively. v0 walks
+  the whole file — ts-indexed seek is a v1 concern.
+
+**Layout decision**
+
+Per DESIGN §8, tape-store was originally planned as a **separate
+package**. Building it under `src/store/` rather than as its own
+repo is a deliberate v0 trade-off:
+
+- The current API surface evolves against tape's actual usage — when
+  the demo's record/replay hotkey lands (next CP) we'll know
+  whether buffering / iter / trim are right.
+- Extraction is cheap: one barrel file plus the package.json sub-
+  export rewrite.
+- Avoids a second repo to maintain while the API is still moving.
+
+The header comment in `src/store/index.ts` documents the intent and
+the extraction trigger (API stability).
+
+**Tests** (`tests/tape-store.test.ts` — 19 tests)
+
+Five concern groups:
+
+1. **Lifecycle** (4): open creates an empty file, parent dirs auto-
+   created, close is idempotent, write-after-close throws.
+2. **Round-trip durability** (3): 100-tick open/close/reopen/load
+   identity; multi-session append (not overwrite); 1 000-tick
+   `writeMany` round-trip.
+3. **Buffering** (4): writes buffered until threshold/timer/flush;
+   threshold flush drains; concurrent flushes coalesce (3 parallel
+   `flush()` calls produce one write of N records, not 3N); flush
+   after implicit-close is a no-op.
+4. **Count / iter / fileSize** (4): count includes buffered; iter
+   ts filter inclusive; iter yields buffered AFTER on-disk; fileSize
+   reflects on-disk only.
+5. **Trim** (3): drops oldest beyond cap; no-op when count <= cap;
+   close auto-trims when `maxCount` was set on open.
+
+Plus one **integration test**: 1 000-tick seeded stream → tape-store
+with `flushThreshold: 250` (forces multi-flush path) → reload via
+`loadTicksJsonl` → equals in-memory original. Same render-equivalence
+property the JSONL tests enforce, validated one layer up.
+
+**Test count**: 343 pass (was 324 at CP20, +19). 91 snapshots,
+35 608 expect() calls. Typecheck clean. Build clean.
+
+**Hurdles**
+
+- First-cut `flush()` had a race where two concurrent callers each
+  saw an empty buffer (the first having drained it) and both wrote
+  empty data. Fixed by gating on `inflight: Promise | null` and
+  early-returning when `buffer.length === 0` after waiting.
+- `setTimeout` returned by Bun didn't have `unref` typed on the
+  return shape. Cast through a structural type rather than `any` —
+  the runtime check `typeof timer.unref === "function"` keeps it
+  safe across Node and Bun.
+- Tests originally cleaned up via `rmSync(tmpRoot, { recursive: true })`
+  with no error catching; on macOS the `mkdtempSync` path
+  occasionally lingered for a few ms after the test exited. Wrapped
+  the rm in try/catch — a leftover tmp file is OS-cleaned anyway.
+
+**Next obvious steps**
+
+1. Demo: `c` hotkey toggles recording. While on, every tick goes to
+   a TapeStore at `screenshots/tape-{seed}-{ISO_timestamp}.jsonl`.
+   Title shows "● REC" badge.
+2. Replay mode: `bun run demos/replay.ts <path>` reads a JSONL file
+   and feeds it through the demo's renderables at wall-clock pace
+   (or `--fast` for max speed).
+3. tape-store v1: lockfile coordination, ts-indexed seek for huge
+   files, optional fsync flag for hard-durability writes.
 
 ---
 

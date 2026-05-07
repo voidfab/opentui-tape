@@ -80,6 +80,9 @@ export {
   readTicksJsonl, decodeTicksJsonl, loadTicksJsonl,
 } from "./replay/index.ts"
 
+// ─── tape-store v0 — durable append-only persistence ────────────────────────
+export { TapeStore, type TapeStoreOptions } from "./store/index.ts"
+
 // ─── Pattern annotation overlay ──────────────────────────────────────────────
 export {
   PatternAnnotated, PatternAnnotatedRenderable,
