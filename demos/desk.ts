@@ -155,6 +155,7 @@ let recorderPath: string | null = null
 let recorderManifestPath: string | null = null
 let bookRecorderPath: string | null = null
 let recorderPreviewPath: string | null = null
+let recorderCreatedAt: string | null = null
 let bookRecorderBuffer: OrderBookSnapshot[] = []
 let bookRecorderInflight: Promise<void> | null = null
 let bookRecorderCount = 0
@@ -333,12 +334,14 @@ async function toggleRecording(): Promise<void> {
     recorderManifestPath = paths.manifestPath
     bookRecorderPath = paths.bookPath
     recorderPreviewPath = paths.previewPath
+    const createdAt = new Date().toISOString()
+    recorderCreatedAt = createdAt
     bookRecorderBuffer = []
     bookRecorderCount = 0
     try {
       writeFileSync(bookRecorderPath, "")
       writeRecordingManifest(recorderManifestPath, {
-        createdAt: new Date().toISOString(),
+        createdAt,
         tickPath: "recording.jsonl",
         bookPath: "recording.book.jsonl",
         tsIndexPath: "recording.jsonl.tsidx",
@@ -357,6 +360,7 @@ async function toggleRecording(): Promise<void> {
       recorderManifestPath = null
       bookRecorderPath = null
       recorderPreviewPath = null
+      recorderCreatedAt = null
       bookRecorderBuffer = []
     }
   } else {
@@ -365,11 +369,13 @@ async function toggleRecording(): Promise<void> {
     const manifestPath = recorderManifestPath
     const bookPath = bookRecorderPath
     const previewPath = recorderPreviewPath
+    const createdAt = recorderCreatedAt
     recorder = null
     recorderPath = null
     recorderManifestPath = null
     bookRecorderPath = null
     recorderPreviewPath = null
+    recorderCreatedAt = null
     try {
       // Capture count BEFORE close — count() includes buffered ticks
       // that close() will flush, so the returned number is exactly
@@ -380,6 +386,19 @@ async function toggleRecording(): Promise<void> {
       }
       await flushBookRecorder(bookPath)
       await r.close()
+      if (manifestPath !== null && createdAt !== null) {
+        writeRecordingManifest(manifestPath, {
+          createdAt,
+          endedAt: new Date().toISOString(),
+          tickPath: "recording.jsonl",
+          bookPath: "recording.book.jsonl",
+          tsIndexPath: "recording.jsonl.tsidx",
+          previewPath: "preview.png",
+          tickCount: count,
+          bookCount: bookRecorderCount,
+          symbol: "DEMO",
+        })
+      }
       flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${manifestPath ?? path}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.close", err)

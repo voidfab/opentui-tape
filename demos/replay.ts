@@ -130,7 +130,10 @@ if (args.list) {
   }
   for (const [idx, session] of sessions.slice(0, 10).entries()) {
     const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
-    process.stdout.write(`${idx + 1}. ${session.sessionDir}${symbol} ${session.createdAt}\n`)
+    const duration = formatSessionDuration(session.createdAt, session.endedAt)
+    const counts = formatSessionCounts(session.tickCount, session.bookCount)
+    const preview = session.previewPath === undefined ? "" : ` preview=${session.previewPath}`
+    process.stdout.write(`${idx + 1}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${preview}\n`)
   }
   process.exit(0)
 }
@@ -145,6 +148,25 @@ if (replayPath === null) {
     "       Record one from desk.ts with c, or pass a session directory / manifest / tick JSONL path.\n",
   )
   process.exit(2)
+}
+
+function formatSessionCounts(tickCount: number | undefined, bookCount: number | undefined): string {
+  const parts: string[] = []
+  if (tickCount !== undefined) parts.push(`${tickCount} ticks`)
+  if (bookCount !== undefined) parts.push(`${bookCount} books`)
+  return parts.length === 0 ? "" : ` · ${parts.join(" · ")}`
+}
+
+function formatSessionDuration(createdAt: string, endedAt: string | undefined): string {
+  if (endedAt === undefined) return ""
+  const start = Date.parse(createdAt)
+  const end = Date.parse(endedAt)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return ""
+  const seconds = Math.round((end - start) / 1000)
+  if (seconds < 60) return ` · ${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return ` · ${minutes}m${rest.toString().padStart(2, "0")}s`
 }
 
 let replayTarget: ReplayTarget

@@ -156,8 +156,11 @@ describe("replay file targeting", () => {
     })
     writeRecordingManifest(newPaths.manifestPath, {
       createdAt: "2026-05-07T00:01:00.000Z",
+      endedAt: "2026-05-07T00:01:07.000Z",
       tickPath: "recording.jsonl",
       previewPath: "preview.png",
+      tickCount: 700,
+      bookCount: 7,
       symbol: "NEW",
     })
     utimesSync(oldPaths.manifestPath, new Date("2026-05-07T00:00:00.000Z"), new Date("2026-05-07T00:00:00.000Z"))
@@ -168,9 +171,28 @@ describe("replay file targeting", () => {
       symbol: session.symbol,
       tickPath: session.tickPath,
       previewPath: session.previewPath,
+      tickCount: session.tickCount,
+      bookCount: session.bookCount,
+      endedAt: session.endedAt,
     }))).toEqual([
-      { sessionDir: newSession, symbol: "NEW", tickPath: newPaths.tickPath, previewPath: newPaths.previewPath },
-      { sessionDir: oldSession, symbol: "OLD", tickPath: oldPaths.tickPath, previewPath: undefined },
+      {
+        sessionDir: newSession,
+        symbol: "NEW",
+        tickPath: newPaths.tickPath,
+        previewPath: newPaths.previewPath,
+        tickCount: 700,
+        bookCount: 7,
+        endedAt: "2026-05-07T00:01:07.000Z",
+      },
+      {
+        sessionDir: oldSession,
+        symbol: "OLD",
+        tickPath: oldPaths.tickPath,
+        previewPath: undefined,
+        tickCount: undefined,
+        bookCount: undefined,
+        endedAt: undefined,
+      },
     ])
   })
 

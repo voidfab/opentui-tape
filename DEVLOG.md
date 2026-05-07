@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. OptionChain polish: split-pane per-side summary detail
 4. Recording polish: migrate old flat artefacts into session folders
-5. Replay list polish: surface preview-path presence and dimensions
+5. Replay list polish: render image thumbnails in a picker
 
 ## Recent (≤5)
 
+- CP45: Recording manifests persist counts/duration for `--list`
 - CP44: Recording stop writes session `preview.png`
 - CP43: Replay `--list` shows recent recording sessions
 - CP42: Replay `--latest` loads newest recording session
 - CP41: Portable relative manifest paths for recording sessions
-- CP40: OptionChain split calls/puts demo panes
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,53 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 45 — Recording list metadata
+
+**Trigger**
+
+Once every recording can carry `preview.png`, the list command needed a
+little more context than path + creation time. Reading full tapes just to
+print a list would be wasteful, so the manifest became the metadata source.
+
+**What landed**
+
+- Explicit recording stop rewrites the manifest with:
+  - `endedAt`
+  - `tickCount`
+  - `bookCount`
+- Replay session metadata exposes those fields.
+- `bun run demos/replay.ts --list` now prints duration, tick/book counts,
+  and preview path when present.
+
+**Hurdles / notes**
+
+- The counts are only guaranteed after explicit stop because shutdown is
+  intentionally best-effort and does not await the full close/count path.
+- The list still stays text-first. A future picker can consume the same
+  metadata and render `preview.png` as a visual hint.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers count/duration metadata propagation
+  through session listing.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 12 pass, 0 fail,
+  18 expect() calls.
+- Smoke: generated a temp session with count/duration/preview metadata and
+  ran `TAPE_SCREENSHOT_DIR=/tmp/opentui-tape-cp45-list bun run
+  demos/replay.ts --list` → output included `7s`, `700 ticks`,
+  `7 books`, and `preview=.../preview.png`.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 426 pass, 0 fail, 109 snapshots,
+  35 777 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

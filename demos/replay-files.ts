@@ -9,10 +9,13 @@ export interface RecordingManifest {
   readonly kind: typeof RECORDING_MANIFEST_KIND
   readonly version: typeof RECORDING_MANIFEST_VERSION
   readonly createdAt: string
+  readonly endedAt?: string
   readonly tickPath: string
   readonly bookPath?: string
   readonly tsIndexPath?: string
   readonly previewPath?: string
+  readonly tickCount?: number
+  readonly bookCount?: number
   readonly symbol?: string
 }
 
@@ -37,7 +40,10 @@ export interface RecordingSessionInfo extends ReplayTarget {
   readonly sessionDir: string
   readonly manifestPath: string
   readonly createdAt: string
+  readonly endedAt?: string
   readonly mtimeMs: number
+  readonly tickCount?: number
+  readonly bookCount?: number
   readonly symbol?: string
 }
 
@@ -229,6 +235,9 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
     ...(target.bookPath !== undefined ? { bookPath: target.bookPath } : {}),
     ...(target.tsIndexPath !== undefined ? { tsIndexPath: target.tsIndexPath } : {}),
     ...(target.previewPath !== undefined ? { previewPath: target.previewPath } : {}),
+    ...(manifest.endedAt !== undefined ? { endedAt: manifest.endedAt } : {}),
+    ...(manifest.tickCount !== undefined ? { tickCount: manifest.tickCount } : {}),
+    ...(manifest.bookCount !== undefined ? { bookCount: manifest.bookCount } : {}),
     ...(manifest.symbol !== undefined ? { symbol: manifest.symbol } : {}),
   }
 }
@@ -265,11 +274,18 @@ function isRecordingManifest(value: unknown): value is RecordingManifest {
   return m.kind === RECORDING_MANIFEST_KIND &&
     m.version === RECORDING_MANIFEST_VERSION &&
     typeof m.createdAt === "string" &&
+    (m.endedAt === undefined || typeof m.endedAt === "string") &&
     typeof m.tickPath === "string" &&
     (m.bookPath === undefined || typeof m.bookPath === "string") &&
     (m.tsIndexPath === undefined || typeof m.tsIndexPath === "string") &&
     (m.previewPath === undefined || typeof m.previewPath === "string") &&
+    (m.tickCount === undefined || isNonNegativeInteger(m.tickCount)) &&
+    (m.bookCount === undefined || isNonNegativeInteger(m.bookCount)) &&
     (m.symbol === undefined || typeof m.symbol === "string")
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
 }
 
 function isReplayTick(value: unknown): boolean {
