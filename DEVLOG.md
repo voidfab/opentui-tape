@@ -17,7 +17,7 @@ hurdles, future ideas, things to keep in mind.
 2. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
 3. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
 4. Depth polish: book-stream recording + crossed-book guardrails
-5. Price-marker polish: multiple markers (VWAP/entry/stop/target)
+5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
@@ -34,6 +34,37 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Planning note — True timeframe control
+
+**Observation**
+
+The demo `i` hotkey currently changes the bar interval for future candle
+rolls only. That makes it a forward-looking aggregation setting, not a true
+timeframe switch. This is acceptable for today, but it can confuse the demo
+mental model because existing candles do not re-bucket.
+
+**Future checkpoint shape**
+
+- Keep a replayable tick buffer in the demo, bounded enough for live use.
+- When the user changes timeframe, rebuild the visible OHLC series from the
+  buffered ticks using the selected interval.
+- Recompute paired views from the rebuilt bars: Candle, VolumePane, XAxis,
+  InfoBar, PatternAnnotated, YAxis, and LivePriceLine.
+- Decide how replay mode should behave: rebuild from all loaded ticks, or
+  rebuild only through the current cursor so the visual remains
+  time-correct during playback.
+- Add tests around re-bucketing exact boundary ticks and preserving volume.
+
+**Notes**
+
+- This is a good stress test for the core streaming engine: it separates
+  "append the next tick" from "derive bars for a selected timeframe".
+- The implementation may want a pure helper such as `ticksToBars(...)`
+  before the demos consume it. That would also make later persisted replay
+  and non-demo consumers easier to validate.
 
 ---
 
