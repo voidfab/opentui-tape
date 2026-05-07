@@ -9,6 +9,7 @@ import {
   resolveReplayTarget,
   tsIndexPathForTickPath,
   validateReplayTicks,
+  validateReplayBookSnapshots,
   writeRecordingManifest,
 } from "../demos/replay-files.ts"
 
@@ -67,5 +68,20 @@ describe("replay file targeting", () => {
     expect(() => validateReplayTicks([
       { ts: 1, asks: [], bids: [] },
     ], "bad.book.jsonl")).toThrow(/does not look like tick JSONL/)
+  })
+
+  test("validates replay book snapshots before OpenTUI starts", () => {
+    expect(() => validateReplayBookSnapshots([
+      {
+        ts: 1,
+        symbol: "DEMO",
+        asks: [{ price: 100.05, size: 12, side: "ask" }],
+        bids: [{ price: 99.95, size: 10, side: "bid" }],
+      },
+    ], "ok.book.jsonl")).not.toThrow()
+
+    expect(() => validateReplayBookSnapshots([
+      { ts: 1, asks: [{ price: 99, size: 1, side: "bid" }], bids: [] },
+    ], "bad.book.jsonl")).toThrow(/does not look like order-book JSONL/)
   })
 })

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import type { OrderBookSnapshot } from "../src/index.ts"
 
 export const RECORDING_MANIFEST_KIND = "opentui-tape-recording"
 export const RECORDING_MANIFEST_VERSION = 1
@@ -99,6 +100,18 @@ export function validateReplayTicks(ticks: ReadonlyArray<unknown>, path: string)
   }
 }
 
+export function validateReplayBookSnapshots(snapshots: ReadonlyArray<unknown>, path: string): void {
+  for (let i = 0; i < snapshots.length; i++) {
+    const snapshot = snapshots[i]
+    if (!isReplayBookSnapshot(snapshot)) {
+      throw new ReplayInputError(
+        `replay: ${path} does not look like order-book JSONL.\n` +
+        `       Record ${i + 1} must have ts:number plus asks[] and bids[] depth levels.`,
+      )
+    }
+  }
+}
+
 function readReplayManifest(path: string): ReplayTarget {
   let parsed: unknown
   try {
@@ -145,4 +158,32 @@ function isReplayTick(value: unknown): boolean {
     Number.isFinite(tick.price) &&
     (tick.size === undefined || (typeof tick.size === "number" && Number.isFinite(tick.size))) &&
     (tick.side === undefined || tick.side === "bid" || tick.side === "ask" || tick.side === "trade")
+}
+
+function isReplayBookSnapshot(value: unknown): value is OrderBookSnapshot {
+  if (typeof value !== "object" || value === null) return false
+  const snapshot = value as {
+    ts?: unknown
+    symbol?: unknown
+    asks?: unknown
+    bids?: unknown
+  }
+  return typeof snapshot.ts === "number" &&
+    Number.isFinite(snapshot.ts) &&
+    (snapshot.symbol === undefined || typeof snapshot.symbol === "string") &&
+    Array.isArray(snapshot.asks) &&
+    Array.isArray(snapshot.bids) &&
+    snapshot.asks.every(level => isDepthLevel(level, "ask")) &&
+    snapshot.bids.every(level => isDepthLevel(level, "bid"))
+}
+
+function isDepthLevel(value: unknown, side: "ask" | "bid"): boolean {
+  if (typeof value !== "object" || value === null) return false
+  const level = value as { price?: unknown, size?: unknown, side?: unknown }
+  return typeof level.price === "number" &&
+    Number.isFinite(level.price) &&
+    typeof level.size === "number" &&
+    Number.isFinite(level.size) &&
+    level.size > 0 &&
+    level.side === side
 }

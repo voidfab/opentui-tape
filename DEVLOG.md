@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Demo replay: consume sibling `.book.jsonl` from recording manifest
-2. Depth polish: crossed-book guardrails
+1. Depth polish: crossed-book guardrails
+2. Recording packaging: session folders or archive-style handle
 3. Demo timeframe control: rebuild candles when interval changes
 4. OptionChain polish: call/put split, cursor, Greeks tooltip
 5. tape-store polish: stale-lock recovery + index compaction
 
 ## Recent (≤5)
 
+- CP35: Replay consumes recorded `.book.jsonl` via manifest
 - CP34: Replay target validation + `.tape.json` recording manifest
 - CP33: OrderBook snapshot JSONL + demo sibling book recording
 - CP32: TapeStore timestamp sidecar index + seek-backed iteration
 - CP31: TapeStore lockfile coordination for single-writer safety
-- CP30: OptionChain shell atop Heatmap (IV/OI strike × expiry grid)
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,57 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 35 — Replay recorded book stream
+
+**Trigger**
+
+CP33 started recording sibling `.book.jsonl` files and CP34 made the
+manifest the obvious replay target. The next UX step was to make replay
+actually consume that sidecar instead of regenerating a synthetic book for
+new recordings.
+
+**What landed**
+
+- Replay now loads `bookPath` from the `.tape.json` manifest when it exists.
+- Book snapshots are schema-checked before `createCliRenderer(...)`, so a
+  malformed sidecar exits with normal stderr instead of corrupting terminal
+  state.
+- Playback aligns book snapshots by timestamp using a cursor and applies the
+  latest snapshot with `snapshot.ts <= tick.ts`.
+- Older tick-only fixtures still fall back to the deterministic synthetic
+  book evolver, so existing snapshots and recordings remain usable.
+- The replay title shows a compact `books=N` badge when a recorded book
+  stream is active.
+
+**Hurdles / notes**
+
+- The current sidecar loader reads the whole book stream into memory. That is
+  fine for demo captures, but longer recordings should eventually reuse the
+  timestamp index / seek machinery instead of becoming a second big array.
+- The flat `screenshots/` file layout still invites accidental sidecar
+  selection. The manifest handles replay targeting, but a packaging pass is
+  now queued to make each recording feel like one object instead of three
+  loose files.
+
+**Tests**
+
+- `tests/replay-files.test.ts` now validates book snapshot shape in addition
+  to manifest, sidecar, and tick-shape handling.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 6 pass, 0 fail,
+  12 expect() calls.
+- Smoke: replaying the latest `.tape.json` manifest with its book sidecar
+  starts normally (2-second timeout exit 124, no error log).
+- `env -u FORCE_COLOR bun test tests/` → 409 pass, 0 fail,
+  106 snapshots, 35 747 expect() calls.
+- `bun run build` → build complete; 45 source files, 10 JS artefacts,
+  37 declaration files rewritten.
 
 ---
 

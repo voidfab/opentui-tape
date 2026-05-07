@@ -48,6 +48,7 @@ import {
 import {
   ReplayInputError,
   resolveReplayTarget,
+  validateReplayBookSnapshots,
   validateReplayTicks,
   type ReplayTarget,
 } from "./replay-files.ts"
@@ -55,11 +56,12 @@ import {
   captureFrame, renderFrameToPng,
   classify,
   syntheticBookEvolver,
+  loadBookSnapshotsJsonl,
   loadTicksJsonl,
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, CandleStyle, PatternMatch,
+  Tick, CandleStyle, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
 
 // ─── Error fallback (matches desk.ts) ──────────────────────────────────────
@@ -138,6 +140,21 @@ if (ticks.length === 0) {
   process.exit(2)
 }
 
+let recordedBooks: OrderBookSnapshot[] = []
+if (replayTarget.bookPath !== undefined && existsSync(replayTarget.bookPath)) {
+  try {
+    recordedBooks = await loadBookSnapshotsJsonl(replayTarget.bookPath)
+    validateReplayBookSnapshots(recordedBooks, replayTarget.bookPath)
+  } catch (err) {
+    if (err instanceof ReplayInputError) {
+      process.stderr.write(`${err.message}\n`)
+    } else {
+      process.stderr.write(`replay: could not read book JSONL ${replayTarget.bookPath}: ${String(err)}\n`)
+    }
+    process.exit(2)
+  }
+}
+
 // ─── Mode flags (hoisted so refreshLabels won't TDZ) ───────────────────────
 
 let themeIdx = 0
@@ -149,6 +166,7 @@ let lastPattern: PatternMatch | null = null
 let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
+let bookCursor = 0
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -191,10 +209,11 @@ function refreshLabels(): void {
   const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
   const progress = `${cursor}/${ticks.length}`
   const fileTag = basename(replayTarget.manifestPath ?? replayTarget.tickPath)
+  const bookBadge = recordedBooks.length > 0 ? ` · books=${recordedBooks.length}` : ""
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${styleBadge}${speedBadge} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title
@@ -206,11 +225,11 @@ applyTheme()
 book.setViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
 book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
 
-// ─── Synthetic book derived from playback ──────────────────────────────────
+// ─── Book stream derived from playback ─────────────────────────────────────
 //
-// Recorded fixtures only carry tick data; OrderBook still needs an asks/
-// bids stream. Drive a deterministic syntheticBookEvolver off the first
-// tick's hash so the book replay is also reproducible across runs.
+// New recordings can include a sibling .book.jsonl stream. Older tick-only
+// fixtures still get deterministic synthetic books derived from the first
+// tick, preserving snapshot compatibility and replay ergonomics.
 
 let bookEvolver: SyntheticBookEvolver = syntheticBookEvolver({
   seed: hashTickSeed(ticks[0]!),
@@ -267,7 +286,7 @@ function applyTick(tick: Tick): void {
   infoBar.setBars(liveBars)
   xAxis.setBars(liveBars)
   volume.setBars(liveBars)
-  book.setBook(bookEvolver.next(tick.price))
+  book.setBook(bookForTick(tick))
 
   const recordedSide = tick.side
   const inferredSide: Tick["side"] | undefined =
@@ -281,6 +300,19 @@ function applyTick(tick: Tick): void {
   lastTradePrice = tick.price
   perfMonitor.recordTick()
   perfHud.poke()
+}
+
+function bookForTick(tick: Tick): { asks: OrderBookSnapshot["asks"], bids: OrderBookSnapshot["bids"] } {
+  if (recordedBooks.length === 0) return bookEvolver.next(tick.price)
+  while (
+    bookCursor + 1 < recordedBooks.length &&
+    recordedBooks[bookCursor + 1]!.ts <= tick.ts
+  ) {
+    bookCursor++
+  }
+  const snapshot = recordedBooks[bookCursor]
+  if (snapshot === undefined || snapshot.ts > tick.ts) return bookEvolver.next(tick.price)
+  return { asks: snapshot.asks, bids: snapshot.bids }
 }
 
 // ─── Playback driver ───────────────────────────────────────────────────────
@@ -333,6 +365,7 @@ function restartPlayback(): void {
   cursor = 0
   lastTradePrice = null
   lastPattern = null
+  bookCursor = 0
   candle.setBars([])
   volume.setBars([])
   annotation.setBars([])
