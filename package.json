@@ -1,0 +1,76 @@
+{
+  "name": "opentui-tape",
+  "version": "0.1.0",
+  "description": "Realtime financial visualisations for OpenTUI: candles, sparklines, depth ladders, option chains, and ticker tables with sub-cell precision",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./cell-math": {
+      "types": "./dist/cell-math/index.d.ts",
+      "import": "./dist/cell-math/index.js"
+    },
+    "./charsets": {
+      "types": "./dist/charsets/index.d.ts",
+      "import": "./dist/charsets/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "DESIGN.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "opentui",
+    "terminal",
+    "tui",
+    "finance",
+    "trading",
+    "candlestick",
+    "sparkline",
+    "ticker",
+    "options",
+    "orderbook",
+    "depth",
+    "chart"
+  ],
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "prepublishOnly": "bun run build && bun test",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "typecheck": "tsc --noEmit",
+    "bench": "bun bench/index.ts",
+    "demo": "bun demos/desk.ts",
+    "clean": "rm -rf dist"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.2.0",
+    "opentui-glyphfit": ">=0.5.0"
+  },
+  "devDependencies": {
+    "@opentui/core": "^0.2.2",
+    "@types/bun": "latest",
+    "@types/pngjs": "^6.0.5",
+    "opentui-glyphfit": "^0.5.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^5"
+  },
+  "engines": {
+    "bun": ">=1.3.0",
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

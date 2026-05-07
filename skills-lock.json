@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "curl-md": {
+      "source": "curl.md",
+      "sourceType": "well-known",
+      "computedHash": "c9361c2cf1e330dd951291ebbc5630d3165cdbf2c5411b8b1601bb5b151757f7"
+    }
+  }
+}

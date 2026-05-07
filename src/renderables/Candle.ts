@@ -1,0 +1,149 @@
+import type { OptimizedBuffer, RenderContext } from "@opentui/core"
+import { Renderable, type RenderableOptions } from "@opentui/core"
+import type { OHLC, Scale, Tick, CandleTheme } from "../types.ts"
+import { candleCells } from "../cell-math/candle.ts"
+import { autoScale } from "../cell-math/scale.ts"
+import { drawShapeCells } from "../draw.ts"
+import { CANDLE } from "../charsets/index.ts"
+import { defaultCandleTheme } from "../themes/index.ts"
+
+export interface CandleOptions extends RenderableOptions<CandleRenderable> {
+  /** Initial bar series, oldest first. */
+  bars?: ReadonlyArray<OHLC>
+  /** Y-axis scale. If omitted, derived from bars and auto-fit on each update. */
+  scale?: Scale
+  /** Bar width in milliseconds — used by `onTick` to decide bar-roll. */
+  barInterval?: number
+  /** Theme overrides. */
+  theme?: Partial<CandleTheme>
+}
+
+/**
+ * A streaming candlestick chart.
+ *
+ * Bars are right-anchored: the most recent bar sits at the right edge of
+ * the renderable. Older bars scroll off the left.
+ *
+ * Sub-cell precision: high/low/open/close are mapped to fractional rows so
+ * a candle whose body ends partway through a cell renders an eighth-block
+ * rather than rounding to whole cells.
+ */
+export class CandleRenderable extends Renderable {
+  private bars: OHLC[]
+  private explicitScale: Scale | null
+  private theme: CandleTheme
+  private barInterval: number
+
+  constructor(ctx: RenderContext, options: CandleOptions) {
+    super(ctx, options)
+    this.bars = options.bars ? [...options.bars] : []
+    this.explicitScale = options.scale ?? null
+    this.barInterval = options.barInterval ?? 60_000
+    this.theme = {
+      ...defaultCandleTheme(),
+      ...(options.theme ?? {}),
+    }
+  }
+
+  /**
+   * Replace the entire bar series and request a redraw.
+   * Use this for backfill / scale changes; for live ticks call `onTick`.
+   */
+  setBars(bars: ReadonlyArray<OHLC>): void {
+    this.bars = [...bars]
+    this.requestRender()
+  }
+
+  /** Override the y-axis scale; pass `null` to revert to auto-scale. */
+  setScale(scale: Scale | null): void {
+    this.explicitScale = scale
+    this.requestRender()
+  }
+
+  /** Merge partial theme overrides into the current theme. */
+  setTheme(partial: Partial<CandleTheme>): void {
+    this.theme = { ...this.theme, ...partial }
+    this.requestRender()
+  }
+
+  /** Reset the bar-roll interval (used by `onTick` to bucket new bars). */
+  setBarInterval(barInterval: number): void {
+    if (Number.isFinite(barInterval) && barInterval > 0) {
+      this.barInterval = barInterval
+    }
+  }
+
+  /**
+   * Apply a single tick to the trailing bar (mutates close/high/low) or
+   * roll a new bar if `tick.ts` falls outside the trailing bar's interval.
+   *
+   * Designed for hot-path use: minimal allocation, only requests a render
+   * when the visible OHLC values actually change.
+   */
+  onTick(tick: Tick): void {
+    if (!Number.isFinite(tick.price)) return
+    const last = this.bars[this.bars.length - 1]
+    const bucketStart = Math.floor(tick.ts / this.barInterval) * this.barInterval
+
+    if (last === undefined || bucketStart > last.ts) {
+      this.bars.push({
+        ts: bucketStart,
+        open: tick.price,
+        high: tick.price,
+        low: tick.price,
+        close: tick.price,
+      })
+      this.requestRender()
+      return
+    }
+
+    if (tick.price === last.close
+      && tick.price <= last.high
+      && tick.price >= last.low) {
+      return
+    }
+
+    const updated: OHLC = {
+      ts: last.ts,
+      open: last.open,
+      high: tick.price > last.high ? tick.price : last.high,
+      low:  tick.price < last.low  ? tick.price : last.low,
+      close: tick.price,
+      ...(last.volume !== undefined ? { volume: last.volume } : {}),
+    }
+    this.bars[this.bars.length - 1] = updated
+    this.requestRender()
+  }
+
+  protected override renderSelf(buffer: OptimizedBuffer, _deltaTime: number): void {
+    const width = this.width
+    const height = this.height
+    if (width <= 0 || height <= 0) return
+
+    // Clear our rect first so stale glyphs from a previous frame don't
+    // leak through — most visible when the y-axis scale shifts as a new
+    // local high or low arrives and old wicks would otherwise persist.
+    buffer.fillRect(this.x, this.y, width, height, this.theme.bg)
+
+    if (this.bars.length === 0) return
+
+    const visible = this.bars.slice(-width)
+    const scale = this.explicitScale ?? autoScale(flattenPrices(visible))
+
+    drawShapeCells(
+      buffer,
+      candleCells(visible, scale, { x: this.x, y: this.y, width, height }, this.theme),
+      CANDLE,
+    )
+  }
+}
+
+function flattenPrices(bars: ReadonlyArray<OHLC>): number[] {
+  const out: number[] = []
+  for (const b of bars) {
+    out.push(b.high, b.low)
+  }
+  return out
+}
+
+export { CandleRenderable as Candle }
