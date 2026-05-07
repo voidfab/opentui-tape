@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP47: `pro` demo theme using requested palette
 - CP46: OptionChain demo side detail rows
 - CP45: Recording manifests persist counts/duration for `--list`
 - CP44: Recording stop writes session `preview.png`
 - CP43: Replay `--list` shows recent recording sessions
-- CP42: Replay `--latest` loads newest recording session
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 47 — Pro demo theme
+
+**Trigger**
+
+The user supplied a concrete palette and asked for a new theme named `pro`.
+This belongs in the shared demo theme bundle so desk and replay both cycle
+through it.
+
+**What landed**
+
+- Added `PRO_THEME` to `demos/demo-layout.ts`.
+- Wired `pro` into `DESK_THEMES` and `REPLAY_THEMES`.
+- Used the requested palette anchors:
+  - teal/red for candle bull/bear
+  - silver/gray for doji/wicks/help
+  - black `#363A45` as panel background
+  - green/orange for bid/ask depth
+  - white for title text
+
+**Hurdles / notes**
+
+- The provided color names include more hues than the current theme bundle
+  exposes. The extra palette colors remain candidates for future surfaces
+  like OptionChain heat ramps, alerts, or toolbar accents.
+
+**Tests**
+
+- `tests/demo-layout.test.ts` now asserts the theme-cycle names and `pro`
+  palette anchors.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/demo-layout.test.ts` → typecheck clean; 4 pass, 0 fail,
+  14 expect() calls.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 430 pass, 0 fail, 109 snapshots,
+  35 785 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

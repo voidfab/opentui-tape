@@ -18,8 +18,16 @@ describe("demo-layout shared constants", () => {
   })
 
   test("desk keeps the extra bloomberg theme while replay stays smaller", () => {
-    expect(DESK_THEMES.map((t) => t.name)).toEqual(["default", "bloomberg", "phosphor"])
-    expect(REPLAY_THEMES.map((t) => t.name)).toEqual(["default", "phosphor"])
+    expect(DESK_THEMES.map((t) => t.name)).toEqual(["default", "bloomberg", "phosphor", "pro"])
+    expect(REPLAY_THEMES.map((t) => t.name)).toEqual(["default", "phosphor", "pro"])
+  })
+
+  test("pro theme uses the requested palette anchors", () => {
+    const pro = DESK_THEMES.find((t) => t.name === "pro")
+    expect(pro?.candle.bull).toEqual(expect.objectContaining({ r: 8 / 255, g: 153 / 255, b: 129 / 255 }))
+    expect(pro?.candle.bear).toEqual(expect.objectContaining({ r: 242 / 255, g: 54 / 255, b: 69 / 255 }))
+    expect(pro?.candle.bg).toEqual(expect.objectContaining({ r: 54 / 255, g: 58 / 255, b: 69 / 255 }))
+    expect(pro?.title).toEqual(expect.objectContaining({ r: 1, g: 1, b: 1 }))
   })
 })
 

@@ -40,6 +40,10 @@ export interface ThemeBundle {
   readonly help: RGBA
 }
 
+function rgb(r: number, g: number, b: number): RGBA {
+  return RGBA.fromValues(r / 255, g / 255, b / 255, 1)
+}
+
 export const DEFAULT_THEME: ThemeBundle = {
   name: "default",
   candle: {
@@ -94,8 +98,26 @@ export const PHOSPHOR_THEME: ThemeBundle = {
   help: RGBA.fromValues(0.30, 0.65, 0.40, 1),
 }
 
-export const DESK_THEMES = [DEFAULT_THEME, BLOOMBERG_THEME, PHOSPHOR_THEME] as const
-export const REPLAY_THEMES = [DEFAULT_THEME, PHOSPHOR_THEME] as const
+export const PRO_THEME: ThemeBundle = {
+  name: "pro",
+  candle: {
+    bull: rgb(8, 153, 129),       // color.teal
+    bear: rgb(242, 54, 69),       // color.red
+    doji: rgb(178, 181, 190),     // color.silver
+    bg: rgb(54, 58, 69),          // color.black
+    wick: rgb(120, 123, 134),     // color.gray
+  },
+  depth: {
+    bidFg: rgb(76, 175, 80),      // color.green
+    askFg: rgb(255, 152, 0),      // color.orange
+    bg: rgb(54, 58, 69),          // color.black
+  },
+  title: rgb(255, 255, 255),      // color.white
+  help: rgb(178, 181, 190),       // color.silver
+}
+
+export const DESK_THEMES = [DEFAULT_THEME, BLOOMBERG_THEME, PHOSPHOR_THEME, PRO_THEME] as const
+export const REPLAY_THEMES = [DEFAULT_THEME, PHOSPHOR_THEME, PRO_THEME] as const
 
 export interface DemoLayoutOptions {
   readonly symbol: string
