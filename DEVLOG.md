@@ -14,10 +14,10 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Extract demo layout to shared module; desk.ts and replay.ts dedup
-2. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
-3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
-5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
+2. Depth v2: realistic spread, cumulative view, price grouping
+3. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
+4. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+5. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
 
 ## Recent (≤5)
 
@@ -34,6 +34,39 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Planning note — Depth ladder backlog
+
+**Observation**
+
+The current depth demo reads inverted around the midpoint: bid/ask bars are
+tighter near mid, while real market-maker ladders usually spread liquidity
+out from the midpoint / spread. The best bid and best ask should be the
+inside edge; successive levels should move outward in price.
+
+**Future checkpoint shape**
+
+- Fix the synthetic book evolver/demo fixtures so visible bid/ask levels
+  distribute outward from the midpoint instead of compressing toward it.
+- Add an explicit depth view mode:
+  - `level` — current per-price-level size view.
+  - `cumulativeFromMid` — aggregate size as distance increases away from
+    the midpoint/spread. This is the view we do not currently cover.
+- Add configurable price grouping / bucket size, e.g. `0.01`, `0.1`, `1`.
+  This should probably live in pure book aggregation helpers first, then
+  flow into `DepthLadder` / `OrderBook` renderables and finally demo
+  hotkeys.
+
+**Notes**
+
+- The aggregation API should be test-first. Good fixtures: sparse book,
+  crossed/invalid book rejection, exact bucket-boundary prices, and
+  cumulative monotonicity away from mid.
+- UI affordance can be compact later: one hotkey for mode, one for bucket
+  size. The important part is getting the model language right before
+  painting it.
 
 ---
 
