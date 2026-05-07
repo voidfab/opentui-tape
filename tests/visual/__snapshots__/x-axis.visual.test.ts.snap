@@ -1,0 +1,25 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`XAxis — silhouette intra-day series renders HH:MM ticks 1`] = `
+"
+09:30               09:50          10:09
+"
+`;
+
+exports[`XAxis — silhouette daily series renders date ticks 1`] = `
+"
+Jan 01              Jan 21        Feb 09
+"
+`;
+
+exports[`XAxis — silhouette right-anchors when fewer bars than columns 1`] = `
+"
+                                   09:30
+"
+`;
+
+exports[`XAxis — silhouette custom formatter (bar index) 1`] = `
+"
+                    0    5    10  14  19
+"
+`;

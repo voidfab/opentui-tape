@@ -77,6 +77,22 @@ export class CandleRenderable extends Renderable {
     return this.bars.slice()
   }
 
+  /**
+   * The price scale currently used for rendering — either the explicit
+   * scale set via `setScale()` / constructor option, or the auto-scale
+   * derived from the visible bars on the most recent render.
+   *
+   * Returns `null` if no bars are present and no explicit scale is set.
+   * Useful for paired Renderables (Y-axis, volume pane) that need to
+   * stay aligned with the candle's row mapping.
+   */
+  getScale(): Scale | null {
+    if (this.explicitScale !== null) return this.explicitScale
+    if (this.bars.length === 0) return null
+    const visible = this.bars.slice(-Math.max(1, this.width))
+    return autoScale(flattenPrices(visible))
+  }
+
   /** Reset the bar-roll interval (used by `onTick` to bucket new bars). */
   setBarInterval(barInterval: number): void {
     if (Number.isFinite(barInterval) && barInterval > 0) {
@@ -95,6 +111,9 @@ export class CandleRenderable extends Renderable {
     if (!Number.isFinite(tick.price)) return
     const last = this.bars[this.bars.length - 1]
     const bucketStart = Math.floor(tick.ts / this.barInterval) * this.barInterval
+    const tickSize = (tick.size !== undefined && Number.isFinite(tick.size) && tick.size >= 0)
+      ? tick.size
+      : 0
 
     if (last === undefined || bucketStart > last.ts) {
       this.bars.push({
@@ -103,24 +122,27 @@ export class CandleRenderable extends Renderable {
         high: tick.price,
         low: tick.price,
         close: tick.price,
+        ...(tickSize > 0 ? { volume: tickSize } : {}),
       })
       this.requestRender()
       return
     }
 
-    if (tick.price === last.close
+    // No price change AND no incoming size → nothing to accumulate;
+    // skip the render request to keep the hot path quiet.
+    const priceUnchanged = tick.price === last.close
       && tick.price <= last.high
-      && tick.price >= last.low) {
-      return
-    }
+      && tick.price >= last.low
+    if (priceUnchanged && tickSize === 0) return
 
+    const accumulatedVolume = (last.volume ?? 0) + tickSize
     const updated: OHLC = {
       ts: last.ts,
       open: last.open,
       high: tick.price > last.high ? tick.price : last.high,
       low:  tick.price < last.low  ? tick.price : last.low,
       close: tick.price,
-      ...(last.volume !== undefined ? { volume: last.volume } : {}),
+      ...(accumulatedVolume > 0 ? { volume: accumulatedVolume } : {}),
     }
     this.bars[this.bars.length - 1] = updated
     this.requestRender()

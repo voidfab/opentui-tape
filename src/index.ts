@@ -16,12 +16,34 @@ export {
   horizontalBarCells, depthLadderCells, type DepthTheme,
   priceToRow, validateScale, autoScale,
   verticalFill, horizontalFill, verticalWick,
+  yAxisTicks, autoPrecision, type YAxisTick, type YAxisOptions,
+  xAxisTicks, renderXAxisRow, type XAxisTick, type XAxisOptions,
+  volumePaneCells, type VolumePaneOptions,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────
 export { Candle, CandleRenderable, type CandleOptions } from "./renderables/Candle.ts"
 export { Sparkline, SparklineRenderable, type SparklineOptions } from "./renderables/Sparkline.ts"
 export { DepthLadder, DepthLadderRenderable, type DepthLadderOptions } from "./renderables/DepthLadder.ts"
+export {
+  YAxis, YAxisRenderable, type YAxisRenderableOptions,
+  type YAxisTheme, defaultYAxisTheme,
+} from "./renderables/YAxis.ts"
+export {
+  XAxis, XAxisRenderable, type XAxisRenderableOptions,
+  type XAxisTheme, defaultXAxisTheme,
+} from "./renderables/XAxis.ts"
+export {
+  VolumePane, VolumePaneRenderable, type VolumePaneRenderableOptions,
+} from "./renderables/VolumePane.ts"
+export {
+  Chart, ChartRenderable, type ChartOptions, type ChartTheme,
+} from "./renderables/Chart.ts"
+export {
+  InfoBar, InfoBarRenderable, type InfoBarOptions,
+  type InfoBarTheme, defaultInfoBarTheme,
+  type InfoBarSummary, summarizeBars,
+} from "./renderables/InfoBar.ts"
 
 // ─── Themes ──────────────────────────────────────────────────────────────────
 export { defaultCandleTheme, defaultSparkTheme, defaultDepthTheme, bloombergTheme } from "./themes/index.ts"
@@ -31,3 +53,18 @@ export {
   captureFrame, renderFrameToPng,
   type CapturedFrame, type CapturedCell, type RenderToPngOptions,
 } from "./screenshot.ts"
+
+// ─── Pattern classification ──────────────────────────────────────────────────
+// Also available as a sub-export at `opentui-tape/patterns` for users who
+// want only the classifier without the renderable surface.
+export {
+  classify, classifyAll,
+  type PatternMatch, type ClassifyOptions, type IndexedMatches,
+} from "./patterns/index.ts"
+
+// ─── Pattern annotation overlay ──────────────────────────────────────────────
+export {
+  PatternAnnotated, PatternAnnotatedRenderable,
+  type PatternAnnotatedOptions, type PatternAnnotatedTheme,
+  defaultPatternAnnotatedTheme,
+} from "./renderables/PatternAnnotated.ts"

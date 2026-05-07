@@ -1,3 +1,22 @@
 export { Candle, CandleRenderable, type CandleOptions } from "./Candle.ts"
 export { Sparkline, SparklineRenderable, type SparklineOptions } from "./Sparkline.ts"
 export { DepthLadder, DepthLadderRenderable, type DepthLadderOptions } from "./DepthLadder.ts"
+export {
+  YAxis, YAxisRenderable, type YAxisRenderableOptions,
+  type YAxisTheme, defaultYAxisTheme,
+} from "./YAxis.ts"
+export {
+  XAxis, XAxisRenderable, type XAxisRenderableOptions,
+  type XAxisTheme, defaultXAxisTheme,
+} from "./XAxis.ts"
+export {
+  VolumePane, VolumePaneRenderable, type VolumePaneRenderableOptions,
+} from "./VolumePane.ts"
+export {
+  Chart, ChartRenderable, type ChartOptions, type ChartTheme,
+} from "./Chart.ts"
+export {
+  InfoBar, InfoBarRenderable, type InfoBarOptions,
+  type InfoBarTheme, defaultInfoBarTheme,
+  type InfoBarSummary, summarizeBars,
+} from "./InfoBar.ts"

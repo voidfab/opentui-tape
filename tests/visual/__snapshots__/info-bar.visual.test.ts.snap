@@ -1,0 +1,31 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`InfoBar — silhouette bullish series shows up arrow and positive change 1`] = `
+"
+AAPL  Last 102.55 ↑ +2.55 (+2.55%)  H 103.05  L 99.50  V 54.8K                  
+"
+`;
+
+exports[`InfoBar — silhouette bearish series shows down arrow and negative change 1`] = `
+"
+TSLA  Last 97.30 ↓ -5.25 (-5.12%)  H 102.55  L 97.05  V 129.7K                  
+"
+`;
+
+exports[`InfoBar — silhouette flat bars with no volume omit the volume field 1`] = `
+"
+BTC  Last 100.00 · 0.00 (0.00%)  H 100.50  L 99.50                              
+"
+`;
+
+exports[`InfoBar — silhouette narrow rect truncates from the right 1`] = `
+"
+ETH  Last 102.55 ↑ +2.55 (+2
+"
+`;
+
+exports[`InfoBar — silhouette explicit summary takes precedence over bars 1`] = `
+"
+BTCUSD  Last 97.30 ↓ -5.25 (-5.12%)  H 102.55  L 97.05  V 129.7K                
+"
+`;

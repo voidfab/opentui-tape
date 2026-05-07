@@ -1,0 +1,58 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`VolumePane — silhouette ascending volume fills more rows toward the right 1`] = `
+"
+      ▂█
+      ██
+     ███
+    ████
+   █████
+  ██████
+"
+`;
+
+exports[`VolumePane — silhouette mixed bull / bear / doji series 1`] = `
+"
+  ▂   █
+  █  ▄█
+  █▆ ██
+  ██▄██
+  █████
+"
+`;
+
+exports[`VolumePane — silhouette right-anchors fewer-bars-than-width 1`] = `
+"
+       █
+       █
+      ██
+      ██
+"
+`;
+
+exports[`VolumePane — silhouette explicit maxVolume keeps scale stable across runs 1`] = `
+"
+    
+    
+    
+   ▄
+"
+`;
+
+exports[`VolumePane — silhouette zero volume column is empty by default 1`] = `
+"
+   █
+   █
+   █
+   █
+"
+`;
+
+exports[`VolumePane — silhouette zero volume column shows a stub when zeroAsStub=true 1`] = `
+"
+   █
+   █
+   █
+  ██
+"
+`;

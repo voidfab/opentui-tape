@@ -1,0 +1,66 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`YAxis — silhouette renders price labels and connector at default spacing 1`] = `
+"
+  102.00   │
+           │
+           │
+           │
+   98.00   │
+           │
+           │
+           │
+   94.00   │
+           │
+           │
+           │
+   90.00   │
+"
+`;
+
+exports[`YAxis — silhouette auto precision picks 2 decimals for a 10-wide span 1`] = `
+"
+   100.0   │
+           │
+           │
+           │
+    96.7   │
+           │
+           │
+           │
+    93.3   │
+           │
+           │
+           │
+    90.0   │
+"
+`;
+
+exports[`YAxis — silhouette dense spacing labels every 2 rows 1`] = `
+"
+     100   │
+           │
+      80   │
+           │
+      60   │
+           │
+      40   │
+           │
+      20   │
+           │
+       0   │
+"
+`;
+
+exports[`YAxis — silhouette connector-only mode (no labels) 1`] = `
+"
+ │
+ │
+ │
+ │
+ │
+ │
+ │
+ │
+"
+`;

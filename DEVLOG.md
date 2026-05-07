@@ -5,6 +5,132 @@ hurdles, future ideas, things to keep in mind.
 
 ---
 
+## 2026-05-07 · Checkpoint 15 — Phase 2.5 chrome pass: Y-axis, X-axis, InfoBar, VolumePane, Chart
+
+**Trigger**
+
+Survey of `_ref/charting/` (`cli-candlestick-chart`, `py-candlestick-chart`,
+`tickrs`, `uPlot`) showed the gap between opentui-tape and the reference
+libs is **chrome**, not cell-math. See `_ref/charting/comparison.md` for
+the full survey, charset comparison, and lift estimates per feature.
+
+**What landed**
+
+- `src/cell-math/y-axis.ts` — `yAxisTicks(scale, height, options)` pure
+  function. Returns `{ row, price, label }[]` with linearly-interpolated
+  prices between `scale.max` (row 0) and `scale.min` (row height-1).
+  Auto-precision picks decimals by span (5/4/3/2/1/0). Default spacing
+  4 rows, matching `cli-candlestick-chart`'s `y % 4` cadence.
+- `src/cell-math/x-axis.ts` — `xAxisTicks(bars, width, options)` and
+  `renderXAxisRow(ticks, width)`. Right-anchors against the trailing
+  bar to match `Candle`'s layout. `format` defaults to `"time"` for
+  intra-day bar intervals (< 24h) and `"date"` otherwise; consumers
+  can pass a custom `(ts, barInterval) => string` formatter.
+- `src/renderables/YAxis.ts` — Renderable that draws right-aligned
+  price labels and a thin `│` connector on the right edge. `setScale`
+  feeds it the candle's effective scale; demo wires this on every tick.
+- `src/renderables/XAxis.ts` — One-row time / date labels with right-
+  edge clamp and collision drop. `tickCount=3` is the sane default
+  (start / middle / end of visible window).
+- `src/renderables/Candle.ts` — added `getScale()` so paired
+  Renderables (Y-axis, volume pane) can mirror the auto-scale
+  without reaching into private state. `onTick` now accumulates
+  `tick.size` into the trailing bar's `volume` field — needed for
+  the new VolumePane to render anything off the live demo stream.
+- `src/cell-math/volume-pane.ts` — `volumePaneCells(bars, rect, theme, options)`
+  generator. One column per bar, right-anchored. Bar height =
+  `volume / maxVolume × height`; max auto-derives from visible window
+  when not set. `zeroAsStub` opts in to a bottom-row stub for
+  present-but-empty bars.
+- `src/renderables/VolumePane.ts` — Renderable wrapper. Mirrors the
+  candle's bull/bear/doji palette so a column's colour follows its
+  paired candle. Demo replaces the prior generic Sparkline volume
+  display with this column-aligned version.
+- `src/renderables/Chart.ts` — composite Renderable that owns the
+  flexbox layout: InfoBar at top, then a row of [yAxisCol with
+  spacers + chartCol with annotation/candle/volume/xAxis]. Single
+  `onTick(tick)` / `setBars(bars)` API fans out to all sub-renderables.
+  Sub-renderables exposed as readonly fields for advanced tweaks
+  (e.g. setting a custom InfoBar summary). Per-frame `renderSelf`
+  override re-pulls the candle's effective auto-scale into the
+  y-axis, so axis labels stay accurate when the candle's window
+  shifts AND when the parent rect resizes (autofit on resize is
+  effectively free with this pattern).
+- `demos/chart.ts` (new) — minimal "give me a chart" demo. One
+  Chart constructor + one onTick loop. Useful as a smoke-test for
+  the composite vs the manual `desk.ts` setup which is now
+  effectively the "advanced" path.
+- `src/renderables/InfoBar.ts` — one-row summary: symbol, last price
+  (sign-tinted), absolute change with arrow (↑/↓/·), pct change, H, L,
+  optional volume. `summarizeBars(symbol, bars)` is a pure helper —
+  exported alongside the renderable so consumers can pre-compute or
+  override. Volume formatting auto-suffixes K/M/B; NaN volume hides
+  the field.
+- Demo wires the new chrome:
+  - InfoBar above the chart, full-width.
+  - Y-axis column (9 wide) to the left of the chart with spacers
+    above (annotation row), in the middle (candle), and below
+    (volume + x-axis) so the y-axis physically aligns with the
+    candle and bars stay column-aligned across all chrome.
+  - X-axis below volume, full chart width.
+  - Theme cycle now syncs InfoBar bull/bear colours to the candle
+    palette and tints both axis label colours to the theme's `help`
+    fade so chrome reads as quiet UI rather than competing with the
+    chart.
+- Tests: 39 new unit tests across `tests/y-axis.test.ts`,
+  `tests/x-axis.test.ts`, and `tests/volume-pane.test.ts`; 25 new
+  visual snapshots across `tests/visual/y-axis.visual.test.ts`,
+  `tests/visual/x-axis.visual.test.ts`,
+  `tests/visual/info-bar.visual.test.ts`,
+  `tests/visual/volume-pane.visual.test.ts`, and
+  `tests/visual/chart.visual.test.ts` (composite). 260 pass total
+  (was 182, +78 new). 74 snapshots, typecheck clean.
+
+**Four implementation notes**
+
+- The first cut of YAxis clamped `labelWidth` to `>= 1`, so passing
+  `labelWidth: 0` (connector-only mode) silently produced 1-char
+  labels that overran the connector. Relaxed to `>= 0` so the
+  connector-only mode is reachable.
+- `renderXAxisRow` originally let collision-shifted labels overwrite
+  earlier labels at the same final position. Fixed by tracking
+  occupied cells and silently dropping later ticks that would
+  collide. Tick generators emit ticks left-to-right so the leftmost
+  label wins on collision — usually what you want for a chart axis.
+- The first cut of `volumePaneCells` test code spread the generator
+  with `[...volumePaneCells(...)]`, which gave back N references to
+  the SAME mutable scratch CellOp (matching the documented zero-alloc
+  pattern from `candleCells` / `sparkCells`). Tests assert against the
+  last-yielded values, so they can't read indexed entries directly.
+  Added a `collect(gen)` helper that copies each yield into a fresh
+  object before iteration moves on.
+- Bun's `OptimizedBuffer` only emits cells that changed since the
+  last frame. The InfoBar draws over a `fillRect` cleared bg, so
+  changing the bar series invalidates and re-emits exactly the cells
+  the new line touches; old cells outside the new line stay until
+  overwritten. Not a bug — emerges as a visual artifact only when
+  the InfoBar's content shrinks (e.g. switching from `100.05` to
+  `99.99`). Subsequent draws clean it up.
+
+**Cleanup punch list (carried forward)**
+
+- `package.json`'s `build` script still references the missing
+  `scripts/build.ts` — pre-existing, separate from this checkpoint.
+- TextBuffer-destroyed teardown race on `q` quit shows up at process
+  exit. Pre-existing, not from this work; needs a separate fix.
+
+**Next obvious steps**
+
+1. Alpha publish setup — port glyphfit's `scripts/build.ts`, bump
+   version, refresh README. (Will land as CP16.)
+2. `CANDLE_BOX` charset variant — cli/py's `┃╻╹╽╿╷╵` set as an opt-in
+   alternative to our default `█▀▄│` set. ~½ day standalone.
+3. `tape-store` v0 — durable ring buffer (DESIGN §8). Unblocked by
+   Phase 2.5 since the chrome makes deterministic replay much more
+   useful.
+
+---
+
 ## 2026-05-07 · Checkpoint 14 — Liquid-market continuity in non-gap fixtures
 
 **User feedback**

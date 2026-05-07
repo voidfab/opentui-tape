@@ -4,6 +4,11 @@ dist
 *.log
 screenshots/*
 
+# Local-only media for documentation (large GIFs, screencasts) — not
+# packed into the npm tarball, not pushed to git. Keep small inline
+# images checked in if needed.
+docs/media/
+
 # Global ignore (`_*/` in ~/.config/git/ignore) masks our snapshot dirs.
 # Visual regression baselines must live in version control.
 !tests/visual/__snapshots__/

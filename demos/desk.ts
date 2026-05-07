@@ -3,17 +3,21 @@
  *
  * Layout (flexbox via @opentui/core):
  *
- *   ┌───────── title bar ────────────────────────────────────┐
- *   │ tape · DEMO · <theme> · <interval>ms bars · <state>     │
- *   ├──────────────────────────────────────────────┬─────────┤
- *   │                                              │ depth   │
- *   │ candle chart (flex-grow)                     │ ladder  │
- *   │                                              │ (18 w)  │
- *   ├──────────────────────────────────────────────┤         │
- *   │ volume sparkline — width matches candle      │         │
- *   ├──────────────────────────────────────────────┴─────────┤
- *   │ q quit · t theme · i interval · r reset · p pause · s save │
- *   └────────────────────────────────────────────────────────┘
+ *   ┌──────────────── title bar ───────────────────────────────────┐
+ *   │ tape · DEMO · <theme> · <interval>ms bars · <state>           │
+ *   ├──────────────── info bar ────────────────────────────────────┤
+ *   │ DEMO  Last 100.05 ↑ +0.05 (+0.05%)  H 100.50  L 99.80  V 1.2K │
+ *   ├──────┬─────────────────────────────────────────────┬─────────┤
+ *   │ y    │ pattern annotation row                      │ depth   │
+ *   │ axis │ candle chart (flex-grow)                    │ ladder  │
+ *   │ (9w) │                                             │ (18 w)  │
+ *   │      ├─────────────────────────────────────────────┤         │
+ *   │      │ volume sparkline — width matches candle     │         │
+ *   │      ├─────────────────────────────────────────────┤         │
+ *   │      │ x-axis time labels (HH:MM)                  │         │
+ *   ├──────┴─────────────────────────────────────────────┴─────────┤
+ *   │ q quit · t theme · i interval · r reset · p pause · s save   │
+ *   └──────────────────────────────────────────────────────────────┘
  *
  * Hotkeys:
  *   q              quit
@@ -31,12 +35,13 @@ import {
 import { writeFileSync, mkdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import {
-  Candle, Sparkline, DepthLadder, PatternAnnotated,
+  Candle, DepthLadder, PatternAnnotated,
+  YAxis, XAxis, InfoBar, VolumePane,
   captureFrame, renderFrameToPng,
   classify,
 } from "../src/index.ts"
 import type {
-  Tick, DepthLevel, CandleTheme, SparkTheme, DepthTheme,
+  Tick, DepthLevel, CandleTheme, DepthTheme,
   PatternMatch,
 } from "../src/index.ts"
 
@@ -45,7 +50,6 @@ import type {
 interface ThemeBundle {
   readonly name: string
   readonly candle: CandleTheme
-  readonly spark:  SparkTheme
   readonly depth:  DepthTheme
   readonly title:  RGBA
   readonly help:   RGBA
@@ -60,10 +64,6 @@ const THEMES: ReadonlyArray<ThemeBundle> = [
       doji: RGBA.fromValues(0.65, 0.65, 0.65, 1),
       bg:   RGBA.fromValues(0,    0,    0,    1),
       wick: RGBA.fromValues(0.75, 0.75, 0.75, 1),
-    },
-    spark: {
-      fg: RGBA.fromValues(0.30, 0.95, 0.60, 1),
-      bg: RGBA.fromValues(0,    0,    0,    1),
     },
     depth: {
       bidFg: RGBA.fromValues(0.40, 0.85, 0.55, 1),
@@ -82,10 +82,6 @@ const THEMES: ReadonlyArray<ThemeBundle> = [
       bg:   RGBA.fromValues(0,    0,    0,    1),
       wick: RGBA.fromValues(0.85, 0.85, 0.85, 1),
     },
-    spark: {
-      fg: RGBA.fromValues(1.00, 0.55, 0.10, 1),
-      bg: RGBA.fromValues(0,    0,    0,    1),
-    },
     depth: {
       bidFg: RGBA.fromValues(1.00, 0.55, 0.10, 1),
       askFg: RGBA.fromValues(0.55, 0.55, 0.55, 1),
@@ -102,10 +98,6 @@ const THEMES: ReadonlyArray<ThemeBundle> = [
       doji: RGBA.fromValues(0.20, 0.65, 0.40, 1),
       bg:   RGBA.fromValues(0,    0.04, 0.02, 1),
       wick: RGBA.fromValues(0.50, 0.95, 0.65, 1),
-    },
-    spark: {
-      fg: RGBA.fromValues(0.30, 0.95, 0.60, 1),
-      bg: RGBA.fromValues(0,    0.04, 0.02, 1),
     },
     depth: {
       bidFg: RGBA.fromValues(0.30, 0.95, 0.60, 1),
@@ -141,6 +133,15 @@ const title = new TextRenderable(renderer.root.ctx, {
 })
 root.add(title)
 
+const infoBar = new InfoBar(renderer.root.ctx, {
+  id: "infoBar",
+  width: "100%",
+  height: 1,
+  symbol: "DEMO",
+  bars: [],
+})
+root.add(infoBar)
+
 const contentRow = new BoxRenderable(renderer.root.ctx, {
   id: "contentRow",
   flexDirection: "row",
@@ -150,13 +151,56 @@ const contentRow = new BoxRenderable(renderer.root.ctx, {
 })
 root.add(contentRow)
 
-const leftCol = new BoxRenderable(renderer.root.ctx, {
-  id: "leftCol",
+const Y_AXIS_WIDTH = 9
+const VOLUME_HEIGHT = 4
+
+const yAxisCol = new BoxRenderable(renderer.root.ctx, {
+  id: "yAxisCol",
+  flexDirection: "column",
+  width: Y_AXIS_WIDTH,
+  height: "100%",
+})
+contentRow.add(yAxisCol)
+
+const yAxisAnnoSpacer = new BoxRenderable(renderer.root.ctx, {
+  id: "yAxisAnnoSpacer",
+  width: "100%",
+  height: 1,
+})
+yAxisCol.add(yAxisAnnoSpacer)
+
+const yAxis = new YAxis(renderer.root.ctx, {
+  id: "yAxis",
+  width: "100%",
+  flexGrow: 1,
+  scale: { min: 99.5, max: 100.5 },
+  tickSpacing: 4,
+  precision: "auto",
+  labelWidth: Y_AXIS_WIDTH - 1,
+})
+yAxisCol.add(yAxis)
+
+const yAxisVolSpacer = new BoxRenderable(renderer.root.ctx, {
+  id: "yAxisVolSpacer",
+  width: "100%",
+  height: VOLUME_HEIGHT,
+})
+yAxisCol.add(yAxisVolSpacer)
+
+const yAxisXAxisSpacer = new BoxRenderable(renderer.root.ctx, {
+  id: "yAxisXAxisSpacer",
+  width: "100%",
+  height: 1,
+})
+yAxisCol.add(yAxisXAxisSpacer)
+
+const chartCol = new BoxRenderable(renderer.root.ctx, {
+  id: "chartCol",
   flexDirection: "column",
   flexGrow: 1,
   height: "100%",
 })
-contentRow.add(leftCol)
+contentRow.add(chartCol)
 
 const annotation = new PatternAnnotated(renderer.root.ctx, {
   id: "annotation",
@@ -165,7 +209,7 @@ const annotation = new PatternAnnotated(renderer.root.ctx, {
   bars: [],
   confidenceFloor: 0.50,
 })
-leftCol.add(annotation)
+chartCol.add(annotation)
 
 const candle = new Candle(renderer.root.ctx, {
   id: "candle",
@@ -173,14 +217,26 @@ const candle = new Candle(renderer.root.ctx, {
   flexGrow: 1,
   barInterval: INTERVALS_MS[1],
 })
-leftCol.add(candle)
+chartCol.add(candle)
 
-const volume = new Sparkline(renderer.root.ctx, {
+const volume = new VolumePane(renderer.root.ctx, {
   id: "volume",
   width: "100%",
-  height: 4,
+  height: VOLUME_HEIGHT,
+  bars: [],
 })
-leftCol.add(volume)
+chartCol.add(volume)
+
+const xAxis = new XAxis(renderer.root.ctx, {
+  id: "xAxis",
+  width: "100%",
+  height: 1,
+  bars: [],
+  barInterval: INTERVALS_MS[1],
+  tickCount: 5,
+  locale: "en-GB",
+})
+chartCol.add(xAxis)
 
 const depth = new DepthLadder(renderer.root.ctx, {
   id: "depth",
@@ -210,7 +266,9 @@ let lastPattern: PatternMatch | null = null
 function applyTheme(): void {
   const t = THEMES[themeIdx]!
   candle.setTheme(t.candle)
-  volume.setTheme(t.spark)
+  // VolumePane mirrors the candle palette so each volume bar uses the
+  // same bull/bear/doji colour as its corresponding candle.
+  volume.setTheme(t.candle)
   depth.setTheme(t.depth)
   // Sync the marker colours to the candle's bull/bear/doji palette so
   // the marker row reads consistently with the chart it sits above.
@@ -219,6 +277,29 @@ function applyTheme(): void {
     bearish: { glyph: "▼", fg: t.candle.bear, bg: t.candle.bg },
     neutral: { glyph: "◆", fg: t.candle.doji, bg: t.candle.bg },
     bg:      t.candle.bg,
+  })
+  // The y-axis label colour follows the help/title fade so labels feel
+  // like chrome rather than fighting the chart for attention.
+  yAxis.setTheme({
+    label: t.help,
+    axis:  t.candle.wick ?? t.title,
+    bg:    t.candle.bg,
+  })
+  // X-axis follows the same chrome fade.
+  xAxis.setTheme({
+    label: t.help,
+    bg:    t.candle.bg,
+  })
+  // The info bar's bull/bear use the candle palette so an up-tick is
+  // immediately recognisable as the same colour as a green candle.
+  infoBar.setTheme({
+    symbol:    t.title,
+    label:     t.help,
+    value:     t.title,
+    bull:      t.candle.bull,
+    bear:      t.candle.bear,
+    separator: t.help,
+    bg:        t.candle.bg,
   })
   refreshLabels()
 }
@@ -267,7 +348,6 @@ const TICK_INTERVAL = 50
 let price = 100.0
 let t = Date.now()
 let currentBar = bucketOf(t)
-let currentVolume = 0
 
 /**
  * Synthetic order book state.
@@ -343,9 +423,7 @@ const tickTimer = setInterval(() => {
   const bucket = bucketOf(tick.ts)
 
   if (bucket > currentBar) {
-    volume.push(currentVolume, 200)
     currentBar = bucket
-    currentVolume = 0
     // A bar just rolled — the previous bar is finalized. Classify the
     // tail of the bar series so the title bar reflects whatever pattern
     // (if any) just printed. Single-bar matches dominate when there's
@@ -366,9 +444,19 @@ const tickTimer = setInterval(() => {
     // the candle's bars.
     annotation.setBars(finalized)
   }
-  currentVolume += tick.size ?? 0
-
   candle.onTick(tick)
+  // Keep the y-axis labels honest with whatever scale the candle is
+  // rendering this frame. Without this the axis numbers drift away
+  // from the bars as a new local high or low arrives.
+  const liveScale = candle.getScale()
+  if (liveScale !== null) yAxis.setScale(liveScale)
+  // Refresh the info bar, x-axis, and volume pane from the live bar
+  // series. All three are derived views of the same series; sharing
+  // here keeps them frame-coherent.
+  const liveBars = candle.getBars()
+  infoBar.setBars(liveBars)
+  xAxis.setBars(liveBars)
+  volume.setBars(liveBars)
   depth.setLevels(syntheticBook(tick.price))
 }, TICK_INTERVAL)
 
@@ -417,16 +505,19 @@ renderer.keyInput.on("keypress", (event) => {
     case "i":
       intervalIdx = (intervalIdx + 1) % INTERVALS_MS.length
       candle.setBarInterval(INTERVALS_MS[intervalIdx]!)
+      xAxis.setBarInterval(INTERVALS_MS[intervalIdx]!)
       currentBar = bucketOf(t)
-      currentVolume = 0
       refreshLabels()
       return
 
     case "r":
       price = 100.0
       candle.setBars([])
-      volume.setData([])
+      volume.setBars([])
       annotation.setBars([])
+      infoBar.setBars([])
+      xAxis.setBars([])
+      yAxis.setScale({ min: 99.5, max: 100.5 })
       bookState.asks.fill(BOOK_PEAK_SIZE)
       bookState.bids.fill(BOOK_PEAK_SIZE)
       depthMaxOverride = null

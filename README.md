@@ -7,8 +7,11 @@ ladders, option chains, and ticker tables — with **sub-cell precision** via
 [OpenTUI]: https://github.com/anomalyco/opentui
 [opentui-glyphfit]: https://github.com/voidfab/opentui-glyphfit
 
-> Status: **0.1.0 — Phase 1**. Candle and Sparkline ship. Depth, options,
-> tables, and animations land across phases 2–4. See [DESIGN.md](./DESIGN.md).
+> Status: **0.2.0-alpha — Phase 2.5 chrome pass shipped**. Candle,
+> Sparkline, DepthLadder, YAxis, XAxis, InfoBar, VolumePane,
+> PatternAnnotated, plus a composite `Chart` Renderable and a 26-pattern
+> classifier. Options, tables, and animations land across phases 3–4.
+> See [DESIGN.md](./DESIGN.md).
 
 ---
 
@@ -48,27 +51,31 @@ Peer deps: `@opentui/core >= 0.2.0`, `opentui-glyphfit >= 0.5.0`.
 
 ## Quick start
 
+The composite `Chart` Renderable wires the candle, axes, info bar,
+volume pane, and pattern annotation together with one constructor:
+
 ```ts
-import { createCliRenderer, BoxRenderable } from "@opentui/core"
-import { Candle, Sparkline } from "opentui-tape"
+import { createCliRenderer } from "@opentui/core"
+import { Chart } from "opentui-tape"
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
-const root = new BoxRenderable(renderer.root.ctx, {
-  flexDirection: "column", width: "100%", height: "100%",
-})
-renderer.root.add(root)
-
-const chart = new Candle(renderer.root.ctx, {
-  width: "100%", height: 24,
+const chart = new Chart(renderer.root.ctx, {
+  width: "100%", height: "100%",
+  symbol: "DEMO",
   barInterval: 60_000,
 })
-root.add(chart)
+renderer.root.add(chart)
 
 stream.on("tick", t => chart.onTick(t))
 ```
 
-See `demos/desk.ts` for a runnable example with synthetic data
-(`bun run demo`).
+For ad-hoc layouts (e.g. a candle paired with a depth ladder, or a
+multi-pane dashboard), instantiate the constituent Renderables
+directly — `Chart` is just opinionated wiring on top.
+
+See `demos/chart.ts` (composite, minimal) and `demos/desk.ts`
+(manual composition + DepthLadder + theme cycle) for runnable
+examples (`bun run demo:chart` / `bun run demo`).
 
 ---
 
@@ -77,14 +84,37 @@ See `demos/desk.ts` for a runnable example with synthetic data
 ### Renderables
 
 ```ts
-new Candle(ctx, options)       // streaming OHLC chart
-new Sparkline(ctx, options)    // single-row mini chart
-new DepthLadder(ctx, options)  // horizontal bid/ask bars per price level
+new Chart(ctx, options)              // composite: candle + axes + info bar + volume + annotation
+new Candle(ctx, options)             // streaming OHLC chart
+new Sparkline(ctx, options)          // single-row mini chart
+new DepthLadder(ctx, options)        // horizontal bid/ask bars per price level
+new YAxis(ctx, options)              // right-aligned price labels + connector
+new XAxis(ctx, options)              // single-row time/date labels
+new InfoBar(ctx, options)            // symbol · last · change · H / L · volume
+new VolumePane(ctx, options)         // column-aligned volume bars
+new PatternAnnotated(ctx, options)   // single-row bias glyph overlay
 ```
 
 Each accepts standard `RenderableOptions` (width/height/flex/etc.) plus a
 domain-specific options object. See `src/renderables/*.ts` for the full
 shape.
+
+### Pattern classifier
+
+```ts
+import { classify, classifyAll } from "opentui-tape/patterns"
+
+// single-shot — match the trailing window
+const matches = classify(bars)
+//   ⇒ [{ name: "bullish-engulfing", confidence: 0.78, bullish: true }, ...]
+
+// historical walk — every position with at least one hit
+const hits = classifyAll(bars)
+//   ⇒ [{ index: 17, matches: [...] }, ...]
+```
+
+26 named single-, two-, and three-bar patterns with multi-match output
+sorted by descending confidence. Tunable thresholds via `ClassifyOptions`.
 
 ### Cell-math (pure)
 
@@ -93,7 +123,8 @@ For custom rendering, the underlying generators are exported:
 ```ts
 import {
   candleCells, sparkCells,
-  horizontalBarCells, depthLadderCells,
+  horizontalBarCells, depthLadderCells, volumePaneCells,
+  yAxisTicks, xAxisTicks, renderXAxisRow,
   drawShapeCells, CANDLE, SPARK, DEPTH,
 } from "opentui-tape"
 
@@ -119,11 +150,13 @@ not ship today — the shape data is declared inline.
 
 ```bash
 bun install
-bun test               # 88 tests (52 unit + 32 visual + 4 screenshot)
+bun test               # 260+ tests (unit + visual snapshot + screenshot)
 bun run typecheck
-bun run demo           # synthetic candles + depth ladder + sparkline
+bun run build          # → dist/ (ESM + .d.ts), used by `prepublishOnly`
+bun run demo           # synthetic candles + depth ladder + chrome
                        # hotkeys: q quit · t theme · i interval · r reset
                        #          +/- maxSize · p pause · s save PNG
+bun run demo:chart     # minimal: composite Chart only
 ```
 
 ### Visual snapshot tests
@@ -142,11 +175,13 @@ visual changes.
 
 | Phase | Status | Includes |
 |---|---|---|
-| 1 | **shipped** | Candle, Sparkline, cell-math primitives, CANDLE/SPARK charsets |
-| 2 | **partial** | DepthLadder + DEPTH charset shipped; OrderBook + tape-store v0 next |
-| 3 | planned | OptionChain, Heatmap, Greeks display |
-| 4 | planned | TickerTable, Shimmer, Drawer, AXIS charset, React bindings |
-| 5 | planned | Themes, devtools overlay, starter template |
+| 1   | **shipped** | Candle, Sparkline, cell-math primitives, CANDLE / SPARK charsets |
+| 2   | **shipped** | DepthLadder + DEPTH charset, screenshot capture |
+| 2.5 | **shipped** | Pattern classifier (26 names), PatternAnnotated, YAxis, XAxis, InfoBar, VolumePane, composite `Chart` Renderable |
+| 2.6 | next | `tape-store` v0 (durable ring buffer), `OrderBook` composite, `CANDLE_BOX` charset variant |
+| 3   | planned | OptionChain, Heatmap, Greeks display |
+| 4   | planned | TickerTable, Shimmer, Drawer, AXIS charset, React bindings |
+| 5   | planned | Themes, devtools overlay, starter template |
 
 See [DESIGN.md](./DESIGN.md) for the full design and rationale.
 

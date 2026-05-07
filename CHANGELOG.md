@@ -7,6 +7,87 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (CP 15 — Phase 2.5 chrome pass: Y-axis, X-axis, InfoBar, VolumePane, Chart)
+- New cell-math primitives:
+  - `yAxisTicks(scale, height, options)` → `{ row, price, label }[]`.
+    Linearly interpolates prices between `scale.max` (row 0) and
+    `scale.min` (row height-1). Tick spacing, label width, and decimal
+    precision are tunable; precision `"auto"` picks decimals by span.
+    `autoPrecision(span)` is exported for consumers building their own
+    axis chrome.
+  - `xAxisTicks(bars, width, options)` → `{ col, ts, label }[]`.
+    Right-anchors ticks against the trailing bar (matching `Candle`'s
+    layout). Auto-format picks `time` (HH:MM) for intra-day intervals
+    and `date` (Mon DD) for daily+. Custom formatters supported.
+  - `renderXAxisRow(ticks, width)` produces a single-row label string.
+    Handles right-edge clamp (shifts label left) and collisions
+    (drops later ticks). Useful for one-shot rendering or testing
+    without driving a Renderable.
+- New `YAxis` Renderable. Right-aligned price labels at the configured
+  tick spacing plus a `│` connector on the right edge. Sized as a
+  column to the left of a `Candle`; share the same `Scale` to keep
+  tick prices aligned with bar rendering. `labelWidth=0` falls back
+  to a connector-only column.
+- New `XAxis` Renderable. One-row time/date labels at the bottom of
+  the chart. `tickCount` controls density (default 3 — start, mid,
+  end). Locale-aware formatting via `Intl.DateTimeFormat`. Custom
+  formatters supported.
+- New `InfoBar` Renderable. One-row summary: symbol, last price
+  (sign-tinted), arrow (↑ / ↓ / ·), absolute change, pct change, H,
+  L, optional volume. Auto-suffixes volume (K / M / B). Truncates
+  from the right when narrower than the formatted line. Hides the
+  volume field when no bar carries volume.
+- New helper: `summarizeBars(symbol, bars)` → `InfoBarSummary`. Pure
+  pre-aggregation pass for callers that want to override the defaults
+  (session anchors, custom volume scaling, etc.). Pass the result via
+  `InfoBar.setSummary(...)` to bypass the default reduction.
+- New cell-math primitive: `volumePaneCells(bars, rect, theme, options)`
+  → generator of CellOps. One column per bar, right-anchored to match
+  the candle. Bar height = `volume / maxVolume × rect.height` with
+  sub-cell precision via `verticalFill`. Bar colour follows the candle
+  bull/bear/doji palette based on the sign of `close - open`.
+  `maxVolume` auto-derives from the visible window when not set;
+  `zeroAsStub` opts in to bottom-row stubs for present-but-empty bars.
+- New `VolumePane` Renderable. Replaces the demo's previous
+  `Sparkline`-based volume display. Designed for use cases where
+  column alignment with the candle matters (pattern analysis, volume
+  confirmation). For un-aligned smoothing-over-time, prefer
+  `Sparkline`.
+- New composite `Chart` Renderable wires Candle, YAxis, XAxis, InfoBar,
+  VolumePane, and PatternAnnotated together with a single constructor.
+  Layout knobs (`showInfoBar`, `showAnnotation`, `showYAxis`,
+  `showXAxis`, `showVolume`, `yAxisWidth`, `volumeHeight`) toggle each
+  sub-pane independently; sub-renderables are exposed as readonly
+  fields on the chart so consumers can reach in for advanced tweaks.
+  Per-frame `renderSelf` re-pulls the candle's effective scale into
+  the y-axis so labels stay accurate as the auto-scale shifts and
+  when the parent rect resizes (autofit-on-resize works for free).
+- New `demos/chart.ts` (`bun run demo:chart`) shows the composite
+  drop-in path: a Chart constructor + an `onTick` loop, no manual
+  flexbox.
+- `Candle.onTick(tick)` now accumulates `tick.size` into the trailing
+  bar's `volume` field. Bars carry summed volume from open through
+  close on bar-roll. Pre-existing OHLC-only bars are unaffected.
+- `Candle.getScale()` exposes the currently effective price scale
+  (explicit or auto-derived) so paired Renderables can mirror it
+  without reaching into private state.
+- Demo wires the new chrome above, to the left, and below the candle:
+  InfoBar at the top, Y-axis column (9 wide) to the left with spacer
+  rows aligning to the annotation, candle, volume, and X-axis rows;
+  X-axis at the bottom of the chart column. The `Sparkline`-based
+  volume sub-pane is replaced with the new column-aligned `VolumePane`.
+  Theme cycle now syncs InfoBar bull/bear to the candle palette,
+  tints axis labels to the theme `help` colour, and mirrors the
+  candle palette into the volume pane.
+- Tests: 39 new unit tests across `yAxisTicks`/`autoPrecision`/
+  `xAxisTicks`/`renderXAxisRow`/`volumePaneCells`; 25 new visual
+  snapshots across `tests/visual/y-axis.visual.test.ts`,
+  `tests/visual/x-axis.visual.test.ts`,
+  `tests/visual/info-bar.visual.test.ts`,
+  `tests/visual/volume-pane.visual.test.ts`, and
+  `tests/visual/chart.visual.test.ts` (composite). 260 pass (was
+  182, +78 new). 74 snapshots, typecheck clean.
+
 ### Changed (CP 14 — liquid-market continuity in non-gap fixtures)
 - Multi-bar fixtures for **engulfing**, **harami**, **soldiers /
   crows**, **three inside up/down**, **three outside up/down**, and
