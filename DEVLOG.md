@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+1. tape-store v1: timestamp index + seek-backed iteration
 2. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
 3. Depth polish: book-stream recording + crossed-book guardrails
 4. Demo timeframe control: rebuild candles when interval changes
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP31: TapeStore lockfile coordination for single-writer safety
 - CP30: OptionChain shell atop Heatmap (IV/OI strike × expiry grid)
 - CP29: LivePriceLine overlay with dotted guide + right-edge label
 - CP28: Depth v2 with cumulative view, grouping, outward synthetic book
 - CP27: Shared demo layout/theme module for desk + replay
-- CP26: Heatmap cell-math + renderable for palette-driven grids
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,51 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 31 — TapeStore lockfile
+
+**Trigger**
+
+The next tape-store v1 item called for lockfile coordination so two
+writers cannot silently interleave JSONL appends into the same tape.
+
+**What landed**
+
+- `TapeStore.open(...)` now acquires an exclusive sidecar lockfile by
+  default at `${path}.lock`.
+- A second writer for the same tape fails fast with a lock-held error
+  instead of corrupting the stream.
+- `close()` releases the file descriptor and removes the lockfile.
+- Added `lock: false` for callers that already have an external
+  coordinator, plus `lockPath` for custom sidecar placement.
+- Updated TapeStore docs from the old v0 single-writer warning to the new
+  one-writer-per-lock contract.
+
+**Hurdles / notes**
+
+- The lock is intentionally simple and conservative: no stale-lock
+  stealing yet. That can come later with pid/mtime policy, but the first
+  safety win is preventing accidental double writers.
+- The lockfile stores basic metadata (`path`, `pid`, `createdAt`) so a
+  human can inspect it during a messy dev shutdown.
+
+**Tests**
+
+- `tests/tape-store.test.ts` covers second-writer rejection, lock cleanup
+  on close, reopening after release, and the explicit `lock: false`
+  escape hatch.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/tape-store.test.ts` → typecheck clean; 25 pass, 0 fail,
+  45 expect() calls.
+- `env -u FORCE_COLOR bun test tests/` → 396 pass, 0 fail,
+  106 snapshots, 35 714 expect() calls.
+- `bun run build` → build complete; 44 source files, 10 JS artefacts,
+  36 declaration files rewritten.
 
 ---
 

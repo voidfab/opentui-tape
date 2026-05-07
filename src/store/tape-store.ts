@@ -1,6 +1,7 @@
-import { appendFile, rename, writeFile, stat, mkdir } from "node:fs/promises"
+import { appendFile, rename, writeFile, stat, mkdir, open as openFile, unlink } from "node:fs/promises"
 import { existsSync } from "node:fs"
 import { dirname } from "node:path"
+import type { FileHandle } from "node:fs/promises"
 import type { Tick } from "../types.ts"
 import { encodeTicksJsonl, readTicksJsonl } from "../replay/jsonl.ts"
 
@@ -34,6 +35,14 @@ export interface TapeStoreOptions {
    * false to fail fast on a typo'd path.
    */
   readonly createDirs?: boolean
+  /**
+   * Acquire an exclusive sidecar lock while the store is open. Default
+   * true. Set false only when an external coordinator already guarantees
+   * single-writer access.
+   */
+  readonly lock?: boolean
+  /** Optional lockfile path. Defaults to `${path}.lock`. */
+  readonly lockPath?: string
 }
 
 /**
@@ -44,9 +53,9 @@ export interface TapeStoreOptions {
  * replay later through `iter()` (or `loadTicksJsonl(path)` for the
  * eager case).
  *
- * Concurrency model — v0 is **single-writer**. Two `TapeStore` instances
- * pointing at the same path will interleave writes and corrupt the file.
- * v1 will add a lockfile-based exclusion. Multiple readers are fine
+ * Concurrency model — one writer per tape. `open()` acquires a sidecar
+ * lockfile by default; a second writer pointed at the same path fails
+ * fast instead of interleaving JSONL writes. Multiple readers are fine
  * (they just open the file fresh on each `iter`); a reader and a
  * concurrently-writing producer is also fine because writes are
  * append-only and JSONL line-boundaries are sync points.
@@ -60,6 +69,8 @@ export interface TapeStoreOptions {
  */
 export class TapeStore {
   private readonly path: string
+  private readonly lockPath: string | null
+  private readonly lockHandle: FileHandle | null
   private readonly maxCount: number | undefined
   private readonly flushIntervalMs: number
   private readonly flushThreshold: number
@@ -69,8 +80,10 @@ export class TapeStore {
   private inflight: Promise<void> | null
   private closed: boolean
 
-  private constructor(path: string, options: TapeStoreOptions) {
+  private constructor(path: string, options: TapeStoreOptions, lock: AcquiredLock | null) {
     this.path = path
+    this.lockPath = lock?.path ?? null
+    this.lockHandle = lock?.handle ?? null
     this.maxCount = options.maxCount
     this.flushIntervalMs = options.flushIntervalMs ?? 250
     this.flushThreshold = Math.max(1, options.flushThreshold ?? 1000)
@@ -89,10 +102,16 @@ export class TapeStore {
     if ((options.createDirs ?? true) && !existsSync(dirname(path))) {
       await mkdir(dirname(path), { recursive: true })
     }
-    if (!existsSync(path)) {
-      await writeFile(path, "")
+    const lock = options.lock === false ? null : await acquireLock(options.lockPath ?? `${path}.lock`, path)
+    try {
+      if (!existsSync(path)) {
+        await writeFile(path, "")
+      }
+      return new TapeStore(path, options, lock)
+    } catch (err) {
+      await releaseLock(lock)
+      throw err
     }
-    return new TapeStore(path, options)
   }
 
   /** The on-disk path. Read-only. */
@@ -209,6 +228,9 @@ export class TapeStore {
     }
     await this.flush()
     if (this.maxCount !== undefined) await this.trim()
+    await releaseLock(this.lockPath === null || this.lockHandle === null
+      ? null
+      : { path: this.lockPath, handle: this.lockHandle })
     this.closed = true
   }
 
@@ -272,4 +294,42 @@ export class TapeStore {
   private assertOpen(): void {
     if (this.closed) throw new Error(`TapeStore at ${this.path} is closed`)
   }
+}
+
+interface AcquiredLock {
+  readonly path: string
+  readonly handle: FileHandle
+}
+
+async function acquireLock(lockPath: string, tapePath: string): Promise<AcquiredLock> {
+  try {
+    const handle = await openFile(lockPath, "wx")
+    await handle.writeFile(JSON.stringify({
+      path: tapePath,
+      pid: process.pid,
+      createdAt: new Date().toISOString(),
+    }) + "\n")
+    return { path: lockPath, handle }
+  } catch (err) {
+    if (isAlreadyExistsError(err)) {
+      throw new Error(`TapeStore lock already held for ${tapePath}: ${lockPath}`)
+    }
+    throw err
+  }
+}
+
+async function releaseLock(lock: AcquiredLock | null): Promise<void> {
+  if (lock === null) return
+  await lock.handle.close()
+  try {
+    await unlink(lock.path)
+  } catch {
+    // Closing should remain idempotent if an external cleanup already
+    // removed the lockfile after we released the descriptor.
+  }
+}
+
+function isAlreadyExistsError(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "code" in err &&
+    (err as { code?: unknown }).code === "EEXIST"
 }

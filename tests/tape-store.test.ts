@@ -63,6 +63,32 @@ describe("TapeStore — open / close lifecycle", () => {
     await store.close()
     expect(() => store.write({ symbol: "X", ts: 0, price: 100 })).toThrow()
   })
+
+  test("exclusive lock rejects a second writer until close releases it", async () => {
+    const path = tmpPath("exclusive-lock")
+    const writer = await TapeStore.open(path, { flushIntervalMs: 0 })
+    expect(existsSync(`${path}.lock`)).toBe(true)
+
+    await expect(TapeStore.open(path, { flushIntervalMs: 0 })).rejects.toThrow(/lock already held/)
+
+    await writer.close()
+    expect(existsSync(`${path}.lock`)).toBe(false)
+
+    const reopened = await TapeStore.open(path, { flushIntervalMs: 0 })
+    await reopened.close()
+  })
+
+  test("lock can be disabled for externally coordinated writers", async () => {
+    const path = tmpPath("lock-disabled")
+    const a = await TapeStore.open(path, { flushIntervalMs: 0, lock: false })
+    const b = await TapeStore.open(path, { flushIntervalMs: 0, lock: false })
+    a.write({ symbol: "X", ts: 1, price: 100 })
+    b.write({ symbol: "X", ts: 2, price: 101 })
+    await a.close()
+    await b.close()
+    expect(existsSync(`${path}.lock`)).toBe(false)
+    expect((await loadTicksJsonl(path)).map(t => t.ts).sort()).toEqual([1, 2])
+  })
 })
 
 describe("TapeStore — round-trip durability", () => {
