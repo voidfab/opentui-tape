@@ -1,0 +1,20 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`demo composite layout candle + sparkline share width, depth ladder is right-aligned 1`] = `
+"
+                            █████████▌  
+                       ││   ██████      
+                      │██   ███▌        
+                     ││██│  ████▊       
+                     ███▀█│ ████████▌   
+                     █││ ██ ████████████
+                     █ │ ││             
+                     █   ││             
+                     ▀    │             
+                                        
+                  ▂   ▄   ▂             
+                ▆ █▄  █▆ ▄█             
+               ▄████▂▄█████             
+               ████████████             
+"
+`;

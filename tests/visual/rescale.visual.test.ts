@@ -40,7 +40,9 @@ async function renderTwiceAndCapture<T>(
   await renderOnce()       // frame 2: after mutation; fillRect must clear stale cells
   const frame = captureCharFrame()
   renderer.destroy()
-  return frame
+  // Match the leading-newline format used by `renderToFrame` so the
+  // two frames produced by this test align byte-for-byte.
+  return "\n" + frame
 }
 
 describe("Rescale / data churn — no stale ink", () => {

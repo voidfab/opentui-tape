@@ -1,0 +1,55 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Candle visual flat doji series renders a horizontal line 1`] = `
+"
+                    
+                    
+                    
+                    
+            ────────
+                    
+                    
+                    
+"
+`;
+
+exports[`Candle visual bull and bear bars render with distinct geometry 1`] = `
+"
+            
+            
+         │  
+         █▄ 
+         ██ 
+         ██▄
+         █▀█
+         ▀ │
+            
+            
+"
+`;
+
+exports[`Candle visual sub-cell wick precision — long wicks at boundaries 1`] = `
+"
+        │ 
+        │ 
+        ││
+        ││
+        ││
+        ──
+        ││
+        ││
+        │ 
+        │ 
+"
+`;
+
+exports[`Candle visual bars are right-anchored when fewer bars than columns 1`] = `
+"
+        
+        
+       ▄
+       │
+        
+        
+"
+`;

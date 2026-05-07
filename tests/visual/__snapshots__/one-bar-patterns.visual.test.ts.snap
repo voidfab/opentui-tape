@@ -1,0 +1,193 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Doji family doji — small body, modest wicks both sides 1`] = `
+"
+     
+     
+     
+     
+    │
+    ─
+    │
+     
+     
+     
+     
+"
+`;
+
+exports[`Doji family long-legged doji — open == close, very long wicks both sides 1`] = `
+"
+     
+    │
+    │
+    │
+    │
+    ─
+    │
+    │
+    │
+    │
+     
+"
+`;
+
+exports[`Doji family gravestone doji — open == close == low, body at BOTTOM, long wick UP 1`] = `
+"
+     
+    │
+    │
+    │
+    │
+    │
+    │
+    │
+    ─
+     
+     
+"
+`;
+
+exports[`Doji family dragonfly doji — open == close == high, body at TOP, long wick DOWN 1`] = `
+"
+     
+    ─
+    │
+    │
+    │
+    │
+    │
+    │
+    │
+     
+     
+"
+`;
+
+exports[`Marubozu bullish marubozu — open == low, close == high (no wicks, full bull body) 1`] = `
+"
+     
+    ▄
+    █
+    █
+    █
+    █
+    █
+    █
+    ▀
+     
+     
+"
+`;
+
+exports[`Marubozu bearish marubozu — open == high, close == low (no wicks, full bear body) 1`] = `
+"
+     
+    ▄
+    █
+    █
+    █
+    █
+    █
+    █
+    ▀
+     
+     
+"
+`;
+
+exports[`Hammer-shape (small body at TOP, long lower wick) hammer — small bull body at top, long lower wick 1`] = `
+"
+     
+     
+    ▄
+    █
+    │
+    │
+    │
+    │
+    │
+    │
+     
+"
+`;
+
+exports[`Hammer-shape (small body at TOP, long lower wick) hanging man — small bear body at top, long lower wick (same silhouette as hammer) 1`] = `
+"
+     
+     
+    │
+    █
+    │
+    │
+    │
+    │
+    │
+    │
+     
+"
+`;
+
+exports[`Inverted-hammer-shape (small body at BOTTOM, long upper wick) inverted hammer — small bull body at bottom, long upper wick 1`] = `
+"
+     
+    │
+    │
+    │
+    │
+    │
+    │
+    █
+    ▀
+     
+     
+"
+`;
+
+exports[`Inverted-hammer-shape (small body at BOTTOM, long upper wick) shooting star — small bear body at bottom, long upper wick 1`] = `
+"
+     
+    │
+    │
+    │
+    │
+    │
+    █
+    ▀
+     
+     
+     
+"
+`;
+
+exports[`Spinning Top — small body, wicks both sides bullish spinning top — small bull body with wicks both sides 1`] = `
+"
+     
+     
+    │
+    │
+    █
+    █
+    │
+    │
+    │
+     
+     
+"
+`;
+
+exports[`Spinning Top — small body, wicks both sides bearish spinning top — small bear body with wicks both sides 1`] = `
+"
+     
+     
+    │
+    │
+    █
+    █
+    │
+    │
+    │
+     
+     
+"
+`;

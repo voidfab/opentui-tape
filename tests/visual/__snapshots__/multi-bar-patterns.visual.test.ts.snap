@@ -1,0 +1,441 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Engulfing (two-bar) bullish engulfing — bear, then larger bull engulfing the body (B.open == A.close) 1`] = `
+"
+  │
+  │
+  █
+  █
+  █
+  █
+  █
+│ █
+█ █
+█ █
+█ █
+█ █
+█ █
+█ █
+▀ ▀
+"
+`;
+
+exports[`Engulfing (two-bar) bearish engulfing — bull, then larger bear engulfing the body (B.open == A.close) 1`] = `
+"
+│  
+│  
+█ █
+█ █
+█ █
+█ █
+█ █
+▀ █
+  █
+  █
+  █
+  █
+  █
+  │
+  │
+"
+`;
+
+exports[`Harami (two-bar) bullish harami — long bear, then small bull inside (B.open == A.close) 1`] = `
+"
+│  
+█  
+█  
+█  
+█  
+█  
+█  
+█  
+█  
+█ ▄
+█ █
+█ █
+█ █
+│ │
+│  
+"
+`;
+
+exports[`Harami (two-bar) bearish harami — long bull, then small bear inside (B.open == A.close) 1`] = `
+"
+│  
+█ ▄
+█ █
+█ █
+█ ▀
+█  
+█  
+█  
+█  
+█  
+█  
+█  
+█  
+│  
+│  
+"
+`;
+
+exports[`Piercing Line / Dark Cloud Cover (two-bar) piercing line — long bear, then bull gapping below low and closing past A's midpoint 1`] = `
+"
+│  
+█  
+█  
+█  
+█ │
+█ █
+█ █
+█ █
+█ █
+█ █
+█ █
+█ █
+│ █
+  █
+  │
+"
+`;
+
+exports[`Piercing Line / Dark Cloud Cover (two-bar) dark cloud cover — long bull, then bear gapping above high and closing below A's midpoint 1`] = `
+"
+  │
+  █
+  █
+▄ █
+█ █
+█ █
+█ █
+█ █
+█ █
+█ ▀
+█  
+█  
+█  
+█  
+│  
+"
+`;
+
+exports[`Three Soldiers / Three Crows (three-bar) three white soldiers — three stair-stepped bull bars (B.open == A.close, C.open == B.close) 1`] = `
+"
+    ▄
+    █
+    █
+    █
+    █
+  ▄ ▀
+  █  
+  █  
+  █  
+▄ ▀  
+█    
+█    
+█    
+█    
+▀    
+"
+`;
+
+exports[`Three Soldiers / Three Crows (three-bar) three black crows — three stair-stepped bear bars (B.open == A.close, C.open == B.close) 1`] = `
+"
+▄    
+█    
+█    
+█    
+█    
+▀ ▄  
+  █  
+  █  
+  █  
+  ▀ ▄
+    █
+    █
+    █
+    █
+    ▀
+"
+`;
+
+exports[`Morning Star / Evening Star (three-bar) morning star — long bear, small star gapping down, long bull closing into bear body 1`] = `
+"
+│    
+█    
+█    
+█    
+█   ▄
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   ▀
+▀ ▄  
+  █  
+  │  
+"
+`;
+
+exports[`Morning Star / Evening Star (three-bar) evening star — long bull, small star gapping up, long bear closing into bull body 1`] = `
+"
+  │  
+  ▀  
+│    
+█   ▄
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   │
+█    
+█    
+█    
+│    
+"
+`;
+
+exports[`Kicker (two-bar) bullish kicker — long bear, then long bull opening at or above A.open (gap up) 1`] = `
+"
+  ▄
+  █
+  █
+  ▀
+   
+   
+▄  
+█  
+█  
+█  
+█  
+█  
+█  
+█  
+▀  
+"
+`;
+
+exports[`Kicker (two-bar) bearish kicker — long bull, then long bear opening at or below A.open (gap down) 1`] = `
+"
+▄  
+█  
+█  
+█  
+█  
+█  
+█  
+█  
+▀  
+   
+   
+  ▄
+  █
+  █
+  ▀
+"
+`;
+
+exports[`Tweezer (two-bar) tweezer top — bull then bear, matching highs (B.open == A.close) 1`] = `
+"
+│ │
+█ █
+█ █
+█ █
+█ █
+█ █
+█ █
+█ ▀
+█  
+█  
+█  
+█  
+█  
+█  
+▀  
+"
+`;
+
+exports[`Tweezer (two-bar) tweezer bottom — bear then bull, matching lows (B.open == A.close) 1`] = `
+"
+│  
+│  
+│  
+█  
+█  
+█  
+█ ▄
+█ █
+█ █
+█ █
+█ █
+█ █
+█ █
+█ █
+│ │
+"
+`;
+
+exports[`Morning / Evening Doji Star (three-bar) morning doji star — long bear, doji middle gapping down, long bull closing into bear body 1`] = `
+"
+│    
+█    
+█    
+█   │
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+│ ─ │
+  │  
+"
+`;
+
+exports[`Morning / Evening Doji Star (three-bar) evening doji star — long bull, doji middle gapping up, long bear closing into bull body 1`] = `
+"
+  │  
+  ─  
+│   ▄
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   ▀
+█    
+█    
+█    
+█    
+│    
+"
+`;
+
+exports[`Abandoned Baby (three-bar) bullish abandoned baby — doji's full range gaps below A's range AND below C's range 1`] = `
+"
+│    
+█    
+█    
+█   ▄
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+│   │
+     
+  ─  
+  │  
+"
+`;
+
+exports[`Abandoned Baby (three-bar) bearish abandoned baby — doji's full range gaps above A's range AND above C's range 1`] = `
+"
+  │  
+  ─  
+│   │
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   ▀
+█    
+█    
+█    
+█    
+│    
+"
+`;
+
+exports[`Three Inside Up / Down (three-bar, confirmed harami) three inside up — bullish-harami + bull confirming (B.open == A.close, C.open == B.close) 1`] = `
+"
+    │
+    █
+▄   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█ ▄ ▀
+█ █  
+█ █  
+│ │  
+│    
+"
+`;
+
+exports[`Three Inside Up / Down (three-bar, confirmed harami) three inside down — bearish-harami + bear confirming (B.open == A.close, C.open == B.close) 1`] = `
+"
+│    
+█ ▄  
+█ █  
+█ █  
+█ ▀ ▄
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+█   █
+│   █
+│   │
+"
+`;
+
+exports[`Three Outside Up / Down (three-bar, confirmed engulfing) three outside up — bullish-engulfing + bull confirming (B.open == A.close, C.open == B.close) 1`] = `
+"
+    │
+    █
+    █
+    █
+    █
+  │ █
+  █ ▀
+  █  
+  █  
+  █  
+▄ █  
+█ █  
+█ █  
+█ █  
+▀ ▀  
+"
+`;
+
+exports[`Three Outside Up / Down (three-bar, confirmed engulfing) three outside down — bearish-engulfing + bear confirming (B.open == A.close, C.open == B.close) 1`] = `
+"
+│    
+█ ▄  
+█ █  
+█ █  
+▀ █  
+  █  
+  █  
+  █ ▄
+  │ █
+    █
+    █
+    █
+    █
+    █
+    │
+"
+`;

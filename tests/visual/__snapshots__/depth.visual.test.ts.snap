@@ -1,0 +1,29 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`DepthLadder visual split book — asks above, bids below 1`] = `
+"
+█████████████████▎  
+███████████▌        
+█████▊              
+████████▌           
+██████████████▎     
+████████████████████
+"
+`;
+
+exports[`DepthLadder visual fractional bar lengths produce eighth-block edges 1`] = `
+"
+█         
+██▌       
+█████     
+███████▌  
+"
+`;
+
+exports[`DepthLadder visual auto-derived maxSize scales to largest level 1`] = `
+"
+████████
+████    
+██      
+"
+`;

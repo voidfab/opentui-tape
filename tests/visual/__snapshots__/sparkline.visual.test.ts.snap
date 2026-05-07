@@ -1,0 +1,27 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Sparkline visual ascending ramp resolves through eighth-blocks 1`] = `
+"
+                ▂▄▆█
+            ▂▄▆▆████
+        ▂▄▄▆████████
+     ▂▄▆████████████
+"
+`;
+
+exports[`Sparkline visual flat series at midpoint 1`] = `
+"
+          
+          
+  ████████
+  ████████
+"
+`;
+
+exports[`Sparkline visual right-anchored when fewer points than columns 1`] = `
+"
+           ▆
+          ▄█
+         ▂██
+"
+`;

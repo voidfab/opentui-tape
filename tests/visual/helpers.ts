@@ -39,5 +39,10 @@ export async function renderToFrame(
   await renderOnce()
   const frame = captureCharFrame()
   renderer.destroy()
-  return frame
+  // Prepend a newline so that, in the serialized snapshot, the first
+  // rendered row sits on its own line beneath the opening backtick/
+  // quote rather than being indented by one column. This makes
+  // every row in the snapshot left-aligned at the same visual column,
+  // which matters for eyeballing transitions between bars.
+  return "\n" + frame
 }
