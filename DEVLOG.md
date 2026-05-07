@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Demo timeframe control: rebuild candles when interval changes
-2. OptionChain polish: call/put split, cursor, Greeks tooltip
-3. tape-store polish: stale-lock recovery + index compaction
-4. Replay seek: stream book snapshots instead of full sidecar load
-5. Recording polish: portable relative paths inside manifests
+1. OptionChain polish: call/put split, cursor, Greeks tooltip
+2. tape-store polish: stale-lock recovery + index compaction
+3. Replay seek: stream book snapshots instead of full sidecar load
+4. Recording polish: portable relative paths inside manifests
+5. Demo navigation: quick-load newest recording session
 
 ## Recent (≤5)
 
+- CP38: True demo timeframe rebuild via tick→OHLC aggregation
 - CP37: Recording session folders + directory replay target
 - CP36: OrderBook crossed-book guardrails and warning separator
 - CP35: Replay consumes recorded `.book.jsonl` via manifest
 - CP34: Replay target validation + `.tape.json` recording manifest
-- CP33: OrderBook snapshot JSONL + demo sibling book recording
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,58 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 38 — True timeframe rebuilds
+
+**Trigger**
+
+The `[i]` interval control changed only the future roll boundary. Existing
+candles stayed in their old buckets, which made the label read like a
+timeframe control while the chart behaved like a future-only bar-width
+toggle.
+
+**What landed**
+
+- Added public `aggregateTicksToBars(...)` for deterministic tick→OHLCV
+  aggregation by interval bucket.
+- Desk now keeps a bounded recent raw-tick window and rebuilds the visible
+  candle, volume, x-axis, info bar, y-axis, live-price marker, and pattern
+  overlay when `[i]` changes.
+- Replay now supports `[i]` too. It rebuilds from `ticks.slice(0, cursor)`,
+  so the already-played section of a recording changes timeframe in place.
+- Replay title/help now show the active bar interval.
+- Existing live streaming still uses `Candle.onTick(...)` on the hot path;
+  aggregation is used when a full timeframe rebuild is requested.
+
+**Hurdles / notes**
+
+- Desk history is bounded at 20 000 ticks to avoid unbounded memory at high
+  target TPS. That is enough for interactive demo review, but a production
+  app should pair this with a tape-store-backed historical window.
+- The new aggregation helper accepts out-of-order buckets and sorts output
+  bars by timestamp, while preserving input order for open/close inside a
+  bucket.
+
+**Tests**
+
+- `tests/tick-aggregation.test.ts` covers OHLCV aggregation, interval
+  rebuild shape changes, sorted bucket output, and invalid data handling.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/tick-aggregation.test.ts` → typecheck clean; 4 pass, 0 fail,
+  6 expect() calls.
+- Smoke: `demos/desk.ts` and `demos/replay.ts /tmp/opentui-tape-cp37-session
+  --speed=4` both ran to the expected 2-second timeout exit 124 with no
+  error log.
+- `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 418 pass, 0 fail, 107 snapshots,
+  35 765 expect() calls.
+- `bun run build` → build complete; 46 source files, 10 JS artefacts,
+  38 declaration files rewritten.
 
 ---
 

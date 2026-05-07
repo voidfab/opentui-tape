@@ -27,3 +27,7 @@ export {
   encodeBookSnapshotsJsonl, decodeBookSnapshotsJsonl,
   readBookSnapshotsJsonl, loadBookSnapshotsJsonl,
 } from "./book-jsonl.ts"
+export {
+  aggregateTicksToBars,
+  type AggregateTicksOptions,
+} from "./aggregate.ts"

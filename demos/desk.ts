@@ -92,6 +92,7 @@ process.on("uncaughtException", (err) => { logFatal("uncaughtException", err); p
 process.on("unhandledRejection", (err) => { logFatal("unhandledRejection", err); process.exit(1) })
 import {
   captureFrame, renderFrameToPng,
+  aggregateTicksToBars,
   classify,
   syntheticTicks, syntheticBookEvolver,
   TapeStore,
@@ -103,6 +104,7 @@ import type {
 } from "../src/index.ts"
 
 const INTERVALS_MS = [250, 500, 1000] as const
+const MAX_REBUILD_TICKS = 20_000
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -199,6 +201,7 @@ book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
 let t = Date.now()
 let currentBar = bucketOf(t)
 let lastTradePrice: number | null = null
+let recentTicks: Tick[] = []
 
 let tickStream: Iterator<Tick>
 let bookEvolver: SyntheticBookEvolver
@@ -221,6 +224,51 @@ rebuildStream()
 
 function bucketOf(ts: number): number {
   return Math.floor(ts / INTERVALS_MS[intervalIdx]!) * INTERVALS_MS[intervalIdx]!
+}
+
+function rememberTick(tick: Tick): void {
+  recentTicks.push(tick)
+  if (recentTicks.length > MAX_REBUILD_TICKS) {
+    recentTicks = recentTicks.slice(recentTicks.length - MAX_REBUILD_TICKS)
+  }
+}
+
+function syncDerivedBars(lastPrice: number | null): void {
+  const liveScale = candle.getScale()
+  if (liveScale !== null) {
+    yAxis.setScale(liveScale)
+    livePriceLine.setMarker(lastPrice, liveScale)
+  }
+  const liveBars = candle.getBars()
+  infoBar.setBars(liveBars)
+  xAxis.setBars(liveBars)
+  volume.setBars(liveBars)
+}
+
+function rebuildBarsForInterval(): void {
+  const interval = INTERVALS_MS[intervalIdx]!
+  candle.setBarInterval(interval)
+  xAxis.setBarInterval(interval)
+  if (recentTicks.length === 0) {
+    currentBar = bucketOf(t)
+    refreshLabels()
+    return
+  }
+
+  const rebuilt = aggregateTicksToBars(recentTicks, { barIntervalMs: interval })
+  candle.setBars(rebuilt)
+  currentBar = bucketOf(recentTicks[recentTicks.length - 1]!.ts)
+
+  const finalized = rebuilt.slice(0, -1)
+  annotation.setBars(finalized)
+  if (finalized.length >= 1) {
+    const matches = classify(finalized)
+    lastPattern = matches.length > 0 ? matches[0]! : null
+  } else {
+    lastPattern = null
+  }
+  syncDerivedBars(recentTicks[recentTicks.length - 1]!.price)
+  refreshLabels()
 }
 
 function nextTick(): Tick {
@@ -372,6 +420,7 @@ function retimeTickStream(): void {
 function runTick(): void {
   if (!alive || paused) return
   const tick = nextTick()
+  rememberTick(tick)
   lastTickTs = tick.ts
   const bucket = bucketOf(tick.ts)
 
@@ -398,21 +447,7 @@ function runTick(): void {
     annotation.setBars(finalized)
   }
   candle.onTick(tick)
-  // Keep the y-axis labels honest with whatever scale the candle is
-  // rendering this frame. Without this the axis numbers drift away
-  // from the bars as a new local high or low arrives.
-  const liveScale = candle.getScale()
-  if (liveScale !== null) {
-    yAxis.setScale(liveScale)
-    livePriceLine.setMarker(tick.price, liveScale)
-  }
-  // Refresh the info bar, x-axis, and volume pane from the live bar
-  // series. All three are derived views of the same series; sharing
-  // here keeps them frame-coherent.
-  const liveBars = candle.getBars()
-  infoBar.setBars(liveBars)
-  xAxis.setBars(liveBars)
-  volume.setBars(liveBars)
+  syncDerivedBars(tick.price)
   const liveBook = bookEvolver.next(tick.price)
   book.setBook(liveBook)
   recordBookSnapshot({
@@ -499,6 +534,7 @@ function resetPanels(): void {
   tradeTape.clear()
   lastTradePrice = null
   lastTickTs = t
+  recentTicks = []
   lastPattern = null
 }
 
@@ -517,10 +553,7 @@ renderer.keyInput.on("keypress", (event) => {
 
     case "i":
       intervalIdx = (intervalIdx + 1) % INTERVALS_MS.length
-      candle.setBarInterval(INTERVALS_MS[intervalIdx]!)
-      xAxis.setBarInterval(INTERVALS_MS[intervalIdx]!)
-      currentBar = bucketOf(t)
-      refreshLabels()
+      rebuildBarsForInterval()
       return
 
     case "r":

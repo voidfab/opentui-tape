@@ -98,6 +98,7 @@ export {
   writeBookSnapshotsJsonl, appendBookSnapshotsJsonl,
   encodeBookSnapshotsJsonl, decodeBookSnapshotsJsonl,
   readBookSnapshotsJsonl, loadBookSnapshotsJsonl,
+  aggregateTicksToBars, type AggregateTicksOptions,
 } from "./replay/index.ts"
 
 // ─── tape-store v0 — durable append-only persistence ────────────────────────

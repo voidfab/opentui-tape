@@ -55,6 +55,7 @@ import {
 } from "./replay-files.ts"
 import {
   captureFrame, renderFrameToPng,
+  aggregateTicksToBars,
   classify,
   syntheticBookEvolver,
   loadBookSnapshotsJsonl,
@@ -64,6 +65,8 @@ import {
 import type {
   Tick, CandleStyle, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
+
+const REPLAY_INTERVALS_MS = [250, BAR_INTERVAL_MS, 1000] as const
 
 // ─── Error fallback (matches desk.ts) ──────────────────────────────────────
 const ERR_LOG = process.env["TAPE_ERROR_LOG"] ?? "/tmp/opentui-tape-replay.err"
@@ -167,6 +170,7 @@ let lastPattern: PatternMatch | null = null
 let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
+let intervalIdx = 1
 let bookCursor = 0
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
@@ -175,7 +179,7 @@ const renderer = await createCliRenderer({ exitOnCtrlC: true })
 
 const layout = createDemoLayout(renderer, {
   symbol: ticks[0]!.symbol,
-  barIntervalMs: BAR_INTERVAL_MS,
+  barIntervalMs: REPLAY_INTERVALS_MS[intervalIdx]!,
   perfMaxEvents: 8_000,
 })
 const {
@@ -211,14 +215,15 @@ function refreshLabels(): void {
   const progress = `${cursor}/${ticks.length}`
   const fileTag = basename(replayTarget.manifestPath ?? replayTarget.tickPath)
   const bookBadge = recordedBooks.length > 0 ? ` · books=${recordedBooks.length}` : ""
+  const interval = REPLAY_INTERVALS_MS[intervalIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · ${interval}ms bars · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title
-  help.content = "q quit · t theme · b box · p pause · < > speed · f fps · d depth · g group · r restart · s save"
+  help.content = "q quit · t theme · b box · i interval · p pause · < > speed · f fps · d depth · g group · r restart · s save"
   help.fg = t.help
 }
 
@@ -251,7 +256,42 @@ let lastTradePrice: number | null = null
 let currentBar = bucketOf(ticks[0]!.ts)
 
 function bucketOf(ts: number): number {
-  return Math.floor(ts / BAR_INTERVAL_MS) * BAR_INTERVAL_MS
+  const interval = REPLAY_INTERVALS_MS[intervalIdx]!
+  return Math.floor(ts / interval) * interval
+}
+
+function syncDerivedBars(lastPrice: number | null): void {
+  const liveScale = candle.getScale()
+  if (liveScale !== null) {
+    yAxis.setScale(liveScale)
+    livePriceLine.setMarker(lastPrice, liveScale)
+  }
+  const liveBars = candle.getBars()
+  infoBar.setBars(liveBars)
+  xAxis.setBars(liveBars)
+  volume.setBars(liveBars)
+}
+
+function rebuildBarsForInterval(): void {
+  const interval = REPLAY_INTERVALS_MS[intervalIdx]!
+  candle.setBarInterval(interval)
+  xAxis.setBarInterval(interval)
+
+  const played = ticks.slice(0, cursor)
+  const rebuilt = aggregateTicksToBars(played, { barIntervalMs: interval })
+  candle.setBars(rebuilt)
+  currentBar = played.length === 0 ? bucketOf(ticks[0]!.ts) : bucketOf(played[played.length - 1]!.ts)
+
+  const finalized = rebuilt.slice(0, -1)
+  annotation.setBars(finalized)
+  if (finalized.length >= 1) {
+    const matches = classify(finalized)
+    lastPattern = matches.length > 0 ? matches[0]! : null
+  } else {
+    lastPattern = null
+  }
+  syncDerivedBars(played.length === 0 ? null : played[played.length - 1]!.price)
+  refreshLabels()
 }
 
 function shutdown(exitCode: number): void {
@@ -278,15 +318,7 @@ function applyTick(tick: Tick): void {
     annotation.setBars(finalized)
   }
   candle.onTick(tick)
-  const liveScale = candle.getScale()
-  if (liveScale !== null) {
-    yAxis.setScale(liveScale)
-    livePriceLine.setMarker(tick.price, liveScale)
-  }
-  const liveBars = candle.getBars()
-  infoBar.setBars(liveBars)
-  xAxis.setBars(liveBars)
-  volume.setBars(liveBars)
+  syncDerivedBars(tick.price)
   book.setBook(bookForTick(tick))
 
   const recordedSide = tick.side
@@ -368,6 +400,8 @@ function restartPlayback(): void {
   lastPattern = null
   bookCursor = 0
   candle.setBars([])
+  candle.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
+  xAxis.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
   volume.setBars([])
   annotation.setBars([])
   infoBar.setBars([])
@@ -398,6 +432,10 @@ renderer.keyInput.on("keypress", (event) => {
       candleStyle = candleStyle === "block" ? "box" : "block"
       candle.setStyle(candleStyle)
       refreshLabels()
+      return
+    case "i":
+      intervalIdx = cyclePresetIndex(REPLAY_INTERVALS_MS.length, intervalIdx)
+      rebuildBarsForInterval()
       return
     case "p":
       paused = !paused
