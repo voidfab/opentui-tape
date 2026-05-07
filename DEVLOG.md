@@ -14,10 +14,10 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Depth v2: realistic spread, cumulative view, price grouping
-2. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
-3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
-4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
-5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
+2. Live price overlay: dotted line + right-edge price pill
+3. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
+4. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
+5. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
 
 ## Recent (≤5)
 
@@ -34,6 +34,37 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Planning note — Live price overlay
+
+**Observation**
+
+The candle chart needs an always-current price layer like the reference
+image: a horizontal dotted/dashed guide across the chart at the live price,
+plus a right-edge price label/pill. This is different from the InfoBar: it
+anchors the current price spatially inside the chart.
+
+**Future checkpoint shape**
+
+- Add a reusable renderable/layer, likely `LivePriceLine`, that can be
+  placed over or adjacent to `Candle`.
+- Inputs should be `{ price, scale, width/height }`, with theme controls
+  for line colour, label colour, and background.
+- Render line glyphs with a dotted/dashed style (`·`, `┄`, or spaced
+  `─` depending on charset fit) and right-align a compact formatted price
+  label.
+- Wire it into `desk.ts` and `replay.ts` through the shared demo layout.
+- Add visual snapshots for: in-range price, top/bottom clamp behaviour,
+  narrow width, and hidden/empty state.
+
+**Notes**
+
+- The label should not fight `YAxis`; probably lives in the right gutter or
+  over the chart's final columns only when there is room.
+- This might become a more general `PriceMarker` primitive later, useful
+  for last price, entry price, stop/target, VWAP, or alert levels.
 
 ---
 
