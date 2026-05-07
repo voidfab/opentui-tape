@@ -1,0 +1,21 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Heatmap visual 2x2 grid scales to a 4x2 pane 1`] = `
+"
+░░▒▒
+▓▓██
+"
+`;
+
+exports[`Heatmap visual setGrid replaces values and dimensions 1`] = `
+"
+░▓█
+█▓░
+"
+`;
+
+exports[`Heatmap visual non-finite cells leave background spaces 1`] = `
+"
+░ █
+"
+`;

@@ -24,3 +24,7 @@ export {
   PerfHud, PerfHudRenderable, type PerfHudOptions,
   type PerfHudTheme, defaultPerfHudTheme,
 } from "./PerfHud.ts"
+export {
+  Heatmap, HeatmapRenderable, type HeatmapOptions,
+  defaultHeatmapTheme,
+} from "./Heatmap.ts"

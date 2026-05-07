@@ -20,6 +20,7 @@ export {
   yAxisTicks, autoPrecision, type YAxisTick, type YAxisOptions,
   xAxisTicks, renderXAxisRow, type XAxisTick, type XAxisOptions,
   volumePaneCells, type VolumePaneOptions,
+  heatmapCells, type HeatmapCellsOptions, type HeatmapTheme,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────
@@ -48,6 +49,10 @@ export {
 export {
   Chart, ChartRenderable, type ChartOptions, type ChartTheme,
 } from "./renderables/Chart.ts"
+export {
+  Heatmap, HeatmapRenderable, type HeatmapOptions,
+  defaultHeatmapTheme,
+} from "./renderables/Heatmap.ts"
 export {
   InfoBar, InfoBarRenderable, type InfoBarOptions,
   type InfoBarTheme, defaultInfoBarTheme,

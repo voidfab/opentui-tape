@@ -271,7 +271,7 @@ function Desk() {
 candleCells(bars: OHLC[], scale: Scale, rect: Rect, theme?: CandleTheme): Iterable<CellOp>
 sparkCells(series: number[], rect: Rect, theme?: SparkTheme): Iterable<CellOp>
 depthCells(levels: DepthLevel[], scale: Scale, rect: Rect, theme?: DepthTheme): Iterable<CellOp>
-heatmapCells(grid: Float32Array, w: number, h: number, rect: Rect, palette: Palette): Iterable<CellOp>
+heatmapCells(values, columns, rows, rect, theme, opts?): Iterable<CellOp>
 ```
 
 Each is a generator. `Renderable.renderSelf` consumes the iterable and feeds
@@ -536,8 +536,8 @@ parallel `tape-store/DESIGN.md` (forthcoming).
 ### Phase 3 — Options & heatmaps
 
 - `OptionChain` (strike grid, IV/OI overlay).
-- `Heatmap` (generic grid, palette-driven).
-- `heatmapCells` cell-math reusing glyphfit's palette helpers.
+- `Heatmap` landed as a generic palette-driven grid; build
+  `OptionChain` on top rather than baking option-specific assumptions in.
 - Greeks tooltips (composed via `@opentui/core`'s existing tooltip pattern).
 
 ### Phase 4 — Tables & axes

@@ -8,7 +8,7 @@ ladders, option chains, and ticker tables — with **sub-cell precision** via
 [opentui-glyphfit]: https://github.com/voidfab/opentui-glyphfit
 
 > Status: **0.2.0-alpha**. Candle, Sparkline, DepthLadder, OrderBook,
-> TradeTape, YAxis, XAxis, InfoBar, VolumePane, PatternAnnotated,
+> TradeTape, Heatmap, YAxis, XAxis, InfoBar, VolumePane, PatternAnnotated,
 > PerfHud, plus a composite `Chart` Renderable, a 26-pattern classifier,
 > seeded replay streams, and tape-store persistence. Options and heatmaps
 > land across phases 3–4.
@@ -99,6 +99,7 @@ new PatternAnnotated(ctx, options)   // single-row bias glyph overlay
 new OrderBook(ctx, options)          // mirrored bid/ask depth ladder
 new TradeTape(ctx, options)          // newest-at-top recent prints
 new PerfHud(ctx, options)            // one-row TPS / FPS monitor
+new Heatmap(ctx, options)            // palette-driven numeric grid
 ```
 
 Each accepts standard `RenderableOptions` (width/height/flex/etc.) plus a
@@ -149,6 +150,7 @@ For custom rendering, the underlying generators are exported:
 import {
   candleCells, sparkCells,
   horizontalBarCells, depthLadderCells, volumePaneCells,
+  heatmapCells,
   yAxisTicks, xAxisTicks, renderXAxisRow,
   drawShapeCells, CANDLE, SPARK, DEPTH,
 } from "opentui-tape"
@@ -205,7 +207,7 @@ visual changes.
 | 2   | **shipped** | DepthLadder + DEPTH charset, screenshot capture |
 | 2.5 | **shipped** | Pattern classifier (26 names), PatternAnnotated, YAxis, XAxis, InfoBar, VolumePane, composite `Chart` Renderable |
 | 2.6 | **shipped** | `tape-store` v0, JSONL replay, `OrderBook`, `TradeTape`, `CANDLE_BOX`, `PerfHud` |
-| 3   | next | Heatmap, OptionChain, Greeks display |
+| 3   | next | OptionChain, Greeks display |
 | 4   | planned | TickerTable, Shimmer, Drawer, AXIS charset, React bindings |
 | 5   | planned | Themes, devtools overlay, starter template |
 

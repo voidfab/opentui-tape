@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Heatmap renderable — palette-driven grid for option chains / correlation
-2. Extract demo layout to shared module; desk.ts and replay.ts dedup
+1. Extract demo layout to shared module; desk.ts and replay.ts dedup
+2. OptionChain shell atop Heatmap (strike grid + IV/OI surface)
 3. tape-store v1: lockfile coordination for multi-writer; ts-indexed seek
 4. Record OrderBook stream alongside ticks (multiplexed JSONL or sibling file)
 5. Optional `side` emission in syntheticTicks (drop demo's inference hack)
 
 ## Recent (≤5)
 
+- CP26: Heatmap cell-math + renderable for palette-driven grids
 - CP25: Demo controls for target TPS + FPS warning threshold
 - CP24: PerfMonitor + PerfHud wired into live/replay demos
 - CP23: replay.ts demo + record/replay render-equivalence integration test
 - CP22: Demo `c` hotkey records ticks via TapeStore + flashTitle helper
-- CP21: tape-store v0 — durable append-only TapeStore + 19 tests
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,67 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 26 — Heatmap renderable
+
+**Trigger**
+
+The next top-level item after demo perf controls was a generic Heatmap:
+the reusable grid primitive needed before an option-chain surface. Keeping
+it generic first should let correlation matrices, volatility buckets, and
+future options panels share one small rendering path.
+
+**What landed**
+
+- `src/cell-math/heatmap.ts` — `heatmapCells(...)` maps a flat
+  row-major numeric grid into terminal cells with nearest-neighbour
+  scaling. Missing and non-finite values emit nothing, so the renderable's
+  background shows through.
+- `HeatmapTheme` exposes `{ palette, bg }`; finite bounds are derived from
+  the data unless callers provide a valid `{ min, max }` domain.
+- Heat cells emit direct shade codepoints (`░▒▓█`) via `CellOp.cp`, while
+  colour comes from the palette. This keeps silhouettes meaningful in
+  character snapshots and still allows terminal colour ramps.
+- `src/renderables/Heatmap.ts` — `HeatmapRenderable` / `Heatmap` with
+  `setGrid(...)`, `setDomain(...)`, and `setTheme(...)`.
+- Root and barrel exports now include `heatmapCells`, `Heatmap`,
+  `HeatmapRenderable`, `HeatmapOptions`, `HeatmapTheme`, and
+  `defaultHeatmapTheme`.
+- README and DESIGN now list Heatmap as part of the active public surface;
+  Phase 3's next work is OptionChain on top of it rather than Heatmap
+  itself.
+
+**Tests**
+
+- `tests/heatmap-cells.test.ts` — 5 unit tests for one-cell-per-value
+  mapping, scaled sampling, non-finite skips, domain clamping, and invalid
+  rect handling.
+- `tests/visual/heatmap.visual.test.ts` — 3 snapshots covering scaled
+  grids, `setGrid(...)`, and background gaps for non-finite cells.
+
+**Verification**
+
+- Targeted: `bun test tests/heatmap-cells.test.ts
+  tests/visual/heatmap.visual.test.ts` → 8 pass, 0 fail, 3 snapshots,
+  11 expect() calls.
+- `bun test tests/` → 371 pass, 0 fail, 98 snapshots,
+  35 654 expect() calls.
+- `bun run typecheck` → clean.
+- `bun run build` → build complete; 41 source files, 10 JS artefacts,
+  34 declaration files rewritten.
+
+**Hurdles / notes**
+
+- I initially expected midpoint data to pick the second shade, but the
+  rounded four-bucket ramp picks `▓`; tests now document that exactly.
+- The test helper had to copy `CellOp.cp` conditionally because
+  `exactOptionalPropertyTypes` rejects writing `cp: undefined`. Good catch
+  from typecheck, and a useful reminder for future cell-op collectors.
+- This deliberately avoids option-chain semantics. The next layer should
+  decide strike/expiry labels, IV/OI domains, cursor/tooltip behaviour, and
+  whether multiple heat fields share one palette.
 
 ---
 
