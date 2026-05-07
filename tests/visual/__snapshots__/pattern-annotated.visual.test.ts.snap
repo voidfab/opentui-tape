@@ -1,0 +1,77 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`PatternAnnotated — marker row above Candle bullish-engulfing sequence shows ▲ above the engulfing bar 1`] = `
+"
+  ▲
+  │
+  │
+  █
+  █
+  █
+ │█
+ ██
+ ██
+ ██
+ ██
+ ██
+ │█
+  │
+"
+`;
+
+exports[`PatternAnnotated — marker row above Candle bearish-engulfing sequence shows ▼ above the engulfing bar 1`] = `
+"
+  ▼
+  │
+  │
+  █
+  █
+  █
+ │█
+ ██
+ ██
+ ██
+ ██
+ │█
+  █
+  │
+"
+`;
+
+exports[`PatternAnnotated — marker row above Candle long-legged doji shows ◆ (neutral marker) at the rightmost column 1`] = `
+"
+  ◆
+  │
+  │
+  │
+  │
+  │
+  │
+  ─
+  │
+  │
+  │
+  │
+  │
+  │
+"
+`;
+
+exports[`PatternAnnotated — marker row above Candle three-bar morning-star shows ▲ above the third bar 1`] = `
+"
+    ▲
+  │  
+  █  
+  █  
+  █ │
+  █ █
+  █ █
+  █ █
+  █ █
+  █ █
+  █ █
+  ▀ ▀
+   █ 
+   │ 
+"
+`;

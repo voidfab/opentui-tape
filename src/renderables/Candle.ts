@@ -66,6 +66,17 @@ export class CandleRenderable extends Renderable {
     this.requestRender()
   }
 
+  /**
+   * Read-only snapshot of the current bar series, oldest first.
+   * Returned as a defensive copy so callers can safely store / iterate
+   * without observing later mutations from `onTick` / `setBars`.
+   * Use with `classify()` from `opentui-tape/patterns` for live pattern
+   * detection without re-implementing the bar-aggregation in user code.
+   */
+  getBars(): ReadonlyArray<OHLC> {
+    return this.bars.slice()
+  }
+
   /** Reset the bar-roll interval (used by `onTick` to bucket new bars). */
   setBarInterval(barInterval: number): void {
     if (Number.isFinite(barInterval) && barInterval > 0) {
