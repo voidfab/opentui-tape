@@ -5,6 +5,7 @@ import { join } from "node:path"
 import {
   bookPathForTickPath,
   findLatestRecordingSession,
+  listRecordingSessions,
   manifestPathForTickPath,
   ReplayInputError,
   recordingPathsForSessionDir,
@@ -134,6 +135,38 @@ describe("replay file targeting", () => {
     utimesSync(newPaths.manifestPath, new Date("2026-05-07T00:01:00.000Z"), new Date("2026-05-07T00:01:00.000Z"))
 
     expect(findLatestRecordingSession(latestRoot)).toBe(newSession)
+  })
+
+  test("lists recording sessions newest-first with manifest metadata", () => {
+    const listRoot = join(tmpRoot, "list-root")
+    const oldSession = join(listRoot, "tape-old")
+    const newSession = join(listRoot, "tape-new")
+    mkdirSync(oldSession, { recursive: true })
+    mkdirSync(newSession, { recursive: true })
+
+    const oldPaths = recordingPathsForSessionDir(oldSession)
+    const newPaths = recordingPathsForSessionDir(newSession)
+    writeRecordingManifest(oldPaths.manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath: "recording.jsonl",
+      symbol: "OLD",
+    })
+    writeRecordingManifest(newPaths.manifestPath, {
+      createdAt: "2026-05-07T00:01:00.000Z",
+      tickPath: "recording.jsonl",
+      symbol: "NEW",
+    })
+    utimesSync(oldPaths.manifestPath, new Date("2026-05-07T00:00:00.000Z"), new Date("2026-05-07T00:00:00.000Z"))
+    utimesSync(newPaths.manifestPath, new Date("2026-05-07T00:01:00.000Z"), new Date("2026-05-07T00:01:00.000Z"))
+
+    expect(listRecordingSessions(listRoot).map(session => ({
+      sessionDir: session.sessionDir,
+      symbol: session.symbol,
+      tickPath: session.tickPath,
+    }))).toEqual([
+      { sessionDir: newSession, symbol: "NEW", tickPath: newPaths.tickPath },
+      { sessionDir: oldSession, symbol: "OLD", tickPath: oldPaths.tickPath },
+    ])
   })
 
   test("rejects directories without a recording manifest", () => {

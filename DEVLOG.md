@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. OptionChain polish: split-pane per-side summary detail
 4. Recording polish: migrate old flat artefacts into session folders
-5. Demo navigation: recent-session picker
+5. Replay list polish: show duration / tick count metadata
 
 ## Recent (≤5)
 
+- CP43: Replay `--list` shows recent recording sessions
 - CP42: Replay `--latest` loads newest recording session
 - CP41: Portable relative manifest paths for recording sessions
 - CP40: OptionChain split calls/puts demo panes
 - CP39: OptionChain selection marker, Greeks summary, demo
-- CP38: True demo timeframe rebuild via tick→OHLC aggregation
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,52 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 43 — Recent recording session list
+
+**Trigger**
+
+`--latest` covers the fastest replay loop, but reviewers also need a quick
+way to see what sessions exist without browsing `screenshots/` by hand.
+
+**What landed**
+
+- `bun run demos/replay.ts --list` prints the 10 newest recording sessions.
+- The list uses `TAPE_SCREENSHOT_DIR` for alternate capture roots, matching
+  `--latest`.
+- `listRecordingSessions()` exposes structured session metadata for future
+  picker UI work.
+- Recent sessions sort newest-first by manifest mtime with deterministic
+  path tie-breaks.
+
+**Hurdles / notes**
+
+- The output is intentionally plain text: path, optional symbol, createdAt.
+  Duration / tick count would require either reading the tape or persisting
+  richer manifest metadata, so that stayed on the Next queue.
+- Invalid session manifests are ignored during listing rather than making
+  the whole command fail. Explicit replay of an invalid manifest still
+  reports the validation error.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers session listing order and metadata.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 12 pass, 0 fail,
+  18 expect() calls.
+- Smoke: generated old/new temp sessions and ran
+  `TAPE_SCREENSHOT_DIR=/tmp/opentui-tape-cp43-list bun run
+  demos/replay.ts --list` → newest session printed first.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 426 pass, 0 fail, 109 snapshots,
+  35 777 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

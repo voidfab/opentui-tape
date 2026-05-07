@@ -30,6 +30,14 @@ export interface RecordingSessionPaths {
   readonly tsIndexPath: string
 }
 
+export interface RecordingSessionInfo extends ReplayTarget {
+  readonly sessionDir: string
+  readonly manifestPath: string
+  readonly createdAt: string
+  readonly mtimeMs: number
+  readonly symbol?: string
+}
+
 export class ReplayInputError extends Error {
   constructor(message: string) {
     super(message)
@@ -65,35 +73,30 @@ export function recordingPathsForSessionDir(sessionDir: string): RecordingSessio
 }
 
 export function findLatestRecordingSession(rootDir: string): string | null {
-  if (existsSync(recordingPathsForSessionDir(rootDir).manifestPath)) {
-    return rootDir
-  }
+  return listRecordingSessions(rootDir)[0]?.sessionDir ?? null
+}
 
+export function listRecordingSessions(rootDir: string): RecordingSessionInfo[] {
+  const rootSession = recordingSessionInfo(rootDir)
+  if (rootSession !== null) return [rootSession]
+
+  const sessions: RecordingSessionInfo[] = []
   let entries: Dirent[]
   try {
     entries = readdirSync(rootDir, { withFileTypes: true })
   } catch {
-    return null
+    return sessions
   }
 
-  let latest: { path: string, mtimeMs: number } | null = null
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const path = join(rootDir, entry.name)
-    const manifestPath = recordingPathsForSessionDir(path).manifestPath
-    if (!existsSync(manifestPath)) continue
-
-    const mtimeMs = mtimeFor(manifestPath) ?? mtimeFor(path) ?? 0
-    if (
-      latest === null ||
-      mtimeMs > latest.mtimeMs ||
-      (mtimeMs === latest.mtimeMs && path > latest.path)
-    ) {
-      latest = { path, mtimeMs }
-    }
+    const session = recordingSessionInfo(path)
+    if (session !== null) sessions.push(session)
   }
 
-  return latest?.path ?? null
+  sessions.sort((a, b) => b.mtimeMs - a.mtimeMs || b.sessionDir.localeCompare(a.sessionDir))
+  return sessions
 }
 
 export function writeRecordingManifest(
@@ -176,6 +179,16 @@ export function validateReplayBookSnapshots(snapshots: ReadonlyArray<unknown>, p
 }
 
 function readReplayManifest(path: string): ReplayTarget {
+  const parsed = readRecordingManifest(path)
+  return {
+    tickPath: resolveManifestPath(path, parsed.tickPath),
+    manifestPath: path,
+    ...(parsed.bookPath !== undefined ? { bookPath: resolveManifestPath(path, parsed.bookPath) } : {}),
+    ...(parsed.tsIndexPath !== undefined ? { tsIndexPath: resolveManifestPath(path, parsed.tsIndexPath) } : {}),
+  }
+}
+
+function readRecordingManifest(path: string): RecordingManifest {
   let parsed: unknown
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"))
@@ -187,11 +200,30 @@ function readReplayManifest(path: string): ReplayTarget {
     throw new ReplayInputError(`replay: ${path} is not an opentui-tape recording manifest`)
   }
 
+  return parsed
+}
+
+function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
+  const manifestPath = recordingPathsForSessionDir(sessionDir).manifestPath
+  if (!existsSync(manifestPath)) return null
+
+  let manifest: RecordingManifest
+  try {
+    manifest = readRecordingManifest(manifestPath)
+  } catch {
+    return null
+  }
+
+  const target = readReplayManifest(manifestPath)
   return {
-    tickPath: resolveManifestPath(path, parsed.tickPath),
-    manifestPath: path,
-    ...(parsed.bookPath !== undefined ? { bookPath: resolveManifestPath(path, parsed.bookPath) } : {}),
-    ...(parsed.tsIndexPath !== undefined ? { tsIndexPath: resolveManifestPath(path, parsed.tsIndexPath) } : {}),
+    sessionDir,
+    manifestPath,
+    tickPath: target.tickPath,
+    createdAt: manifest.createdAt,
+    mtimeMs: mtimeFor(manifestPath) ?? mtimeFor(sessionDir) ?? 0,
+    ...(target.bookPath !== undefined ? { bookPath: target.bookPath } : {}),
+    ...(target.tsIndexPath !== undefined ? { tsIndexPath: target.tsIndexPath } : {}),
+    ...(manifest.symbol !== undefined ? { symbol: manifest.symbol } : {}),
   }
 }
 
