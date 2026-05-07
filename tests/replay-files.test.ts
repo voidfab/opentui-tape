@@ -244,6 +244,24 @@ describe("replay file targeting", () => {
     })
   })
 
+  test("refuses to overwrite an existing packaged session unless forced", () => {
+    const flatRoot = join(tmpRoot, "flat-pack-collision")
+    mkdirSync(flatRoot, { recursive: true })
+    const tickPath = join(flatRoot, "tape-FLAT.jsonl")
+    const tickLine = "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n"
+    writeFileSync(tickPath, tickLine)
+
+    const first = packageFlatRecordingSession(tickPath)
+    writeFileSync(first.tickPath, "stale packaged data\n")
+
+    expect(() => packageFlatRecordingSession(tickPath)).toThrow(/session already exists/)
+    expect(readFileSync(first.tickPath, "utf8")).toBe("stale packaged data\n")
+
+    const overwritten = packageFlatRecordingSession(tickPath, { overwrite: true })
+    expect(overwritten.sessionDir).toBe(first.sessionDir)
+    expect(readFileSync(overwritten.tickPath, "utf8")).toBe(tickLine)
+  })
+
   test("rejects directories without a recording manifest", () => {
     const sessionDir = join(tmpRoot, "not-a-recording")
     mkdirSync(sessionDir, { recursive: true })

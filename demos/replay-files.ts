@@ -58,6 +58,11 @@ export interface PackagedRecordingSession {
   readonly previewPath?: string
 }
 
+export interface PackageFlatRecordingOptions {
+  readonly sessionDir?: string
+  readonly overwrite?: boolean
+}
+
 export class ReplayInputError extends Error {
   constructor(message: string) {
     super(message)
@@ -131,7 +136,10 @@ export function writeRecordingManifest(
   }, null, 2) + "\n")
 }
 
-export function packageFlatRecordingSession(path: string, sessionDir = defaultSessionDirForPath(path)): PackagedRecordingSession {
+export function packageFlatRecordingSession(
+  path: string,
+  options: PackageFlatRecordingOptions = {},
+): PackagedRecordingSession {
   if (isDirectory(path)) {
     throw new ReplayInputError(`pack: ${path} is already a directory. Use --list or --latest to inspect sessions.`)
   }
@@ -141,7 +149,14 @@ export function packageFlatRecordingSession(path: string, sessionDir = defaultSe
     throw new ReplayInputError(`pack: tick JSONL not found: ${source.tickPath}`)
   }
 
-  const paths = recordingPathsForSessionDir(sessionDir)
+  const paths = recordingPathsForSessionDir(options.sessionDir ?? defaultSessionDirForPath(path))
+  if (existsSync(paths.sessionDir) && options.overwrite !== true) {
+    throw new ReplayInputError(
+      `pack: session already exists: ${paths.sessionDir}\n` +
+      "      Pass --force to overwrite packaged recording files.",
+    )
+  }
+
   mkdirSync(paths.sessionDir, { recursive: true })
   copyFileSync(source.tickPath, paths.tickPath)
 

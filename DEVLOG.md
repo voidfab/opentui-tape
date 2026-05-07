@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. Replay list polish: render image thumbnails in a picker
 4. OptionChain polish: metric-specific domains / legends
-5. Replay pack polish: optional move mode / collision policy
+5. Replay pack polish: optional move mode after successful copy
 
 ## Recent (≤5)
 
+- CP52: Replay `--pack` requires `--force` before overwriting
 - CP51: Replay `--pack` packages flat recordings
 - CP50: OptionChain premium heat metrics
 - CP49: Option quotes carry bid/ask/theo detail fields
 - CP48: Replay list shows preview PNG dimensions
-- CP47: `pro` demo theme using requested palette
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,53 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 52 — Pack collision policy
+
+**Trigger**
+
+CP51 made old flat recordings packageable, but the first implementation
+would overwrite an existing packaged session. That is too surprising for
+review loops where screenshots may already contain reviewed artefacts.
+
+**What landed**
+
+- `packageFlatRecordingSession()` now takes an options object.
+- Existing target session folders are rejected by default.
+- `bun run demos/replay.ts --pack path --force` deliberately overwrites the
+  packaged files.
+- The error message points users at `--force` instead of dropping them into
+  a half-rendered replay attempt.
+
+**Hurdles / notes**
+
+- The policy is directory-level, not file-level. If the target session
+  folder exists, pack stops unless forced. That avoids stale sidecar files
+  surviving when the incoming flat recording has fewer artefacts than the
+  older packaged folder.
+- Move mode is still deferred: copy-first keeps old recordings intact until
+  we have more confidence in the packaging workflow.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers accidental overwrite refusal and
+  forced overwrite replacement.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 14 pass, 0 fail,
+  27 expect() calls.
+- Smoke: first `--pack` succeeded, second `--pack` exited 2 with a
+  collision message, and `--pack --force` succeeded for
+  `/tmp/opentui-tape-cp52-pack/tape-FLAT.jsonl`.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 433 pass, 0 fail, 109 snapshots,
+  35 797 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 
