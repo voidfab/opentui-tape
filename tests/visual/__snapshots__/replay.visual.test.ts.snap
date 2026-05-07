@@ -1,0 +1,53 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`Replay visual — long deterministic streams Candle absorbs 5 000 seeded ticks and renders a stable frame 1`] = `
+"
+                                │                           
+                               ▄▀▄                          
+                              ─▀ █                          
+                             ▄   ▀▄│▄  ▄▄                   
+                             █    ▀▀█▄▄│█                   
+                      │─   ▄█▀      ▀│   ▀▄                 
+                     ▄▀│▀─▀▀│             █▄▄▄▄             
+                   ▄▀▀                    ▀│ │█▄   │        
+                  ▄▀                          ▀▀▄ ▄█▄       
+                ▄▄▀                             ▀█▀▀▀▄      
+    ▄     ─   ─▄▀                                │   ▀▄▄    
+▄▄─▄▀▄▄▄▄▄ █▄▄│▀                                       ▀▄   
+▀▀   ▀█▀▀▀ ▀▀▀                                          █▄  
+      ▀                                                  █  
+                                                         │█─
+                                                          │ 
+"
+`;
+
+exports[`Replay visual — long deterministic streams OrderBook absorbs 5 000 seeded mid prices and renders a stable frame 1`] = `
+"
+ 95.12 █████▊                 9.63
+ 95.07 █████████             15.44
+ 95.02 ██████████████▌       24.60
+ 94.97 ███████████████████▌  32.88
+──── spread 0.10 (mid 94.92) ─────
+ 94.87 █████████████████████ 35.61
+ 94.82 █████████████         21.87
+ 94.77 █████████▊            16.53
+ 94.72 █████▊                 9.85
+"
+`;
+
+exports[`Replay visual — long deterministic streams box-style Candle is also deterministic across long replays 1`] = `
+"
+                       ╷                
+                      ╻╽                
+                      ╹ ╿╻              
+╻╻╻                 ╻╹  ╵╿╻             
+╵  ╻┃               ╹    ╵╹╻╻           
+   ╵┃             ╻╻       ╵╹╻╷         
+    ╹╻╻╻╷         ┃╹         ┃╽         
+     ╵╵┃╽╻ ╻╻    ╻            ┃ ╻╻╻   ╻━
+        ╹╹╿╵ ╻╻╻ ┃            ╹┃┃╿╿╻╻╿╹ 
+          ╵  ┃┃┃╻╿             ┃╹╵╵╵╵╵  
+             ╹ ╹╿╵             ╹        
+                ╵                       
+"
+`;

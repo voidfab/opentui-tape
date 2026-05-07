@@ -3,28 +3,30 @@
  *
  * Layout (flexbox via @opentui/core):
  *
- *   ┌──────────────── title bar ───────────────────────────────────┐
- *   │ tape · DEMO · <theme> · <interval>ms bars · <state>           │
- *   ├──────────────── info bar ────────────────────────────────────┤
- *   │ DEMO  Last 100.05 ↑ +0.05 (+0.05%)  H 100.50  L 99.80  V 1.2K │
- *   ├──────┬─────────────────────────────────────────────┬─────────┤
- *   │ y    │ pattern annotation row                      │ depth   │
- *   │ axis │ candle chart (flex-grow)                    │ ladder  │
- *   │ (9w) │                                             │ (18 w)  │
- *   │      ├─────────────────────────────────────────────┤         │
- *   │      │ volume sparkline — width matches candle     │         │
- *   │      ├─────────────────────────────────────────────┤         │
- *   │      │ x-axis time labels (HH:MM)                  │         │
- *   ├──────┴─────────────────────────────────────────────┴─────────┤
- *   │ q quit · t theme · i interval · r reset · p pause · s save   │
- *   └──────────────────────────────────────────────────────────────┘
+ *   ┌──────────────── title bar ─────────────────────────────────────┐
+ *   │ tape · DEMO · <theme> · <interval>ms bars · <state>             │
+ *   ├──────────────── info bar ──────────────────────────────────────┤
+ *   │ DEMO  Last 100.05 ↑ +0.05 (+0.05%)  H 100.50  L 99.80  V 1.2K   │
+ *   ├──────┬─────────────────────────────────┬───────────────────────┤
+ *   │ y    │ pattern annotation row          │ order book            │
+ *   │ axis │ candle chart (flex-grow)        │   asks (top → best)   │
+ *   │ (9w) │                                 │   spread / mid        │
+ *   │      ├─────────────────────────────────┤   bids (best → bot)   │
+ *   │      │ volume column chart             │   30 wide             │
+ *   │      ├─────────────────────────────────┤                       │
+ *   │      │ x-axis time labels (HH:MM)      │                       │
+ *   ├──────┴─────────────────────────────────┴───────────────────────┤
+ *   │ q quit · t theme · b box · i interval · r reset · p pause · s  │
+ *   └────────────────────────────────────────────────────────────────┘
  *
  * Hotkeys:
  *   q              quit
  *   t              cycle theme (default → bloomberg → phosphor)
+ *   b              toggle candle style (block ↔ box)
+ *   n              cycle PRNG seed → next deterministic stream
  *   i              cycle bar interval (250 / 500 / 1000 ms)
- *   r              reset price walk + clear panels
- *   + / -          adjust depth ladder maxSize (auto by default)
+ *   r              reset panels and replay the current seed
+ *   + / -          adjust order book maxSize (auto by default)
  *   p              pause / resume the synthetic tick stream
  *   s              save current frame as PNG into screenshots/
  */
@@ -35,13 +37,16 @@ import {
 import { writeFileSync, mkdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import {
-  Candle, DepthLadder, PatternAnnotated,
+  Candle, OrderBook, PatternAnnotated,
   YAxis, XAxis, InfoBar, VolumePane,
   captureFrame, renderFrameToPng,
   classify,
+  syntheticTicks, syntheticBookEvolver,
+  type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, DepthLevel, CandleTheme, DepthTheme,
+  Tick, CandleTheme, DepthTheme, CandleStyle,
+  OrderBookTheme,
   PatternMatch,
 } from "../src/index.ts"
 
@@ -238,13 +243,14 @@ const xAxis = new XAxis(renderer.root.ctx, {
 })
 chartCol.add(xAxis)
 
-const depth = new DepthLadder(renderer.root.ctx, {
-  id: "depth",
-  width: 18,
+const book = new OrderBook(renderer.root.ctx, {
+  id: "orderBook",
+  width: 30,
   height: "100%",
   marginLeft: 1,
+  pricePrecision: 2,
 })
-contentRow.add(depth)
+contentRow.add(book)
 
 const help = new TextRenderable(renderer.root.ctx, {
   id: "help",
@@ -257,10 +263,14 @@ root.add(help)
 
 // ─── Live state ────────────────────────────────────────────────────────────
 
+const SEED_TABLE = [0xC0FFEE, 0xBADF00D, 0xDECAFBAD, 0xFACEFEED, 0x1337CAFE] as const
+
 let themeIdx = 0
 let intervalIdx = 1
+let seedIdx = 0
 let depthMaxOverride: number | null = null
 let paused = false
+let candleStyle: CandleStyle = "block"
 let lastPattern: PatternMatch | null = null
 
 function applyTheme(): void {
@@ -269,7 +279,19 @@ function applyTheme(): void {
   // VolumePane mirrors the candle palette so each volume bar uses the
   // same bull/bear/doji colour as its corresponding candle.
   volume.setTheme(t.candle)
-  depth.setTheme(t.depth)
+  // OrderBook accepts a partial theme; the underlying DepthTheme fields
+  // map directly, and the price-label colours track the bid/ask hue so
+  // the labels read as the matching side.
+  const bookTheme: Partial<OrderBookTheme> = {
+    bidFg:    t.depth.bidFg,
+    askFg:    t.depth.askFg,
+    bidPrice: t.depth.bidFg,
+    askPrice: t.depth.askFg,
+    size:     t.help,
+    separator:t.help,
+    bg:       t.depth.bg,
+  }
+  book.setTheme(bookTheme)
   // Sync the marker colours to the candle's bull/bear/doji palette so
   // the marker row reads consistently with the chart it sits above.
   annotation.setTheme({
@@ -323,9 +345,11 @@ function refreshLabels(): void {
   const t = THEMES[themeIdx]!
   const interval = INTERVALS_MS[intervalIdx]!
   const maxLabel = depthMaxOverride === null ? "auto" : depthMaxOverride.toString()
+  const styleBadge = candleStyle === "box" ? " · box" : ""
   const stateBadge = paused ? " · PAUSED" : ""
   const patternTag = lastPattern ? ` · ${formatPattern(lastPattern)}` : ""
-  title.content = `tape · DEMO · ${t.name} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}${patternTag}`
+  const seedTag = ` · seed=0x${SEED_TABLE[seedIdx]!.toString(16).toUpperCase()}`
+  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -336,85 +360,51 @@ function refreshLabels(): void {
   } else {
     title.fg = t.title
   }
-  help.content = "q quit · t theme · i interval · r reset · +/- maxSize · p pause · s save"
+  help.content = "q quit · t theme · b box · n seed · i interval · r reset · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
 
 applyTheme()
 
-// ─── Synthetic stream ──────────────────────────────────────────────────────
+// ─── Synthetic stream (seeded — deterministic given a seed) ────────────────
 
 const TICK_INTERVAL = 50
-let price = 100.0
+
 let t = Date.now()
 let currentBar = bucketOf(t)
 
-/**
- * Synthetic order book state.
- *
- * Sizes follow a realistic distribution: peak liquidity near the mid,
- * exponential decay toward the wings. Plus mean-reverting noise so the
- * book "breathes" frame to frame instead of being a static envelope.
- */
-const BOOK_DEPTH = 5
-const BOOK_PEAK_SIZE = 35      // approximate size at level 1 (closest to mid)
-const BOOK_DECAY = 0.45        // size *= exp(-DECAY * level_distance)
-const BOOK_NOISE = 4           // additive jitter per tick
-const BOOK_MEAN_REVERSION = 0.4 // pull toward target each tick
+let tickStream: Iterator<Tick>
+let bookEvolver: SyntheticBookEvolver
 
-const bookState = {
-  asks: new Array<number>(BOOK_DEPTH).fill(BOOK_PEAK_SIZE),
-  bids: new Array<number>(BOOK_DEPTH).fill(BOOK_PEAK_SIZE),
+function rebuildStream(): void {
+  const seed = SEED_TABLE[seedIdx]!
+  tickStream = syntheticTicks({
+    seed,
+    symbol: "DEMO",
+    startTs: t,
+    tickIntervalMs: TICK_INTERVAL,
+    startPrice: 100,
+    volatility: 0.06,
+    minSize: 1,
+    maxSize: 10,
+  })[Symbol.iterator]()
+  bookEvolver = syntheticBookEvolver({ seed })
 }
+rebuildStream()
 
 function bucketOf(ts: number): number {
   return Math.floor(ts / INTERVALS_MS[intervalIdx]!) * INTERVALS_MS[intervalIdx]!
 }
 
 function nextTick(): Tick {
-  price += (Math.random() - 0.5) * 0.15
-  t += TICK_INTERVAL
-  const size = 1 + Math.floor(Math.random() * 9)
-  return { symbol: "DEMO", ts: t, price, size }
-}
-
-/**
- * Update one side's level sizes toward an exponentially-decaying target,
- * with additive noise. Each level i (0..N-1) targets `peak * exp(-decay * i)`.
- * The current value mean-reverts toward the target each tick — this gives
- * the visual impression of a book that's roughly stable in shape but
- * fluctuates in absolute size.
- */
-function evolveSide(prev: number[]): void {
-  for (let i = 0; i < prev.length; i++) {
-    const target = BOOK_PEAK_SIZE * Math.exp(-BOOK_DECAY * i)
-    const drift = (target - prev[i]!) * BOOK_MEAN_REVERSION
-    const noise = (Math.random() - 0.5) * BOOK_NOISE
-    prev[i] = Math.max(1, prev[i]! + drift + noise)
+  const next = tickStream.next()
+  // Generator is infinite; `done` only fires if rebuildStream replaced
+  // the iterator mid-frame (e.g. via the `n` hotkey). Recurse once with
+  // the fresh stream so the tick timer never observes a missing tick.
+  if (next.done) {
+    return tickStream.next().value as Tick
   }
-}
-
-function syntheticBook(mid: number): DepthLevel[] {
-  evolveSide(bookState.asks)
-  evolveSide(bookState.bids)
-  const tickSize = 0.05
-  const out: DepthLevel[] = []
-  // Top of panel = highest ask price → ladder has asks above bids visually.
-  for (let i = BOOK_DEPTH - 1; i >= 0; i--) {
-    out.push({
-      price: mid + (i + 1) * tickSize,
-      size: bookState.asks[i]!,
-      side: "ask",
-    })
-  }
-  for (let i = 0; i < BOOK_DEPTH; i++) {
-    out.push({
-      price: mid - (i + 1) * tickSize,
-      size: bookState.bids[i]!,
-      side: "bid",
-    })
-  }
-  return out
+  return next.value
 }
 
 const tickTimer = setInterval(() => {
@@ -457,7 +447,7 @@ const tickTimer = setInterval(() => {
   infoBar.setBars(liveBars)
   xAxis.setBars(liveBars)
   volume.setBars(liveBars)
-  depth.setLevels(syntheticBook(tick.price))
+  book.setBook(bookEvolver.next(tick.price))
 }, TICK_INTERVAL)
 
 // ─── Save current frame as PNG ─────────────────────────────────────────────
@@ -511,18 +501,38 @@ renderer.keyInput.on("keypress", (event) => {
       return
 
     case "r":
-      price = 100.0
       candle.setBars([])
       volume.setBars([])
       annotation.setBars([])
       infoBar.setBars([])
       xAxis.setBars([])
       yAxis.setScale({ min: 99.5, max: 100.5 })
-      bookState.asks.fill(BOOK_PEAK_SIZE)
-      bookState.bids.fill(BOOK_PEAK_SIZE)
       depthMaxOverride = null
-      depth.setMaxSize(null)
+      book.setMaxSize(null)
+      book.setBook({ asks: [], bids: [] })
       lastPattern = null
+      // Re-seed both streams from the same seed so reset re-traces
+      // exactly the previous walk. Cycle to the next seed via `n`.
+      rebuildStream()
+      refreshLabels()
+      return
+
+    case "n":
+      seedIdx = (seedIdx + 1) % SEED_TABLE.length
+      rebuildStream()
+      candle.setBars([])
+      volume.setBars([])
+      annotation.setBars([])
+      infoBar.setBars([])
+      xAxis.setBars([])
+      book.setBook({ asks: [], bids: [] })
+      lastPattern = null
+      refreshLabels()
+      return
+
+    case "b":
+      candleStyle = candleStyle === "block" ? "box" : "block"
+      candle.setStyle(candleStyle)
       refreshLabels()
       return
 
@@ -538,11 +548,11 @@ renderer.keyInput.on("keypress", (event) => {
 
   if (event.sequence === "+" || event.sequence === "=") {
     depthMaxOverride = (depthMaxOverride ?? 50) + 5
-    depth.setMaxSize(depthMaxOverride)
+    book.setMaxSize(depthMaxOverride)
     refreshLabels()
   } else if (event.sequence === "-" || event.sequence === "_") {
     depthMaxOverride = Math.max(5, (depthMaxOverride ?? 50) - 5)
-    depth.setMaxSize(depthMaxOverride)
+    book.setMaxSize(depthMaxOverride)
     refreshLabels()
   }
 })

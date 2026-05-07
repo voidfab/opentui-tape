@@ -3,6 +3,143 @@
 Informal running log alongside the formal CHANGELOG. Bullet points,
 hurdles, future ideas, things to keep in mind.
 
+<!--
+  TOP-SECTION LIMITS (convention, not tooling):
+    Next        ≤ 5 items, ≤ 80 chars each
+    Recent      ≤ 5 items, ≤ 80 chars each
+    Pinned tips ≤ 5 items, ≤ 120 chars each
+  Trim ruthlessly. Detail belongs in dated checkpoints below.
+-->
+
+## Next (≤5)
+
+1. tape-store v0 — durable ring buffer for cross-process replay
+2. Trade tape sub-pane on OrderBook (uses tick.size / tick.side already in stream)
+3. Heatmap renderable — palette-driven grid for option chains / correlation
+4. JSONL fixture loader + golden-replay tests for long streams
+5. CANDLE_BOX coverage across multi-bar pattern visual fixtures
+
+## Recent (≤5)
+
+- CP18: Seeded synthetic stream + replay determinism tests
+- CP17: CANDLE_BOX charset + OrderBook composite + demo wiring
+- CP16: Alpha publish setup (0.2.0-alpha.0, scripts/build.ts)
+- CP15: Phase 2.5 chrome — YAxis / XAxis / InfoBar / VolumePane / Chart
+- CP14: Liquid-market continuity in non-gap multi-bar fixtures
+
+## Pinned tips (≤5)
+
+- Cell-math generators reuse one mutable CellOp — copy before storing across yields.
+- Run `bun test` AND `bun run typecheck` after every CP; `prepublishOnly` enforces both.
+- Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
+- New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
+- All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 18 — Seeded synthetic stream + replay determinism
+
+**Trigger**
+
+User asked for replayability: deterministic tests over long periods
+of test data, with `Math.random` removed from the library/demo so
+"reset + run again" produces a byte-identical sequence.
+
+**What landed**
+
+- `src/replay/prng.ts` — `seededPrng(seed)` returns a `() => number`
+  closure backed by xorshift32. Period 2³² − 1, fast (~3 ns/call),
+  deterministic. The closure shape mirrors `Math.random` so any
+  consumer can swap in a seeded version.
+- `src/replay/synthetic.ts` — `syntheticTicks(opts)` generator that
+  produces an infinite Tick stream from a seed. Geometric Brownian
+  motion-flavoured price walk with configurable drift, volatility,
+  and tick interval. `take(iter, n)` helper for bounding infinite
+  generators inside tests.
+- `src/replay/synthetic-book.ts` — `syntheticBookEvolver(opts)`
+  factory. Returns a `next(mid)` function that produces a
+  `{ asks, bids }` pair on each call by evolving exponentially-decayed
+  liquidity targets with mean-reverting noise. Same model the demo
+  used inline; lifted into a reusable factory so tests can drive an
+  OrderBook deterministically.
+- `src/replay/index.ts` barrel + main `src/index.ts` re-export.
+- `demos/desk.ts` rewired to use the seeded stream:
+  - Module-scope `SEED_TABLE` (5 hex constants) and `seedIdx` feed
+    both the price stream and the book evolver. The `r` reset
+    re-creates both with the same seed so the random walk visibly
+    retraces from a clean slate.
+  - New `n` hotkey ("next seed") cycles `seedIdx` through the table
+    so the demo can show a different deterministic sequence without
+    recompiling.
+  - All `Math.random()` calls in the demo are gone; everything
+    flows through `syntheticTicks` and `syntheticBookEvolver`.
+  - Title bar shows ` · seed=0x…` so the active seed is visible at
+    a glance; help line gains `n seed` between `b box` and
+    `i interval`.
+- `tests/replay-determinism.test.ts` — 15 tests covering:
+  - PRNG: same seed → identical 1k samples; different seeds diverge
+    inside 100 samples; seed 0 silently upgraded; output bounded
+    in [0,1); gaussianFrom mean ≈ 0 / stddev ≈ 1 over 5k samples
+  - Streams: same seed → byte-identical 10 000-tick streams (with
+    `expect(a[i]).toEqual(b[i])` on every element); diverging seeds;
+    monotonic timestamps; size bounds; `take` finite-bounded
+  - Book: same seed + same `next(mid)` calls → identical book
+    sequence over 100 steps; ordering invariants; size floor under
+    hostile noise
+  - Renderable replay: 5 000 seeded ticks through a Candle produce
+    a byte-identical final character grid across two independent
+    runs (this is the headline integration test)
+- `tests/visual/replay.visual.test.ts` — 3 long-stream snapshots:
+  Candle 5k ticks @ seed 42, OrderBook 5k mid prices @ seed 1337,
+  box-style Candle 3k ticks @ seed 0xBEEF (with two-run equality
+  assertion before the snapshot match). These serve as canary
+  regression tests: any change that affects geometry or colour
+  emission across thousands of ticks will surface here.
+
+**Test count**: 299 pass (was 281 at CP17, +18 new). 86 snapshots.
+35 536 expect() calls (most from the 10k element-wise comparisons).
+Typecheck clean. Build clean.
+
+**Why this matters**
+
+Two reasons to invest in this now rather than later:
+
+1. **`tape-store` v0 needs a stable input.** The next big feature is
+   a durable ring buffer for ticks; testing it requires a stream
+   that's reproducible offline. Seeded synthetic streams give us
+   that immediately, and once `tape-store` lands, the same seeded
+   stream can be persisted, replayed from disk, and verified
+   against the in-memory output.
+2. **CI stability.** Visual snapshots that depend on `Math.random`
+   are flaky by construction. Replacing the global PRNG with a
+   seeded one closes that hole; the new long-stream snapshots
+   demonstrate the property by surviving 5 000 ticks of state
+   accumulation.
+
+**Hurdles**
+
+- xorshift32 with `seed = 0` is a degenerate case (state stays 0 →
+  always returns 0). Forced any zero seed up to `0xDEADBEEF`
+  internally and documented the substitution. No public API
+  change.
+- `take(iter, n)` was originally written as `Array.from({length:n}).map(...)`
+  but that exhausts the iterator into memory. Switched to a real
+  generator so callers can stream-consume — important for the
+  10k-tick determinism test that compares element-by-element rather
+  than buffering both runs.
+- The OrderBook visual snapshot was initially failing because
+  `setBook(...)` mutated state but the test snapshotted only the
+  final frame — order of `setBars`/`setBook`/`renderOnce` mattered.
+  Pinned the test order in `replay.visual.test.ts` and documented
+  the requirement: re-render after the LAST mutation only.
+
+**Next obvious steps** (mirrors the Top "Next" header)
+
+1. `tape-store` v0 — durable ring buffer.
+2. Trade tape sub-pane on OrderBook.
+3. Heatmap renderable.
+4. JSONL fixture loader for long-stream golden tests.
+
 ---
 
 ## 2026-05-07 · Checkpoint 17 — CANDLE_BOX charset + OrderBook composite
@@ -101,6 +238,35 @@ heavier / more bar-like. Same geometry; different visual weight.
   book with spread, asymmetric (bids dominate), spread separator off,
   excess asks truncate (best ask survives at bottom), labels off.
 
+**Demo wiring**
+
+Once the library surface settled, the smoke demo (`demos/desk.ts`)
+absorbed both new pieces so the visual surface is reachable without
+code changes:
+
+- The right pane swapped `DepthLadder` (18-wide) for `OrderBook`
+  (30-wide). Synthetic `syntheticBook(mid)` now returns
+  `{ asks, bids }` directly — `evolveSide` is unchanged but the
+  emit step splits the two sides and orders each highest-first to
+  match `OrderBook`'s contract. Sizes still mean-revert toward an
+  exponentially-decaying target, so the book "breathes" each tick
+  rather than sitting as a static envelope.
+- New `b` hotkey toggles candle style block ↔ box. The title bar
+  shows ` · box` while the box variant is active. State lives in a
+  module-scope `candleStyle: CandleStyle` so the toggle survives
+  theme cycles without `applyTheme()` having to know about it.
+- `applyTheme()` now feeds a partial `OrderBookTheme` into
+  `book.setTheme(...)` — bid/ask price labels track the bull/bear
+  hue, size labels track the help fade, and the spread separator
+  uses the help fade so the chrome reads quietly.
+- `r` reset additionally clears the order book
+  (`book.setBook({ asks: [], bids: [] })`) so a reset doesn't leave
+  a stale book hanging from the previous run.
+- `+` / `-` keys now adjust the order book's max size (was the
+  depth ladder's; same `setMaxSize(n | null)` API).
+- Help line updated to surface `b box` between `t theme` and
+  `i interval`.
+
 **Test count**: 281 pass (was 260 at CP16, +21 new). 83 snapshots.
 Typecheck clean. Build emits 10 JS artefacts + 23 d.ts.
 
@@ -130,13 +296,14 @@ Typecheck clean. Build emits 10 JS artefacts + 23 d.ts.
 **Next obvious steps**
 
 1. `tape-store` v0 — durable ring buffer (DESIGN §8). Now the most
-   complete chrome / chart / book composite surface, store unblocks
+   complete chrome / chart / book composite surface; store unblocks
    deterministic replay across all of it.
-2. Wire `OrderBook` into the demo as a third pane (alongside the
-   chart and ticker). Will surface any sizing / theming gaps before
-   external consumers hit them.
-3. Optional: `style: "box"` toggle in the demo's theme cycle so the
-   visual difference is reachable without code changes.
+2. Trade tape area as a third sub-pane in `OrderBook` (recent prints
+   above or below the depth ladder). The synthetic stream already
+   carries `tick.size` and `tick.side` so the data is there.
+3. Heatmap renderable (DESIGN §10 phase 3) — generic palette-driven
+   grid so option chains and correlation matrices have a primitive
+   to compose against.
 
 ---
 

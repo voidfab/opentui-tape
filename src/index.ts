@@ -67,6 +67,13 @@ export {
   type PatternMatch, type ClassifyOptions, type IndexedMatches,
 } from "./patterns/index.ts"
 
+// ─── Replay primitives (seeded streams + book evolver) ──────────────────────
+export {
+  seededPrng, gaussianFrom,
+  syntheticTicks, take, collect, type SyntheticTicksOptions,
+  syntheticBookEvolver, type SyntheticBookOptions, type SyntheticBookEvolver,
+} from "./replay/index.ts"
+
 // ─── Pattern annotation overlay ──────────────────────────────────────────────
 export {
   PatternAnnotated, PatternAnnotatedRenderable,
