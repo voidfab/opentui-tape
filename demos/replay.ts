@@ -18,6 +18,7 @@
  *   b              toggle candle style (block ↔ box)
  *   p              pause / resume
  *   < / >          slower / faster (halves / doubles speed)
+ *   f              cycle FPS warning threshold
  *   r              restart playback from the beginning
  *   s              save current frame as PNG into screenshots/
  */
@@ -27,6 +28,7 @@ import {
 } from "@opentui/core"
 import { writeFileSync, mkdirSync, existsSync, appendFileSync } from "node:fs"
 import { basename, join } from "node:path"
+import { FPS_WARN_PRESETS, cyclePresetIndex } from "./perf-controls.ts"
 import {
   Candle, OrderBook, TradeTape, PatternAnnotated,
   YAxis, XAxis, InfoBar, VolumePane,
@@ -155,6 +157,7 @@ let candleStyle: CandleStyle = "block"
 let speed = args.fast ? Infinity : args.speed
 let cursor = 0 // index into ticks[]
 let lastPattern: PatternMatch | null = null
+let fpsWarnIdx = 1 // 30 FPS
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -343,15 +346,16 @@ function refreshLabels(): void {
   const styleBadge = candleStyle === "box" ? " · box" : ""
   const stateBadge = paused ? " · PAUSED" : ""
   const speedBadge = speed === Infinity ? " · MAX" : ` · ${speed}x`
+  const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
   const patternTag = lastPattern ? ` · ${formatPattern(lastPattern)}` : ""
   const progress = `${cursor}/${ticks.length}`
   const fileTag = basename(args.path)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${styleBadge}${speedBadge}${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${styleBadge}${speedBadge} · warn=${fpsWarn} FPS${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title
-  help.content = "q quit · t theme · b box · p pause · < > speed · r restart · s save"
+  help.content = "q quit · t theme · b box · p pause · < > speed · f fps · r restart · s save"
   help.fg = t.help
 }
 
@@ -514,6 +518,11 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "p":
       paused = !paused
+      refreshLabels()
+      return
+    case "f":
+      fpsWarnIdx = cyclePresetIndex(FPS_WARN_PRESETS.length, fpsWarnIdx)
+      perfHud.setWarnFps(FPS_WARN_PRESETS[fpsWarnIdx]!)
       refreshLabels()
       return
     case "r":

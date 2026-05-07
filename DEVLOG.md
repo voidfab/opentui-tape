@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP25: Demo controls for target TPS + FPS warning threshold
 - CP24: PerfMonitor + PerfHud wired into live/replay demos
 - CP23: replay.ts demo + record/replay render-equivalence integration test
 - CP22: Demo `c` hotkey records ticks via TapeStore + flashTitle helper
 - CP21: tape-store v0 — durable append-only TapeStore + 19 tests
-- CP20: TradeTape Renderable + demo wiring with side-inference
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,76 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 25 — Demo perf controls
+
+**Trigger**
+
+CP24 made TPS/FPS visible, but the live demo still had no way to push
+those numbers around on purpose. The user asked for adjustable TPS/FPS
+controls and set a working rule: every delivered checkpoint gets tests,
+devlog detail, and a `jj commit`.
+
+**What landed**
+
+- `demos/perf-controls.ts` — tiny pure helper module for demo
+  performance controls:
+  - `LIVE_TICK_INTERVAL_PRESETS_MS = [200, 100, 50, 25, 10, 5]`
+    (5, 10, 20, 40, 100, 200 target TPS)
+  - `FPS_WARN_PRESETS = [15, 30, 45, 60]`
+  - preset stepping / cycling and `formatTargetTps(...)`.
+- `demos/desk.ts`:
+  - `[` / `]` lower / raise target input TPS by stepping the tick
+    interval preset and restarting the tick timer.
+  - The synthetic stream is retimed when TPS changes, using the last
+    tick timestamp and last trade price so the chart keeps moving
+    forward rather than jumping back to the beginning.
+  - `f` cycles the FPS warning threshold and calls
+    `perfHud.setWarnFps(...)`.
+  - Title now includes `target={N} TPS` and `warn={N} FPS`; help row
+    advertises `[] tps` and `f fps`.
+- `demos/replay.ts`:
+  - `f` cycles the FPS warning threshold for replay as well.
+  - Replay already had `<` / `>` for playback speed/TPS pressure, so
+    those stay the TPS control there.
+  - Title now includes `warn={N} FPS`; help row advertises `f fps`.
+- `PerfHudRenderable` gained `setWarnFps(...)` so demos and consumers
+  can retune the warning threshold without reconstructing the HUD.
+- README demo hotkeys now mention `[] target TPS` and `f FPS warn`.
+
+**Tests**
+
+- `tests/perf-controls.test.ts` — 4 unit tests for preset clamping,
+  cycling, invalid lengths, and target-TPS formatting.
+
+**Verification**
+
+- Targeted: `bun test tests/perf-controls.test.ts
+  tests/perf-monitor.test.ts tests/visual/perf-hud.visual.test.ts`
+  → 18 pass, 0 fail, 4 snapshots, 31 expect() calls.
+- `bun test tests/` → 363 pass, 0 fail, 95 snapshots,
+  35 643 expect() calls.
+- `bun run typecheck` → clean.
+- `bun run build` → build complete; 39 source files, 10 JS artefacts,
+  32 declaration files rewritten.
+- `timeout 2 env -u FORCE_COLOR bun run demos/desk.ts` → expected
+  timeout exit 124, empty stderr.
+- `timeout 2 env -u FORCE_COLOR bun run demos/replay.ts
+  /tmp/tape-replay-smoke.jsonl --speed=4` → expected timeout exit
+  124, empty stderr.
+
+**Hurdles / notes**
+
+- Retiming the generator mid-stream cannot preserve PRNG state because
+  `syntheticTicks(...)` owns its seeded PRNG internally. The compromise
+  is deterministic and visually smooth enough: restart from the same
+  seed, last timestamp, and last price. If we ever need perfect
+  continuity, the stream primitive needs an explicit resumable PRNG
+  state.
+- The live title is getting dense. Demo-layout extraction is still the
+  right next cleanup before adding another pane or more controls.
 
 ---
 

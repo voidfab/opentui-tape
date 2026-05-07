@@ -180,6 +180,7 @@ bun run typecheck
 bun run build          # → dist/ (ESM + .d.ts), used by `prepublishOnly`
 bun run demo           # synthetic candles + depth ladder + chrome
                        # hotkeys: q quit · t theme · i interval · r reset
+                       #          [] target TPS · f FPS warn
                        #          +/- maxSize · p pause · s save PNG
 bun run demo:chart     # minimal: composite Chart only
 ```

@@ -73,6 +73,12 @@ export class PerfHudRenderable extends Renderable {
     this.requestRender()
   }
 
+  setWarnFps(warnFps: number): void {
+    if (!Number.isFinite(warnFps) || warnFps <= 0) return
+    this.warnFps = warnFps
+    this.requestRender()
+  }
+
   /**
    * Force a redraw even when the underlying values may not have
    * changed. Useful from the demo's tick loop so the HUD updates

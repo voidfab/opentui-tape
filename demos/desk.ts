@@ -25,6 +25,8 @@
  *   b              toggle candle style (block ↔ box)
  *   n              cycle PRNG seed → next deterministic stream
  *   i              cycle bar interval (250 / 500 / 1000 ms)
+ *   [ / ]          lower / raise target TPS
+ *   f              cycle FPS warning threshold
  *   r              reset panels and replay the current seed
  *   c              toggle tape-store recording → screenshots/tape-{seed}-{ts}.jsonl
  *   + / -          adjust order book maxSize (auto by default)
@@ -37,6 +39,13 @@ import {
 } from "@opentui/core"
 import { writeFileSync, appendFileSync, mkdirSync, existsSync } from "node:fs"
 import { join } from "node:path"
+import {
+  FPS_WARN_PRESETS,
+  LIVE_TICK_INTERVAL_PRESETS_MS,
+  cyclePresetIndex,
+  formatTargetTps,
+  stepPresetIndex,
+} from "./perf-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -340,6 +349,8 @@ let depthMaxOverride: number | null = null
 let paused = false
 let candleStyle: CandleStyle = "block"
 let lastPattern: PatternMatch | null = null
+let tickIntervalIdx = 2 // 50 ms = 20 target TPS
+let fpsWarnIdx = 1 // 30 FPS
 
 // Recording state. Hoisted alongside the mode flags so refreshLabels
 // (called from applyTheme during init) can dereference them without a
@@ -445,7 +456,9 @@ function refreshLabels(): void {
   const recBadge = recorder !== null ? " · ● REC" : ""
   const patternTag = lastPattern ? ` · ${formatPattern(lastPattern)}` : ""
   const seedTag = ` · seed=0x${SEED_TABLE[seedIdx]!.toString(16).toUpperCase()}`
-  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const targetTps = formatTargetTps(LIVE_TICK_INTERVAL_PRESETS_MS[tickIntervalIdx]!)
+  const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
+  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · target=${targetTps} TPS · warn=${fpsWarn} FPS · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -456,7 +469,7 @@ function refreshLabels(): void {
   } else {
     title.fg = t.title
   }
-  help.content = "q quit · t theme · b box · n seed · i interval · r reset · c rec · +/- maxSize · p pause · s save"
+  help.content = "q quit · t theme · b box · n seed · i interval · [] tps · f fps · r reset · c rec · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
 
@@ -464,10 +477,9 @@ applyTheme()
 
 // ─── Synthetic stream (seeded — deterministic given a seed) ────────────────
 
-const TICK_INTERVAL = 50
-
 let t = Date.now()
 let currentBar = bucketOf(t)
+let lastTradePrice: number | null = null
 
 let tickStream: Iterator<Tick>
 let bookEvolver: SyntheticBookEvolver
@@ -478,8 +490,8 @@ function rebuildStream(): void {
     seed,
     symbol: "DEMO",
     startTs: t,
-    tickIntervalMs: TICK_INTERVAL,
-    startPrice: 100,
+    tickIntervalMs: LIVE_TICK_INTERVAL_PRESETS_MS[tickIntervalIdx]!,
+    startPrice: lastTradePrice ?? 100,
     volatility: 0.06,
     minSize: 1,
     maxSize: 10,
@@ -510,7 +522,7 @@ function nextTick(): Tick {
 // in the cleanup punch list since CP15.
 let alive = true
 let tickTimer: ReturnType<typeof setInterval> | undefined
-let lastTradePrice: number | null = null
+let lastTickTs = t
 
 function shutdown(exitCode: number): void {
   if (!alive) return
@@ -575,9 +587,20 @@ async function toggleRecording(): Promise<void> {
 process.on("SIGINT",  () => shutdown(0))
 process.on("SIGTERM", () => shutdown(0))
 
-tickTimer = setInterval(() => {
+function restartTickTimer(): void {
+  if (tickTimer !== undefined) clearInterval(tickTimer)
+  tickTimer = setInterval(runTick, LIVE_TICK_INTERVAL_PRESETS_MS[tickIntervalIdx]!)
+}
+
+function retimeTickStream(): void {
+  t = lastTickTs
+  rebuildStream()
+}
+
+function runTick(): void {
   if (!alive || paused) return
   const tick = nextTick()
+  lastTickTs = tick.ts
   const bucket = bucketOf(tick.ts)
 
   if (bucket > currentBar) {
@@ -642,7 +665,9 @@ tickTimer = setInterval(() => {
   // else asks the renderer to paint.
   perfMonitor.recordTick()
   perfHud.poke()
-}, TICK_INTERVAL)
+}
+
+restartTickTimer()
 
 // ─── Save current frame as PNG ─────────────────────────────────────────────
 
@@ -690,6 +715,7 @@ function resetPanels(): void {
   book.setBook({ asks: [], bids: [] })
   tradeTape.clear()
   lastTradePrice = null
+  lastTickTs = t
   lastPattern = null
 }
 
@@ -740,6 +766,12 @@ renderer.keyInput.on("keypress", (event) => {
       refreshLabels()
       return
 
+    case "f":
+      fpsWarnIdx = cyclePresetIndex(FPS_WARN_PRESETS.length, fpsWarnIdx)
+      perfHud.setWarnFps(FPS_WARN_PRESETS[fpsWarnIdx]!)
+      refreshLabels()
+      return
+
     case "c":
       void toggleRecording()
       return
@@ -756,6 +788,16 @@ renderer.keyInput.on("keypress", (event) => {
   } else if (event.sequence === "-" || event.sequence === "_") {
     depthMaxOverride = Math.max(5, (depthMaxOverride ?? 50) - 5)
     book.setMaxSize(depthMaxOverride)
+    refreshLabels()
+  } else if (event.sequence === "]" || event.sequence === "}") {
+    tickIntervalIdx = stepPresetIndex(LIVE_TICK_INTERVAL_PRESETS_MS.length, tickIntervalIdx, 1)
+    retimeTickStream()
+    restartTickTimer()
+    refreshLabels()
+  } else if (event.sequence === "[" || event.sequence === "{") {
+    tickIntervalIdx = stepPresetIndex(LIVE_TICK_INTERVAL_PRESETS_MS.length, tickIntervalIdx, -1)
+    retimeTickStream()
+    restartTickTimer()
     refreshLabels()
   }
 })
