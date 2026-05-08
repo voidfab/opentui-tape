@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay UX: interactive recording picker
-2. Depth polish: crossed-book guardrails
-3. Heatmap controls for options split panes
-4. Options split-pane IV controls
-5. Raster IV polish: labels, camera, denser mesh shading
+1. Raster IV polish: labels, camera, denser mesh shading
+2. Options legend polish: true-colour swatches instead of text ramp
+3. Replay UX: keyboard-navigable picker list
+4. tape-store v1: lockfile coordination; ts-indexed seek
+5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP97: Devlog queue refreshed after the options/replay/depth batch
 - CP96: Options demo adds a compact colour legend layer
 - CP95: Options demo can toggle heatmap palette theme
 - CP94: Options demo adds split-pane heatmap sensitivity controls
 - CP93: OrderBook normalizes depth sides before quote/render access
-- CP92: Replay supports an interactive `--pick` recording selector
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,26 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 97 — Queue trim after controls batch
+
+**Trigger**
+
+CP92-CP96 completed several top-queue items. Leaving those items in `Next`
+would make the devlog less useful for stakeholders.
+
+**What landed**
+
+- Removed completed replay picker, crossed-book guardrail, and basic options
+  heatmap-control items from `Next`.
+- Promoted follow-on work that remains real: richer IV raster polish, true-colour
+  legend swatches, keyboard picker UX, tape-store v1 coordination, and true demo
+  timeframe rebuild controls.
+
+**Verification**
+
+- Docs-only checkpoint; no code verification required beyond reviewing the
+  header limits.
 
 ## 2026-05-08 · Checkpoint 96 — Options colour legend layer
 
