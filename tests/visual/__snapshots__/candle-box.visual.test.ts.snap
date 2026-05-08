@@ -57,3 +57,16 @@ exports[`Candle visual — box style body↔wick boundary uses ╽/╿ smooth-jo
   ╵
 "
 `;
+
+exports[`Candle visual — range style range bars render as solid high-low bricks 1`] = `
+"
+          
+         ▄
+         █
+       ███
+       ███
+       ███
+       ▀  
+          
+"
+`;

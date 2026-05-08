@@ -61,9 +61,12 @@ const CP_WICK_OVER_BODY  = 0x257d // ╽  wick top, body bottom
 const CP_WICK_FULL       = 0x2502 // │
 const CP_WICK_HALF_BOT   = 0x2577 // ╷
 const CP_WICK_HALF_TOP   = 0x2575 // ╵
+const CP_RANGE_FULL      = 0x2588 // █
+const CP_RANGE_HALF_TOP  = 0x2580 // ▀
+const CP_RANGE_HALF_BOT  = 0x2584 // ▄
 
 /** Visual style for `candleCells`. Default is `"block"`. */
-export type CandleStyle = "block" | "box"
+export type CandleStyle = "block" | "box" | "range"
 
 export interface CandleCellsOptions {
   style?: CandleStyle
@@ -100,6 +103,7 @@ export function* candleCells(
     throw new InvalidRectError(`rect dims must be positive, got ${rect.width}x${rect.height}`)
 
   const isBox = options.style === "box"
+  const isRange = options.style === "range"
 
   const scratch: CellOp = {
     x: 0, y: 0,
@@ -129,6 +133,30 @@ export function* candleCells(
     const yLow    = priceToRow(bar.low,     scale, rect.height)
     const yBodyTR = priceToRow(bodyBotPrice, scale, rect.height) // body top row
     const yBodyBR = priceToRow(bodyTopPrice, scale, rect.height) // body bot row
+
+    if (isRange) {
+      for (let row = 0; row < rect.height; row++) {
+        const overlap = clipFraction(yHigh, yLow, row, row + 1)
+        if (overlap === null) continue
+        const coverage = overlap[1] - overlap[0]
+        if (coverage < MIN_WICK_COVERAGE) continue
+        const mid = ((overlap[0] - row) + (overlap[1] - row)) / 2
+        scratch.sv = coverage >= FULL_BLOCK_COVERAGE
+          ? ([...FULL_BLOCK_SV] as ShapeVector)
+          : mid < 0.5
+            ? ([...UPPER_HALF_SV] as ShapeVector)
+            : ([...LOWER_HALF_SV] as ShapeVector)
+        scratch.cp = coverage >= FULL_BLOCK_COVERAGE
+          ? CP_RANGE_FULL
+          : mid < 0.5 ? CP_RANGE_HALF_TOP : CP_RANGE_HALF_BOT
+        scratch.x = colX
+        scratch.y = rect.y + row
+        scratch.fg = fg
+        scratch.bg = theme.bg
+        yield scratch
+      }
+      continue
+    }
 
     const bodyHeightRows = yBodyBR - yBodyTR
     const isThin = bodyHeightRows < THIN_BODY_THRESHOLD

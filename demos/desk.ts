@@ -264,6 +264,10 @@ function syncDerivedBars(lastPrice: number | null): void {
   volume.setBars(displayedBars)
 }
 
+function syncCandleVisualStyle(): void {
+  candle.setStyle(DEMO_CANDLE_BAR_MODES[barModeIdx] === "range" ? "range" : candleStyle)
+}
+
 function rebuildDisplayedBars(lastPrice: number | null): void {
   const interval = INTERVALS_MS[intervalIdx]!
   candle.setBarInterval(interval)
@@ -281,6 +285,7 @@ function rebuildDisplayedBars(lastPrice: number | null): void {
   } else {
     lineChart.visible = false
     lineChart.setData([])
+    syncCandleVisualStyle()
     candle.setBars(rebuilt.bars)
   }
   currentBar = rebuilt.currentBar
@@ -634,7 +639,7 @@ renderer.keyInput.on("keypress", (event) => {
 
     case "b":
       candleStyle = candleStyle === "block" ? "box" : "block"
-      candle.setStyle(candleStyle)
+      syncCandleVisualStyle()
       refreshLabels()
       return
 

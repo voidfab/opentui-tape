@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Depth polish: crossed-book guardrails
 3. Heatmap controls for options split panes
 4. Options split-pane IV controls
-5. Range-bar styling: custom glyph/charset pass
+5. Raster IV polish: labels, camera, denser mesh shading
 
 ## Recent (≤5)
 
+- CP89: Range mode renders as solid high-low bricks
 - CP88: Hidden line overlay no longer blanks candle/range/HA modes
 - CP87: Line mode is a braille line layer, not doji dash candles
 - CP86: IV surface adds OpenTUI supersampled raster renderer
 - CP85: Desk/replay demos can switch time, HA, line, range bars
-- CP84: IV heatmap controls add theme, sensitivity, color legend
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,44 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 89 — Range bar visual style
+
+**Trigger**
+
+Range bars were usable as aggregation but not visually distinct from normal
+candles. The user called out that range bars should read as a different block
+type rather than just another mode label.
+
+**What landed**
+
+- Extended `CandleStyle` with `range`.
+- `candleCells(..., { style: "range" })` now renders solid high-low bricks
+  with explicit block codepoints instead of candle body/wick joins.
+- `desk.ts` and `replay.ts` force `style: "range"` while range aggregation is
+  active, while preserving the user's block/box preference for time and
+  Heikin-Ashi bars.
+
+**Hurdles / notes**
+
+- This is a local explicit-codepoint style rather than a separate glyphfit
+  charset, which keeps it small and predictable. A dedicated glyphfit range
+  charset may still make sense if we want more variants later.
+
+**Tests**
+
+- Added unit coverage that range style emits explicit block bricks and avoids
+  box-style wick/body join glyphs.
+- Added a range-style Candle visual snapshot.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/candle-cells-box.test.ts
+  tests/visual/candle-box.visual.test.ts -u` → 12 pass, 0 fail, 5 snapshots,
+  39 expect() calls.
+- Smoke: `timeout 2 bun run demos/desk.ts` reached timeout with empty
+  `TAPE_ERROR_LOG` and stderr.
 
 ## 2026-05-08 · Checkpoint 88 — Restore non-line candle modes
 

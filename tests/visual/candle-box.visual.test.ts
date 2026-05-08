@@ -86,3 +86,25 @@ describe("Candle visual — box style", () => {
     expect(frame).toMatchSnapshot()
   })
 })
+
+describe("Candle visual — range style", () => {
+  test("range bars render as solid high-low bricks", async () => {
+    const bars: OHLC[] = [
+      { ts: 0, open: 99.4, high: 100.3, low: 99.4, close: 100.3 },
+      { ts: 1, open: 100.3, high: 100.3, low: 99.5, close: 99.5 },
+      { ts: 2, open: 99.5, high: 100.6, low: 99.5, close: 100.6 },
+    ]
+    const frame = await renderToFrame(10, 8, (ctx, root) => {
+      const c = new Candle(ctx, {
+        width: 10,
+        height: 8,
+        bars,
+        scale: { min: 99, max: 101 },
+        style: "range",
+      })
+      root.add(c)
+      return c
+    })
+    expect(frame).toMatchSnapshot()
+  })
+})
