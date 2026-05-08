@@ -33,8 +33,10 @@ import {
   IVOL_SENSITIVITY,
   IVOL_SIDES,
   IVOL_Y_AXES,
+  buildIvolScreenshotManifest,
   formatIvolScreenshotName,
   formatIvolTitle,
+  ivolScreenshotManifestPath,
   forwardByExpiry,
   loadIvolQuotesFile,
   parseIvolDemoArgs,
@@ -193,12 +195,29 @@ renderer.keyInput.on("keypress", (event) => {
 function saveScreenshot(): void {
   const mode = MODES[modeIdx]!
   const theme = THEMES[themeIdx]!
+  const yAxis = IVOL_Y_AXES[yAxisIdx]!
+  const side = IVOL_SIDES[sideIdx]!
+  const sensitivity = IVOL_SENSITIVITY[sensitivityIdx]!
+  const camera = IVOL_RASTER_CAMERAS[cameraIdx]!
   const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
   mkdirSync(dir, { recursive: true })
-  const filename = formatIvolScreenshotName(mode, theme.name)
+  const createdAt = new Date().toISOString()
+  const filename = formatIvolScreenshotName(mode, theme.name, createdAt)
   const path = join(dir, filename)
   const frame = captureFrame(renderer.currentRenderBuffer)
   const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
   writeFileSync(path, png)
+  writeFileSync(ivolScreenshotManifestPath(path), `${JSON.stringify(buildIvolScreenshotManifest({
+    createdAt,
+    pngPath: path,
+    source: args.quotesPath ?? "synthetic",
+    spot: SPOT,
+    mode,
+    camera,
+    yAxis,
+    side,
+    theme: theme.name,
+    sensitivity,
+  }), null, 2)}\n`)
   lastScreenshot = filename
 }

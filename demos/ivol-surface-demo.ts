@@ -31,6 +31,21 @@ export interface IvolDemoArgs {
   readonly side: OptionType | null | undefined
 }
 
+export interface IvolScreenshotManifest {
+  readonly kind: "ivol-screenshot"
+  readonly version: 1
+  readonly createdAt: string
+  readonly pngPath: string
+  readonly source: string
+  readonly spot: number
+  readonly mode: IvolSurfaceMode
+  readonly camera: IvolRasterCamera
+  readonly yAxis: IvolYAxis
+  readonly side: OptionType | null
+  readonly theme: string
+  readonly sensitivity: number
+}
+
 export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
   let quotesPath: string | null = null
   let spot = 100
@@ -147,6 +162,18 @@ export function formatIvolScreenshotName(mode: IvolSurfaceMode, themeName: strin
   const safeTheme = themeName.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "theme"
   const safeTs = iso.replace(/[:.]/g, "-")
   return `ivol-${mode}-${safeTheme}-${safeTs}.png`
+}
+
+export function ivolScreenshotManifestPath(pngPath: string): string {
+  return pngPath.endsWith(".png") ? `${pngPath.slice(0, -4)}.ivol.json` : `${pngPath}.ivol.json`
+}
+
+export function buildIvolScreenshotManifest(args: Omit<IvolScreenshotManifest, "kind" | "version">): IvolScreenshotManifest {
+  return {
+    kind: "ivol-screenshot",
+    version: 1,
+    ...args,
+  }
 }
 
 export function loadIvolQuotesFile(path: string): OptionQuote[] {

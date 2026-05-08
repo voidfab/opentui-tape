@@ -4,9 +4,11 @@ import {
   IVOL_EXPIRIES,
   IVOL_BASE_DOMAIN,
   IVOL_STRIKES,
+  buildIvolScreenshotManifest,
   formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
+  ivolScreenshotManifestPath,
   loadIvolQuotesFile,
   parseIvolDemoArgs,
   parseIvolQuotesText,
@@ -49,6 +51,36 @@ describe("ivol demo helpers", () => {
       .toBe("ivol-raster-vol-inv-2026-05-08T12-34-56-789Z.png")
     expect(formatIvolScreenshotName("heatmap", "weird theme!", "2026-05-08T00:00:00.000Z"))
       .toBe("ivol-heatmap-weird-theme-2026-05-08T00-00-00-000Z.png")
+  })
+
+  test("screenshot manifests use a stable adjacent JSON path", () => {
+    expect(ivolScreenshotManifestPath("screenshots/ivol-raster-vol.png"))
+      .toBe("screenshots/ivol-raster-vol.ivol.json")
+    expect(buildIvolScreenshotManifest({
+      createdAt: "2026-05-08T12:34:56.789Z",
+      pngPath: "screenshots/ivol-raster-vol.png",
+      source: "demos/fixtures/ivol-demo-spx.jsonl",
+      spot: 5200,
+      mode: "raster",
+      camera: "front",
+      yAxis: "moneyness",
+      side: "put",
+      theme: "vol",
+      sensitivity: 1,
+    })).toEqual({
+      kind: "ivol-screenshot",
+      version: 1,
+      createdAt: "2026-05-08T12:34:56.789Z",
+      pngPath: "screenshots/ivol-raster-vol.png",
+      source: "demos/fixtures/ivol-demo-spx.jsonl",
+      spot: 5200,
+      mode: "raster",
+      camera: "front",
+      yAxis: "moneyness",
+      side: "put",
+      theme: "vol",
+      sensitivity: 1,
+    })
   })
 
   test("demo args support quote file and startup view presets", () => {

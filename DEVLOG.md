@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: product fixture metadata; saved-shot manifests
+1. Raster IV polish: product fixture metadata; screenshot manifest browser
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP111: IV screenshots write adjacent review manifests
 - CP110: IV demo accepts startup view/camera/axis/side presets
 - CP109: SPX fixture has terminal-scale char and PNG visual baselines
 - CP108: PNG screenshots keep readable bitmap text labels
 - CP107: Checked-in SPX-like IV fixture exercises file loading
-- CP106: IV demo can load OptionQuote JSON/JSONL files
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 111 — IV screenshot manifests
+
+**Trigger**
+
+Saved IV screenshots are useful, but a folder of PNGs quickly loses context:
+source file, mode, camera, side, y-axis, and sensitivity are not machine-readable.
+
+**What landed**
+
+- `d:ivol` now writes an adjacent `.ivol.json` manifest for each screenshot.
+- Manifest records source, spot, mode, camera, y-axis, side, theme, sensitivity,
+  PNG path, creation time, kind, and version.
+- Added helpers for manifest path and manifest construction.
+
+**Tests**
+
+- Added stable manifest path and manifest shape coverage.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-demo.test.ts` → 10 pass,
+  0 fail, 27 expect() calls.
 
 ## 2026-05-08 · Checkpoint 110 — IV demo startup presets
 
