@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP88: Hidden line overlay no longer blanks candle/range/HA modes
 - CP87: Line mode is a braille line layer, not doji dash candles
 - CP86: IV surface adds OpenTUI supersampled raster renderer
 - CP85: Desk/replay demos can switch time, HA, line, range bars
 - CP84: IV heatmap controls add theme, sensitivity, color legend
-- CP83: Added Heikin-Ashi, line, and range-bar calculations
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,35 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 88 — Restore non-line candle modes
+
+**Trigger**
+
+After CP87, only line mode rendered correctly. The new absolute LineChart
+overlay was clearing the candle pane while inactive, hiding time,
+Heikin-Ashi, and range bars.
+
+**What landed**
+
+- LineChart starts hidden inside the shared demo layout.
+- `desk.ts` and `replay.ts` only set the line overlay visible while line mode
+  is active.
+- Switching back to any candle-backed mode hides the overlay before updating
+  Candle bars.
+
+**Tests**
+
+- Added a visual regression where a hidden LineChart sits over a Candle and
+  must not blank the underlying bars.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/visual/line-chart.visual.test.ts -u`
+  → 2 pass, 0 fail, 2 snapshots, 4 expect() calls.
+- Smoke: `timeout 2 bun run demos/desk.ts` reached timeout with empty
+  `TAPE_ERROR_LOG` and stderr.
 
 ## 2026-05-08 · Checkpoint 87 — Correct line chart mode
 

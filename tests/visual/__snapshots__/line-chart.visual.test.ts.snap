@@ -10,3 +10,13 @@ exports[`LineChart visual renders connected braille line rather than candle dash
            ⢹    
 "
 `;
+
+exports[`LineChart visual hidden overlay does not blank a candle underneath 1`] = `
+"
+       │
+      │█
+      ██
+      █│
+      │ 
+"
+`;

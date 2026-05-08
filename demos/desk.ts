@@ -275,9 +275,11 @@ function rebuildDisplayedBars(lastPrice: number | null): void {
   })
   displayedBars = rebuilt.bars
   if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+    lineChart.visible = true
     candle.setBars([])
     lineChart.setData(rebuilt.bars.map(bar => bar.close))
   } else {
+    lineChart.visible = false
     lineChart.setData([])
     candle.setBars(rebuilt.bars)
   }
@@ -568,6 +570,7 @@ function flashTitle(message: string, color: RGBA, durationMs = 1500): void {
 
 function resetPanels(): void {
   candle.setBars([])
+  lineChart.visible = false
   lineChart.setData([])
   volume.setBars([])
   annotation.setBars([])

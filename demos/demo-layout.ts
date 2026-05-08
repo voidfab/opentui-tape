@@ -276,6 +276,7 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
     zIndex: 2,
     data: [],
   })
+  lineChart.visible = false
   candlePane.add(lineChart)
 
   const livePriceLine = new LivePriceLine(renderer.root.ctx, {

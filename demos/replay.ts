@@ -420,9 +420,11 @@ function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: numbe
   })
   displayedBars = rebuilt.bars
   if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+    lineChart.visible = true
     candle.setBars([])
     lineChart.setData(rebuilt.bars.map(bar => bar.close))
   } else {
+    lineChart.visible = false
     lineChart.setData([])
     candle.setBars(rebuilt.bars)
   }
@@ -531,6 +533,7 @@ async function restartPlayback(): Promise<void> {
   lastPattern = null
   recordedBookCursor = await openRecordedBookCursor()
   candle.setBars([])
+  lineChart.visible = false
   lineChart.setData([])
   candle.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
   xAxis.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
