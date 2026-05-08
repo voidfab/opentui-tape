@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
-import { buildIvolSurface, ivolSurfaceIsoCells, type OptionQuote } from "../src/index.ts"
+import {
+  buildIvolSurface,
+  ivolSurfaceIsoCells,
+  ivolSurfaceRasterPixels,
+  type OptionQuote,
+} from "../src/index.ts"
 
 const QUOTES: OptionQuote[] = [
   { expiry: "2026-01-16", strike: 90, type: "call", iv: 0.34, delta: 0.70 },
@@ -114,5 +119,33 @@ describe("buildIvolSurface", () => {
       expect(cell.y).toBeLessThan(12)
       expect(cell.cp).toBeDefined()
     }
+  })
+
+  test("raster renderer produces non-background 24-bit pixels", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const bg = RGBA.fromValues(0, 0, 0, 1)
+    const pixels = ivolSurfaceRasterPixels(
+      surface,
+      {
+        palette: [
+          RGBA.fromValues(0, 0, 1, 1),
+          RGBA.fromValues(0, 1, 1, 1),
+          RGBA.fromValues(1, 0, 0, 1),
+        ],
+        bg,
+      },
+      { pixelWidth: 80, pixelHeight: 48, min: 0.20, max: 0.40 },
+    )
+
+    expect(pixels.byteLength).toBe(80 * 48 * 4)
+    let coloured = 0
+    const seen = new Set<string>()
+    for (let i = 0; i < pixels.length; i += 4) {
+      const key = `${pixels[i]},${pixels[i + 1]},${pixels[i + 2]},${pixels[i + 3]}`
+      seen.add(key)
+      if (key !== "0,0,0,255") coloured++
+    }
+    expect(coloured).toBeGreaterThan(100)
+    expect(seen.size).toBeGreaterThan(8)
   })
 })

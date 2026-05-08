@@ -3,7 +3,7 @@
  *
  * Hotkeys:
  *   q       quit
- *   v       toggle heatmap / isometric view
+ *   v       cycle heatmap / raster / isometric view
  *   y       cycle strike / moneyness / log-moneyness / delta axis
  *   s       cycle all / call / put side filter
  *   t       cycle heat palette theme
@@ -12,7 +12,7 @@
  */
 
 import { TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
-import { IvolSurfaceChart, ivSurfaceGradient } from "../src/index.ts"
+import { IvolSurfaceChart, ivSurfaceGradient, type IvolSurfaceMode } from "../src/index.ts"
 import {
   IVOL_BASE_DOMAIN,
   IVOL_SENSITIVITY,
@@ -95,7 +95,8 @@ let sideIdx = 0
 let themeIdx = 0
 let sensitivityIdx = 0
 let showColorLegend = true
-let mode: "heatmap" | "isometric" = "heatmap"
+const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
+let modeIdx = 0
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -105,6 +106,7 @@ function refresh(): void {
   const domain = sensitivityDomain(sensitivity)
   surface.setYAxis(yAxis)
   surface.setOptionType(side)
+  const mode = MODES[modeIdx]!
   surface.setMode(mode)
   surface.setTheme({ palette: theme.palette })
   surface.setDomain(domain.min, domain.max)
@@ -122,7 +124,7 @@ renderer.keyInput.on("keypress", (event) => {
       process.exit(0)
       return
     case "v":
-      mode = mode === "heatmap" ? "isometric" : "heatmap"
+      modeIdx = (modeIdx + 1) % MODES.length
       refresh()
       return
     case "y":

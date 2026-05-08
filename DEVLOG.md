@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV surface image/Three renderer spike
-2. Replay UX: interactive recording picker
-3. Depth polish: crossed-book guardrails
-4. Heatmap controls for options split panes
-5. Options split-pane IV controls
+1. Replay UX: interactive recording picker
+2. Depth polish: crossed-book guardrails
+3. Heatmap controls for options split panes
+4. Options split-pane IV controls
+5. Raster IV polish: labels, camera, denser mesh shading
 
 ## Recent (≤5)
 
+- CP86: IV surface adds OpenTUI supersampled raster renderer
 - CP85: Desk/replay demos can switch time, HA, line, range bars
 - CP84: IV heatmap controls add theme, sensitivity, color legend
 - CP83: Added Heikin-Ashi, line, and range-bar calculations
 - CP81: IV isometric surface uses dot-sampled wire plotting
-- CP80: IV demos use dense 24-bit volatility gradient
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,50 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 86 — Supersampled IV surface renderer
+
+**Trigger**
+
+The cell-native isometric pass still read as glyph art, not a volatility
+surface. The product direction is a full terminal toolbelt for derivatives, so
+the IV surface needs a real pixel-backed path closer to the reference 3D plots.
+
+**What landed**
+
+- Added `ivolSurfaceRasterPixels(...)`, which samples the IV grid, projects it
+  into an isometric view, and writes a true RGBA pixel buffer.
+- `IvolSurfaceChart` now supports `mode: "raster"` and draws the pixel buffer
+  through OpenTUI's `drawSuperSampleBuffer(...)`.
+- `demos/ivol.ts` now defaults to raster mode and cycles
+  `raster → heatmap → isometric` with `v`.
+- Kept the previous heatmap and glyph-isometric modes as fallbacks/comparison
+  views rather than removing them.
+
+**Hurdles / notes**
+
+- The first raster pass is wire/surface-line oriented rather than fully
+  triangle-filled. It is already pixel-backed and 24-bit, but the next polish
+  pass should add camera controls, better axis labels, and denser shaded mesh
+  filling.
+- Visual snapshots flatten terminal pixels into captured glyph blocks, so they
+  are useful as a regression gate but not a faithful preview of the color-rich
+  terminal output.
+
+**Tests**
+
+- Added unit coverage that the raster renderer produces non-background,
+  multi-color RGBA pixels.
+- Added a visual snapshot for `mode: "raster"`.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/ivol-demo.test.ts tests/visual/ivol-surface.visual.test.ts -u` →
+  18 pass, 0 fail, 6 snapshots, 142 expect() calls.
+- Smoke: `timeout 3 bun run d:ivol` reached timeout with empty
+  `TAPE_ERROR_LOG`; stderr only contained Bun's script banner.
 
 ## 2026-05-08 · Checkpoint 85 — Demo candle transform modes
 

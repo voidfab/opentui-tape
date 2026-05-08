@@ -1,12 +1,15 @@
 import type { OptimizedBuffer, RenderContext } from "@opentui/core"
 import { Renderable, type RenderableOptions, RGBA } from "@opentui/core"
+import { ptr } from "bun:ffi"
 import { CANDLE } from "../charsets/index.ts"
 import { heatmapCells, type HeatmapCellsOptions, type HeatmapTheme } from "../cell-math/heatmap.ts"
 import {
   buildIvolSurface,
+  ivolSurfaceRasterPixels,
   ivolSurfaceIsoCells,
   type IvolReferencePrice,
   type IvolSurface as IvolSurfaceModel,
+  type IvolSurfaceRasterOptions,
   type IvolXAxis,
   type IvolYAxis,
 } from "../cell-math/ivol-surface.ts"
@@ -19,6 +22,8 @@ export interface IvolSurfaceTheme extends HeatmapTheme {
   readonly axis: RGBA
   readonly legend: RGBA
 }
+
+export type IvolSurfaceMode = "heatmap" | "isometric" | "raster"
 
 export function defaultIvolSurfaceTheme(): IvolSurfaceTheme {
   return {
@@ -54,7 +59,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   showYLabels?: boolean
   showLegend?: boolean
   showColorLegend?: boolean
-  mode?: "heatmap" | "isometric"
+  mode?: IvolSurfaceMode
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -76,7 +81,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private showYLabels: boolean
   private showLegend: boolean
   private showColorLegend: boolean
-  private mode: "heatmap" | "isometric"
+  private mode: IvolSurfaceMode
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -134,7 +139,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.requestRender()
   }
 
-  setMode(mode: "heatmap" | "isometric"): void {
+  setMode(mode: IvolSurfaceMode): void {
     this.mode = mode
     this.requestRender()
   }
@@ -156,10 +161,10 @@ export class IvolSurfaceRenderable extends Renderable {
     const surface = this.surface()
     if (surface.columns <= 0 || surface.rows <= 0) return
 
-    const isIso = this.mode === "isometric"
-    const headerHeight = !isIso && this.showExpiryLabels ? 1 : 0
+    const isHeatmap = this.mode === "heatmap"
+    const headerHeight = isHeatmap && this.showExpiryLabels ? 1 : 0
     const legendHeight = this.showLegend ? 1 : 0
-    const labelWidth = isIso ? 0 : this.visibleYLabelWidth(width)
+    const labelWidth = isHeatmap ? this.visibleYLabelWidth(width) : 0
     const availableRect = {
       x: this.x + labelWidth,
       y: this.y + headerHeight,
@@ -175,22 +180,26 @@ export class IvolSurfaceRenderable extends Renderable {
     }
     if (heatRect.width <= 0 || heatRect.height <= 0) return
 
-    if (!isIso && this.showExpiryLabels) this.renderExpiryLabels(buffer, surface, heatRect.x, heatRect.width)
-    if (!isIso && labelWidth > 0) this.renderYLabels(buffer, surface, labelWidth, heatRect.y, heatRect.height)
+    if (isHeatmap && this.showExpiryLabels) this.renderExpiryLabels(buffer, surface, heatRect.x, heatRect.width)
+    if (isHeatmap && labelWidth > 0) this.renderYLabels(buffer, surface, labelWidth, heatRect.y, heatRect.height)
 
     const opts: HeatmapCellsOptions = {
       ...(this.min !== null ? { min: this.min } : {}),
       ...(this.max !== null ? { max: this.max } : {}),
     }
-    const cells = isIso
-      ? ivolSurfaceIsoCells(surface, heatRect, this.theme, {
-        ...opts,
-        sampleColumns: Math.max(30, surface.columns * 12),
-        sampleRows: Math.max(16, surface.rows * 5),
-      })
-      : heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts)
-    drawShapeCells(buffer, cells, CANDLE)
-    if (isIso) this.renderIsoFrame(buffer, heatRect)
+    if (this.mode === "raster") {
+      this.renderRasterSurface(buffer, surface, heatRect, opts)
+    } else {
+      const cells = this.mode === "isometric"
+        ? ivolSurfaceIsoCells(surface, heatRect, this.theme, {
+          ...opts,
+          sampleColumns: Math.max(30, surface.columns * 12),
+          sampleRows: Math.max(16, surface.rows * 5),
+        })
+        : heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts)
+      drawShapeCells(buffer, cells, CANDLE)
+      if (this.mode === "isometric") this.renderIsoFrame(buffer, heatRect)
+    }
     if (colorLegendWidth > 0) {
       this.renderColorLegend(buffer, surface, heatRect.x + heatRect.width, heatRect.y, colorLegendWidth, heatRect.height)
     }
@@ -272,9 +281,29 @@ export class IvolSurfaceRenderable extends Renderable {
       ? "IV --"
       : `IV ${formatIv(min)}-${formatIv(max)}`
     const side = this.optionType === null ? "all" : this.optionType
-    const mode = this.mode === "isometric" ? " · iso" : ""
+    const mode = this.mode === "isometric" ? " · iso" : this.mode === "raster" ? " · raster" : ""
     const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}${mode}`
     buffer.drawText(fitText(text, width), this.x, row, this.theme.legend, this.theme.bg)
+  }
+
+  private renderRasterSurface(
+    buffer: OptimizedBuffer,
+    surface: IvolSurfaceModel,
+    rect: { x: number, y: number, width: number, height: number },
+    opts: HeatmapCellsOptions,
+  ): void {
+    const pixelWidth = Math.max(1, rect.width * 2)
+    const pixelHeight = Math.max(1, rect.height * 4)
+    const rasterOpts: IvolSurfaceRasterOptions = {
+      pixelWidth,
+      pixelHeight,
+      sampleColumns: Math.max(72, rect.width * 3),
+      sampleRows: Math.max(44, rect.height * 4),
+      ...(opts.min !== undefined ? { min: opts.min } : {}),
+      ...(opts.max !== undefined ? { max: opts.max } : {}),
+    }
+    const pixels = ivolSurfaceRasterPixels(surface, this.theme, rasterOpts)
+    buffer.drawSuperSampleBuffer(rect.x, rect.y, ptr(pixels), pixels.byteLength, "rgba8unorm", pixelWidth * 4)
   }
 
   private renderColorLegend(

@@ -97,6 +97,25 @@ describe("IvolSurface visual", () => {
     expect(frame).toMatchSnapshot()
   })
 
+  test("renders a raster IV surface mode", async () => {
+    const frame = await renderToFrame(36, 10, (ctx, root) => {
+      const surface = new IvolSurfaceChart(ctx, {
+        width: 36,
+        height: 10,
+        quotes: QUOTES,
+        referencePrice: 100,
+        yAxis: "moneyness",
+        yOrder: "ascending",
+        mode: "raster",
+        min: 0.20,
+        max: 0.70,
+      })
+      root.add(surface)
+      return surface
+    })
+    expect(frame).toMatchSnapshot()
+  })
+
   test("can render a color legend layer", async () => {
     const frame = await renderToFrame(38, 8, (ctx, root) => {
       const surface = new IvolSurfaceChart(ctx, {

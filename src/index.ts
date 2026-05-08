@@ -30,9 +30,9 @@ export {
   buildOptionChainSurface,
   type OptionExpiry, type OptionMetric, type OptionQuote,
   type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
-  buildIvolSurface, ivolSurfaceIsoCells,
+  buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
-  type IvolSurfaceIsoOptions, type IvolXAxis, type IvolYAxis,
+  type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ export {
 } from "./renderables/OptionChain.ts"
 export {
   IvolSurfaceChart, IvolSurfaceRenderable, type IvolSurfaceChartOptions,
-  type IvolSurfaceTheme, defaultIvolSurfaceTheme,
+  type IvolSurfaceMode, type IvolSurfaceTheme, defaultIvolSurfaceTheme,
 } from "./renderables/IvolSurface.ts"
 export {
   InfoBar, InfoBarRenderable, type InfoBarOptions,

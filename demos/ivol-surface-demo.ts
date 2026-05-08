@@ -1,4 +1,4 @@
-import type { IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
+import type { IvolSurfaceMode, IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
 
 export const IVOL_EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19", "2026-09-18"] as const
 export const IVOL_STRIKES = [70, 80, 90, 95, 100, 105, 110, 120, 130] as const
@@ -66,7 +66,7 @@ export function forwardByExpiry(spot = 100): Record<string, number> {
 export function formatIvolTitle(
   yAxis: IvolYAxis,
   side: OptionType | null,
-  mode: "heatmap" | "isometric",
+  mode: IvolSurfaceMode,
 ): string {
   return `ivol surface · ${side ?? "all"} · y=${formatYAxis(yAxis)} · ${mode}`
 }

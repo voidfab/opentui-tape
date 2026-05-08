@@ -50,6 +50,11 @@ export interface IvolSurfaceIsoOptions {
   readonly sampleRows?: number
 }
 
+export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
+  readonly pixelWidth: number
+  readonly pixelHeight: number
+}
+
 const ISO_CHARS = [".", ".", "·", "•", "•"] as const
 const FULL: CellOp["sv"] = [1, 1, 1, 1, 1, 1]
 
@@ -179,6 +184,61 @@ export function* ivolSurfaceIsoCells(
   }
 }
 
+export function ivolSurfaceRasterPixels(
+  surface: IvolSurface,
+  theme: HeatmapTheme,
+  opts: IvolSurfaceRasterOptions,
+): Uint8Array {
+  const width = Math.max(0, Math.floor(opts.pixelWidth))
+  const height = Math.max(0, Math.floor(opts.pixelHeight))
+  const pixels = new Uint8Array(width * height * 4)
+  fillPixels(pixels, theme.bg)
+  if (width <= 0 || height <= 0 || surface.columns <= 0 || surface.rows <= 0) return pixels
+
+  const bounds = resolveIvolBounds(surface, opts)
+  if (bounds === null) return pixels
+  const [min, max] = bounds
+  const palette = theme.palette.length > 0 ? theme.palette : [theme.bg]
+  const sampleColumns = Math.max(surface.columns, Math.floor(opts.sampleColumns ?? Math.max(48, width * 0.9)))
+  const sampleRows = Math.max(surface.rows, Math.floor(opts.sampleRows ?? Math.max(28, height * 0.75)))
+  const zBuffer = new Float32Array(width * height)
+  zBuffer.fill(-Infinity)
+
+  drawRasterFrame(pixels, width, height, theme)
+
+  let prevRow: RasterPoint[] = []
+  for (let row = 0; row < sampleRows; row++) {
+    const ny = sampleRows <= 1 ? 0.5 : row / (sampleRows - 1)
+    const currentRow: RasterPoint[] = []
+    let prev: RasterPoint | null = null
+
+    for (let col = 0; col < sampleColumns; col++) {
+      const nx = sampleColumns <= 1 ? 0.5 : col / (sampleColumns - 1)
+      const value = sampleSurfaceValue(surface, nx, ny)
+      if (value === null) {
+        currentRow.push(nullPoint())
+        prev = null
+        continue
+      }
+
+      const nz = normalize(value, min, max)
+      const point = projectRaster(nx, ny, nz, width, height)
+      point.depth = nx + ny + nz * 0.7
+      point.color = interpolatePalette(palette, nz)
+      currentRow.push(point)
+
+      splatPixel(pixels, zBuffer, width, height, point.x, point.y, point.depth, point.color, 1)
+      if (prev !== null) drawRasterLine(pixels, zBuffer, width, height, prev, point, 0.62)
+      const above = prevRow[col]
+      if (above !== undefined && above.valid) drawRasterLine(pixels, zBuffer, width, height, above, point, 0.36)
+      prev = point
+    }
+    prevRow = currentRow
+  }
+
+  return pixels
+}
+
 function sampleSurfaceValue(surface: IvolSurface, nx: number, ny: number): number | null {
   if (surface.columns <= 0 || surface.rows <= 0) return null
   if (surface.columns === 1 && surface.rows === 1) return finiteAt(surface, 0, 0)
@@ -248,6 +308,182 @@ function projectIso(nx: number, ny: number, nz: number, width: number, height: n
     clampInt(Math.round(isoX * (width - 1)), 0, width - 1),
     clampInt(Math.round(isoY * (height - 1)), 0, height - 1),
   ]
+}
+
+interface RasterPoint {
+  x: number
+  y: number
+  depth: number
+  color: RgbaBytes
+  valid: boolean
+}
+
+interface RgbaBytes {
+  r: number
+  g: number
+  b: number
+  a: number
+}
+
+function nullPoint(): RasterPoint {
+  return { x: 0, y: 0, depth: -Infinity, color: { r: 0, g: 0, b: 0, a: 0 }, valid: false }
+}
+
+function projectRaster(nx: number, ny: number, nz: number, width: number, height: number): RasterPoint {
+  const px = 0.50 + (nx - ny) * 0.34
+  const py = 0.74 + (nx + ny) * 0.15 - nz * 0.54
+  return {
+    x: clampInt(Math.round(px * (width - 1)), 0, width - 1),
+    y: clampInt(Math.round(py * (height - 1)), 0, height - 1),
+    depth: 0,
+    color: { r: 255, g: 255, b: 255, a: 255 },
+    valid: true,
+  }
+}
+
+function drawRasterFrame(pixels: Uint8Array, width: number, height: number, theme: HeatmapTheme): void {
+  if (width < 12 || height < 8) return
+  const axis = scaleColor(rgbaBytes(theme.bg), 0.85)
+  axis.r = Math.max(axis.r, 36)
+  axis.g = Math.max(axis.g, 42)
+  axis.b = Math.max(axis.b, 52)
+  const origin = { x: Math.round(width * 0.18), y: Math.round(height * 0.86) }
+  const xEnd = { x: Math.round(width * 0.88), y: Math.round(height * 0.70) }
+  const yEnd = { x: Math.round(width * 0.42), y: Math.round(height * 0.28) }
+  const zEnd = { x: Math.round(width * 0.18), y: Math.round(height * 0.16) }
+  drawPixelLine(pixels, width, height, origin.x, origin.y, xEnd.x, xEnd.y, axis)
+  drawPixelLine(pixels, width, height, origin.x, origin.y, yEnd.x, yEnd.y, axis)
+  drawPixelLine(pixels, width, height, origin.x, origin.y, zEnd.x, zEnd.y, axis)
+  for (let i = 1; i <= 4; i++) {
+    const t = i / 5
+    drawPixelLine(
+      pixels, width, height,
+      Math.round(origin.x * (1 - t) + xEnd.x * t),
+      Math.round(origin.y * (1 - t) + xEnd.y * t),
+      Math.round(yEnd.x * (1 - t) + width * 0.90 * t),
+      Math.round(yEnd.y * (1 - t) + height * 0.14 * t),
+      scaleColor(axis, 0.65),
+    )
+  }
+}
+
+function drawRasterLine(
+  pixels: Uint8Array,
+  zBuffer: Float32Array,
+  width: number,
+  height: number,
+  a: RasterPoint,
+  b: RasterPoint,
+  alpha: number,
+): void {
+  const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y), 1)
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const x = Math.round(a.x * (1 - t) + b.x * t)
+    const y = Math.round(a.y * (1 - t) + b.y * t)
+    const depth = a.depth * (1 - t) + b.depth * t
+    const color = mixColor(a.color, b.color, t, alpha)
+    splatPixel(pixels, zBuffer, width, height, x, y, depth, color, 0)
+  }
+}
+
+function splatPixel(
+  pixels: Uint8Array,
+  zBuffer: Float32Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  depth: number,
+  color: RgbaBytes,
+  radius: number,
+): void {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const px = x + dx
+      const py = y + dy
+      if (px < 0 || py < 0 || px >= width || py >= height) continue
+      const idx = py * width + px
+      if (depth < zBuffer[idx]!) continue
+      zBuffer[idx] = depth
+      writePixel(pixels, idx, color)
+    }
+  }
+}
+
+function drawPixelLine(
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: RgbaBytes,
+): void {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1)
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const x = Math.round(x0 * (1 - t) + x1 * t)
+    const y = Math.round(y0 * (1 - t) + y1 * t)
+    if (x < 0 || y < 0 || x >= width || y >= height) continue
+    writePixel(pixels, y * width + x, color)
+  }
+}
+
+function fillPixels(pixels: Uint8Array, color: import("@opentui/core").RGBA): void {
+  const c = rgbaBytes(color)
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = c.r
+    pixels[i + 1] = c.g
+    pixels[i + 2] = c.b
+    pixels[i + 3] = c.a
+  }
+}
+
+function writePixel(pixels: Uint8Array, pixelIndex: number, color: RgbaBytes): void {
+  const i = pixelIndex * 4
+  pixels[i] = color.r
+  pixels[i + 1] = color.g
+  pixels[i + 2] = color.b
+  pixels[i + 3] = color.a
+}
+
+function interpolatePalette(palette: ReadonlyArray<import("@opentui/core").RGBA>, n: number): RgbaBytes {
+  if (palette.length <= 0) return { r: 255, g: 255, b: 255, a: 255 }
+  if (palette.length === 1) return rgbaBytes(palette[0]!)
+  const scaled = Math.min(1, Math.max(0, n)) * (palette.length - 1)
+  const lo = Math.floor(scaled)
+  const hi = Math.min(palette.length - 1, lo + 1)
+  return mixColor(rgbaBytes(palette[lo]!), rgbaBytes(palette[hi]!), scaled - lo, 1)
+}
+
+function mixColor(a: RgbaBytes, b: RgbaBytes, t: number, alpha: number): RgbaBytes {
+  const nt = Math.min(1, Math.max(0, t))
+  return {
+    r: Math.round(a.r * (1 - nt) + b.r * nt),
+    g: Math.round(a.g * (1 - nt) + b.g * nt),
+    b: Math.round(a.b * (1 - nt) + b.b * nt),
+    a: Math.round(255 * Math.min(1, Math.max(0, alpha))),
+  }
+}
+
+function scaleColor(color: RgbaBytes, factor: number): RgbaBytes {
+  return {
+    r: Math.round(color.r * factor),
+    g: Math.round(color.g * factor),
+    b: Math.round(color.b * factor),
+    a: color.a,
+  }
+}
+
+function rgbaBytes(color: import("@opentui/core").RGBA): RgbaBytes {
+  return {
+    r: Math.round(color.r * 255),
+    g: Math.round(color.g * 255),
+    b: Math.round(color.b * 255),
+    a: Math.round((color.a ?? 1) * 255),
+  }
 }
 
 function deriveExpiries(quotes: ReadonlyArray<OptionQuote>, xAxis: IvolXAxis): OptionExpiry[] {
