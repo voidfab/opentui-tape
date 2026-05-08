@@ -43,6 +43,14 @@ describe("options demo detail rows", () => {
       .toBe("CALL 02/20 100 IV 0.50 OI 1480 B 2.10 A 2.22 TH 2.16 D 0.55 G 0.09 T -0.04 V 0.30")
   })
 
+  test("focuses the active metric first with a fuller metric label", () => {
+    const quote = selectedOptionQuote(QUOTES, { expiry: "2026-02-20", strike: 100 }, "call")
+    expect(formatOptionDetail("CALL", quote, "ask"))
+      .toBe("CALL 02/20 100 ASK 2.22 IV 0.50 OI 1480 B 2.10 TH 2.16 D 0.55 G 0.09 T -0.04 V 0.30")
+    expect(formatOptionDetail("CALL", quote, "theo"))
+      .toContain("THEO 2.16")
+  })
+
   test("missing selections get a stable detail row", () => {
     const quote = selectedOptionQuote(QUOTES, { expiry: "2026-03-20", strike: 105 }, "call")
     expect(formatOptionDetail("CALL", quote)).toBe("CALL no contract")

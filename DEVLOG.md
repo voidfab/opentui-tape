@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Replay UX: interactive recording picker
-2. OptionChain polish: metric-specific side detail rows
-3. Demo polish: expose rebuild window limits in UI
-4. Recording polish: optional review note prompt on stop
-5. Replay picker: select by filtered list index
+2. Demo polish: expose rebuild window limits in UI
+3. Recording polish: optional review note prompt on stop
+4. Replay picker: select by filtered list index
+5. OptionChain polish: richer selected-contract comparison
 
 ## Recent (≤5)
 
+- CP67: Option detail rows focus the active metric
 - CP66: Replay list filters by tags and search text
 - CP65: Replay `--thumbs` renders ANSI PNG thumbnails
 - CP64: Recording manifests persist preview dimensions
 - CP63: Demo interval changes rebuild played/recent candles
-- CP62: Replay manifests carry review notes and tags
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,40 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 67 — Metric-focused option details
+
+**Trigger**
+
+After side-specific option legends, the selected contract detail rows still
+looked the same for every metric. Cycling IV/OI/bid/ask/theo should also
+shift the detail row's emphasis.
+
+**What landed**
+
+- `formatOptionDetail()` accepts an optional focus metric.
+- The options demo passes the active metric into both call and put detail
+  rows.
+- Focused bid/ask/theo fields use fuller labels (`BID`, `ASK`, `THEO`) and
+  move ahead of the other metric fields.
+
+**Hurdles / notes**
+
+- The default detail output is unchanged when no focus metric is supplied, so
+  existing tests and helper callers keep the compact shape.
+
+**Tests**
+
+- `tests/options-detail.test.ts` covers focused metric ordering and labels.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/options-detail.test.ts tests/options-metrics.test.ts
+  tests/visual/option-chain.visual.test.ts` → typecheck clean; 14 pass,
+  0 fail, 5 snapshots, 23 expect() calls.
 
 ---
 

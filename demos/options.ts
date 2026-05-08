@@ -165,8 +165,8 @@ function refresh(): void {
     chain.setDomain(domain.min, domain.max)
     chain.setSelection(selection)
   }
-  callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"))
-  putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"))
+  callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"), metric)
+  putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"), metric)
   callTitle.content = formatOptionSideMetricLegend("call", metric, domain)
   putTitle.content = formatOptionSideMetricLegend("put", metric, domain)
   legend.content = formatOptionMetricLegend(metric, domain)
