@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: labels, camera, denser mesh shading
+1. Raster IV polish: denser demo mesh; lighting/occlusion refinement
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP100: Raster IV frame/labels now follow camera presets
 - CP99: Raster IV surface gets camera presets and demo control
 - CP98: Raster IV surface fills mesh triangles instead of wire-only strokes
 - CP97: Devlog queue refreshed after the options/replay/depth batch
 - CP96: Options demo adds a compact colour legend layer
-- CP95: Options demo can toggle heatmap palette theme
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 100 — Raster IV frame and labels
+
+**Trigger**
+
+CP99 exposed camera presets, but the raster frame still used fixed balanced
+geometry and raster mode lacked crisp terminal text labels. The surface read
+better, but orientation still felt vague.
+
+**What landed**
+
+- Raster pixel frame geometry now derives from the active camera preset.
+- `IvolSurfaceChart` overlays crisp `IV`, `skew`, and `term` labels in raster
+  mode after drawing the supersampled pixel surface.
+- Visual snapshots now lock the labeled raster view.
+
+**Hurdles / notes**
+
+- The labels are intentionally drawn in the renderable layer, not the pixel
+  rasterizer, so they stay legible at terminal-cell resolution.
+- This is still a pragmatic OpenTUI renderer. The next visual jumps are denser
+  demo data and lighting/occlusion polish.
+
+**Tests**
+
+- Regenerated IV surface visual snapshots.
+- Re-ran raster pixel/unit coverage.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/visual/ivol-surface.visual.test.ts -u` → 15 pass, 0 fail,
+  6 snapshots, 134 expect() calls.
 
 ## 2026-05-08 · Checkpoint 99 — Raster IV camera presets
 

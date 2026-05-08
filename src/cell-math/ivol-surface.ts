@@ -207,7 +207,7 @@ export function ivolSurfaceRasterPixels(
   const zBuffer = new Float32Array(width * height)
   zBuffer.fill(-Infinity)
 
-  drawRasterFrame(pixels, width, height, theme)
+  drawRasterFrame(pixels, width, height, theme, opts.camera ?? "balanced")
 
   let prevRow: RasterPoint[] = []
   for (let row = 0; row < sampleRows; row++) {
@@ -375,16 +375,20 @@ function rasterCameraParams(camera: IvolRasterCamera): {
   }
 }
 
-function drawRasterFrame(pixels: Uint8Array, width: number, height: number, theme: HeatmapTheme): void {
+function drawRasterFrame(
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  theme: HeatmapTheme,
+  camera: IvolRasterCamera,
+): void {
   if (width < 12 || height < 8) return
   const axis = scaleColor(rgbaBytes(theme.bg), 0.85)
   axis.r = Math.max(axis.r, 36)
   axis.g = Math.max(axis.g, 42)
   axis.b = Math.max(axis.b, 52)
-  const origin = { x: Math.round(width * 0.18), y: Math.round(height * 0.86) }
-  const xEnd = { x: Math.round(width * 0.88), y: Math.round(height * 0.70) }
-  const yEnd = { x: Math.round(width * 0.42), y: Math.round(height * 0.28) }
-  const zEnd = { x: Math.round(width * 0.18), y: Math.round(height * 0.16) }
+  const frame = rasterFramePoints(width, height, camera)
+  const { origin, xEnd, yEnd, zEnd, farEnd } = frame
   drawPixelLine(pixels, width, height, origin.x, origin.y, xEnd.x, xEnd.y, axis)
   drawPixelLine(pixels, width, height, origin.x, origin.y, yEnd.x, yEnd.y, axis)
   drawPixelLine(pixels, width, height, origin.x, origin.y, zEnd.x, zEnd.y, axis)
@@ -394,10 +398,34 @@ function drawRasterFrame(pixels: Uint8Array, width: number, height: number, them
       pixels, width, height,
       Math.round(origin.x * (1 - t) + xEnd.x * t),
       Math.round(origin.y * (1 - t) + xEnd.y * t),
-      Math.round(yEnd.x * (1 - t) + width * 0.90 * t),
-      Math.round(yEnd.y * (1 - t) + height * 0.14 * t),
+      Math.round(yEnd.x * (1 - t) + farEnd.x * t),
+      Math.round(yEnd.y * (1 - t) + farEnd.y * t),
       scaleColor(axis, 0.65),
     )
+  }
+}
+
+function rasterFramePoints(width: number, height: number, camera: IvolRasterCamera): {
+  origin: { x: number, y: number }
+  xEnd: { x: number, y: number }
+  yEnd: { x: number, y: number }
+  zEnd: { x: number, y: number }
+  farEnd: { x: number, y: number }
+} {
+  const params = rasterCameraParams(camera)
+  const project = (nx: number, ny: number, nz: number) => {
+    const point = projectRaster(nx, ny, nz, width, height, camera)
+    return { x: point.x, y: point.y }
+  }
+  return {
+    origin: project(0, 0, 0),
+    xEnd: project(1, 0, 0),
+    yEnd: project(0, 1, 0),
+    zEnd: project(0, 0, 1),
+    farEnd: {
+      x: clampInt(Math.round((0.50 + (1 - 1) * params.skew) * (width - 1)), 0, width - 1),
+      y: clampInt(Math.round((params.yBase + (1 + 1) * params.termSlope - 1 * params.heightScale) * (height - 1)), 0, height - 1),
+    },
   }
 }
 

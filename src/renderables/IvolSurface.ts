@@ -316,6 +316,7 @@ export class IvolSurfaceRenderable extends Renderable {
     }
     const pixels = ivolSurfaceRasterPixels(surface, this.theme, rasterOpts)
     buffer.drawSuperSampleBuffer(rect.x, rect.y, ptr(pixels), pixels.byteLength, "rgba8unorm", pixelWidth * 4)
+    this.renderRasterLabels(buffer, rect)
   }
 
   private renderColorLegend(
@@ -375,6 +376,17 @@ export class IvolSurfaceRenderable extends Renderable {
     buffer.drawText("skew", Math.max(rect.x, yEnd.x - 2), Math.max(rect.y, yEnd.y - 1), this.theme.header, this.theme.bg)
     buffer.drawText("IV", Math.min(rect.x + rect.width - 2, zEnd.x + 1), zEnd.y, this.theme.header, this.theme.bg)
   }
+
+  private renderRasterLabels(
+    buffer: OptimizedBuffer,
+    rect: { x: number, y: number, width: number, height: number },
+  ): void {
+    if (rect.width < 14 || rect.height < 6) return
+    const labels = rasterLabelPoints(rect, this.rasterCamera)
+    drawLabel(buffer, "IV", labels.iv, rect, this.theme.header, this.theme.bg)
+    drawLabel(buffer, "skew", labels.skew, rect, this.theme.header, this.theme.bg)
+    drawLabel(buffer, "term", labels.term, rect, this.theme.header, this.theme.bg)
+  }
 }
 
 interface Point {
@@ -391,6 +403,56 @@ function isoFramePoint(
     x: rect.x + Math.max(0, Math.min(rect.width - 1, Math.round(nx * (rect.width - 1)))),
     y: rect.y + Math.max(0, Math.min(rect.height - 1, Math.round(ny * (rect.height - 1)))),
   }
+}
+
+function rasterLabelPoints(
+  rect: { x: number, y: number, width: number, height: number },
+  camera: IvolRasterCamera,
+): { iv: Point, skew: Point, term: Point } {
+  switch (camera) {
+    case "front":
+      return {
+        iv: rectPoint(rect, 0.12, 0.12),
+        skew: rectPoint(rect, 0.38, 0.14),
+        term: rectPoint(rect, 0.80, 0.74),
+      }
+    case "steep":
+      return {
+        iv: rectPoint(rect, 0.10, 0.18),
+        skew: rectPoint(rect, 0.42, 0.22),
+        term: rectPoint(rect, 0.76, 0.86),
+      }
+    case "balanced":
+      return {
+        iv: rectPoint(rect, 0.12, 0.14),
+        skew: rectPoint(rect, 0.43, 0.18),
+        term: rectPoint(rect, 0.78, 0.80),
+      }
+  }
+}
+
+function rectPoint(
+  rect: { x: number, y: number, width: number, height: number },
+  nx: number,
+  ny: number,
+): Point {
+  return {
+    x: rect.x + clampInt(Math.round(nx * (rect.width - 1)), 0, rect.width - 1),
+    y: rect.y + clampInt(Math.round(ny * (rect.height - 1)), 0, rect.height - 1),
+  }
+}
+
+function drawLabel(
+  buffer: OptimizedBuffer,
+  text: string,
+  point: Point,
+  rect: { x: number, y: number, width: number, height: number },
+  fg: RGBA,
+  bg: RGBA,
+): void {
+  const x = clampInt(point.x, rect.x, rect.x + Math.max(0, rect.width - text.length))
+  const y = clampInt(point.y, rect.y, rect.y + rect.height - 1)
+  buffer.drawText(fitText(text, rect.x + rect.width - x), x, y, fg, bg)
 }
 
 function lerpPoint(a: Point, b: Point, t: number): Point {
