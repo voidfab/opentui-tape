@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay seek: stream book snapshots instead of full sidecar load
-2. Replay list polish: render image thumbnails in a picker
-3. OptionChain polish: side-specific legends and palettes
-4. Replay pack polish: manifest notes/tags for review sessions
-5. Demo timeframe control: rebuild candles when interval changes
+1. Replay list polish: render image thumbnails in a picker
+2. OptionChain polish: side-specific legends and palettes
+3. Replay pack polish: manifest notes/tags for review sessions
+4. Demo timeframe control: rebuild candles when interval changes
+5. Record/replay polish: package preview metadata for review flows
 
 ## Recent (≤5)
 
+- CP59: Replay streams book sidecars with a timestamp cursor
 - CP58: TapeStore compacts timestamp indexes from canonical JSONL
 - CP57: TapeStore supports opt-in stale-lock recovery
 - CP56: Replay `--pack --out=DIR` writes packaged sessions elsewhere
 - CP55: Replay `--pack --move` removes old flat artefacts after copy
-- CP54: Option demo shows metric-specific domains and legends
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 59 — Streaming book replay cursor
+
+**Trigger**
+
+Replay could target a packaged session with a sibling `.book.jsonl`, but it
+loaded the whole book stream before rendering the first tick. That makes
+large recordings awkward and keeps replay from behaving like a seekable
+stream.
+
+**What landed**
+
+- `readBookSnapshotsJsonl()` now parses book JSONL incrementally from the
+  file stream.
+- Added `ReplayBookCursor`, a forward timestamp cursor that prefetches one
+  snapshot and advances to the latest snapshot at or before the current tick.
+- `demos/replay.ts` now uses the cursor for order-book sidecars and reopens it
+  on restart.
+- Replay labels show `books=stream:<read-count>` so reviewers can see that
+  the sidecar is being consumed lazily.
+
+**Hurdles / notes**
+
+- Ticks are still loaded eagerly. That is fine for now because replay timing,
+  interval rebuilds, and progress labels all depend on random access to the
+  tick array. The book stream was the larger avoidable memory spike.
+- Validation errors are rewritten with the real stream record number because
+  per-record cursor validation otherwise only sees a one-row slice.
+
+**Tests**
+
+- `tests/replay-book-cursor.test.ts` covers bounded prefetching, timestamp
+  advancement, and stream record-number validation errors.
+- `tests/book-jsonl.test.ts` still covers load/read round-trips and early
+  stream termination.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/book-jsonl.test.ts tests/replay-book-cursor.test.ts` → typecheck
+  clean; 8 pass, 0 fail, 19 expect() calls.
 
 ---
 

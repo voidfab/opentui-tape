@@ -58,16 +58,15 @@ import {
   packageFlatRecordingSession,
   ReplayInputError,
   resolveReplayTarget,
-  validateReplayBookSnapshots,
   validateReplayTicks,
   type ReplayTarget,
 } from "./replay-files.ts"
+import { ReplayBookCursor } from "./replay-book-cursor.ts"
 import {
   captureFrame, renderFrameToPng,
   aggregateTicksToBars,
   classify,
   syntheticBookEvolver,
-  loadBookSnapshotsJsonl,
   loadTicksJsonl,
   type SyntheticBookEvolver,
 } from "../src/index.ts"
@@ -247,11 +246,15 @@ if (ticks.length === 0) {
   process.exit(2)
 }
 
-let recordedBooks: OrderBookSnapshot[] = []
+async function openRecordedBookCursor(): Promise<ReplayBookCursor | null> {
+  if (replayTarget.bookPath === undefined || !existsSync(replayTarget.bookPath)) return null
+  return ReplayBookCursor.open(replayTarget.bookPath)
+}
+
+let recordedBookCursor: ReplayBookCursor | null = null
 if (replayTarget.bookPath !== undefined && existsSync(replayTarget.bookPath)) {
   try {
-    recordedBooks = await loadBookSnapshotsJsonl(replayTarget.bookPath)
-    validateReplayBookSnapshots(recordedBooks, replayTarget.bookPath)
+    recordedBookCursor = await openRecordedBookCursor()
   } catch (err) {
     if (err instanceof ReplayInputError) {
       process.stderr.write(`${err.message}\n`)
@@ -274,7 +277,6 @@ let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
 let intervalIdx = 1
-let bookCursor = 0
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -317,7 +319,7 @@ function refreshLabels(): void {
   const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
   const progress = `${cursor}/${ticks.length}`
   const fileTag = basename(replayTarget.manifestPath ?? replayTarget.tickPath)
-  const bookBadge = recordedBooks.length > 0 ? ` · books=${recordedBooks.length}` : ""
+  const bookBadge = recordedBookCursor === null ? "" : ` · books=stream:${recordedBookCursor.getReadCount()}`
   const interval = REPLAY_INTERVALS_MS[intervalIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
@@ -406,7 +408,7 @@ function shutdown(exitCode: number): void {
 process.on("SIGINT",  () => shutdown(0))
 process.on("SIGTERM", () => shutdown(0))
 
-function applyTick(tick: Tick): void {
+async function applyTick(tick: Tick): Promise<void> {
   if (!alive) return
   const bucket = bucketOf(tick.ts)
   if (bucket > currentBar) {
@@ -422,7 +424,7 @@ function applyTick(tick: Tick): void {
   }
   candle.onTick(tick)
   syncDerivedBars(tick.price)
-  book.setBook(bookForTick(tick))
+  book.setBook(await bookForTick(tick))
 
   const recordedSide = tick.side
   const inferredSide: Tick["side"] | undefined =
@@ -438,16 +440,10 @@ function applyTick(tick: Tick): void {
   perfHud.poke()
 }
 
-function bookForTick(tick: Tick): { asks: OrderBookSnapshot["asks"], bids: OrderBookSnapshot["bids"] } {
-  if (recordedBooks.length === 0) return bookEvolver.next(tick.price)
-  while (
-    bookCursor + 1 < recordedBooks.length &&
-    recordedBooks[bookCursor + 1]!.ts <= tick.ts
-  ) {
-    bookCursor++
-  }
-  const snapshot = recordedBooks[bookCursor]
-  if (snapshot === undefined || snapshot.ts > tick.ts) return bookEvolver.next(tick.price)
+async function bookForTick(tick: Tick): Promise<{ asks: OrderBookSnapshot["asks"], bids: OrderBookSnapshot["bids"] }> {
+  if (recordedBookCursor === null) return bookEvolver.next(tick.price)
+  const snapshot = await recordedBookCursor.advanceTo(tick.ts)
+  if (snapshot === null) return bookEvolver.next(tick.price)
   return { asks: snapshot.asks, bids: snapshot.bids }
 }
 
@@ -471,7 +467,7 @@ async function playbackLoop(): Promise<void> {
 
     const tick = ticks[cursor]!
     const prev = cursor > 0 ? ticks[cursor - 1]! : tick
-    applyTick(tick)
+    await applyTick(tick)
     cursor++
     refreshLabels()
 
@@ -497,11 +493,11 @@ function flashTitle(message: string, color: RGBA, durationMs = 1500): void {
   }, durationMs)
 }
 
-function restartPlayback(): void {
+async function restartPlayback(): Promise<void> {
   cursor = 0
   lastTradePrice = null
   lastPattern = null
-  bookCursor = 0
+  recordedBookCursor = await openRecordedBookCursor()
   candle.setBars([])
   candle.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
   xAxis.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
@@ -560,12 +556,13 @@ renderer.keyInput.on("keypress", (event) => {
       refreshLabels()
       return
     case "r":
-      restartPlayback()
-      // Loop drives itself if cursor was at end; otherwise it's already
-      // running and will pick up the new cursor next iteration.
-      if (cursor === 0 && !alive === false) {
-        void playbackLoop().catch((err) => logFatal("restart playbackLoop", err))
-      }
+      void restartPlayback().then(() => {
+        // Loop drives itself if cursor was at end; otherwise it's already
+        // running and will pick up the new cursor next iteration.
+        if (cursor === 0 && !alive === false) {
+          void playbackLoop().catch((err) => logFatal("restart playbackLoop", err))
+        }
+      }).catch((err) => logFatal("restartPlayback", err))
       return
     case "s":
       saveScreenshot()

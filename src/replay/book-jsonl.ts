@@ -39,7 +39,28 @@ export function* decodeBookSnapshotsJsonl(data: string): Generator<OrderBookSnap
 export async function* readBookSnapshotsJsonl(
   path: string,
 ): AsyncGenerator<OrderBookSnapshot, void, undefined> {
-  yield* decodeBookSnapshotsJsonl(await Bun.file(path).text())
+  const reader = Bun.file(path).stream().getReader()
+  const decoder = new TextDecoder()
+  let pending = ""
+
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      pending += decoder.decode(value, { stream: true })
+      let newline = pending.indexOf("\n")
+      while (newline >= 0) {
+        const line = pending.slice(0, newline)
+        if (line.length > 0) yield JSON.parse(line) as OrderBookSnapshot
+        pending = pending.slice(newline + 1)
+        newline = pending.indexOf("\n")
+      }
+    }
+    pending += decoder.decode()
+    if (pending.length > 0) yield JSON.parse(pending) as OrderBookSnapshot
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 export async function loadBookSnapshotsJsonl(path: string): Promise<OrderBookSnapshot[]> {
