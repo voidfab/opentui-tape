@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP98: Raster IV surface fills mesh triangles instead of wire-only strokes
 - CP97: Devlog queue refreshed after the options/replay/depth batch
 - CP96: Options demo adds a compact colour legend layer
 - CP95: Options demo can toggle heatmap palette theme
 - CP94: Options demo adds split-pane heatmap sensitivity controls
-- CP93: OrderBook normalizes depth sides before quote/render access
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,43 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 98 — Filled raster IV surface mesh
+
+**Trigger**
+
+The IV raster view still read too much like scattered wire strokes. To move
+toward the expected 3D volatility-surface look, raster mode needs continuous
+surface fill, not just projected sample lines.
+
+**What landed**
+
+- Raster rendering now fills each projected grid quad as two shaded triangles.
+- Wire/splat drawing still runs over the filled mesh, keeping term/skew contour
+  structure visible.
+- Triangle fill uses the same z-buffer as lines and points, so nearer surface
+  patches occlude farther ones consistently.
+
+**Hurdles / notes**
+
+- This is still a CPU pixel renderer inside the existing OpenTUI supersample
+  path. It is a visual upgrade without introducing a Three.js/browser
+  dependency into the terminal demo.
+- Next polish should improve camera/framing controls and axis labels, since the
+  surface itself now has enough body to carry those labels.
+
+**Tests**
+
+- Regenerated IV surface visual snapshots.
+- Re-ran raster pixel coverage to ensure output remains true-colour and
+  non-background.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/visual/ivol-surface.visual.test.ts -u` → 14 pass, 0 fail,
+  6 snapshots, 133 expect() calls.
 
 ## 2026-05-08 · Checkpoint 97 — Queue trim after controls batch
 

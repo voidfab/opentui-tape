@@ -227,9 +227,16 @@ export function ivolSurfaceRasterPixels(
       point.color = interpolatePalette(palette, nz)
       currentRow.push(point)
 
+      const left = prev
+      const above = prevRow[col]
+      const aboveLeft = col > 0 ? prevRow[col - 1] : undefined
+      if (left !== null && above !== undefined && above.valid && aboveLeft !== undefined && aboveLeft.valid) {
+        fillRasterTriangle(pixels, zBuffer, width, height, aboveLeft, above, point, 0.84)
+        fillRasterTriangle(pixels, zBuffer, width, height, aboveLeft, point, left, 0.84)
+      }
+
       splatPixel(pixels, zBuffer, width, height, point.x, point.y, point.depth, point.color, 1)
       if (prev !== null) drawRasterLine(pixels, zBuffer, width, height, prev, point, 0.62)
-      const above = prevRow[col]
       if (above !== undefined && above.valid) drawRasterLine(pixels, zBuffer, width, height, above, point, 0.36)
       prev = point
     }
@@ -385,6 +392,63 @@ function drawRasterLine(
     const color = mixColor(a.color, b.color, t, alpha)
     splatPixel(pixels, zBuffer, width, height, x, y, depth, color, 0)
   }
+}
+
+function fillRasterTriangle(
+  pixels: Uint8Array,
+  zBuffer: Float32Array,
+  width: number,
+  height: number,
+  a: RasterPoint,
+  b: RasterPoint,
+  c: RasterPoint,
+  alpha: number,
+): void {
+  const minX = clampInt(Math.floor(Math.min(a.x, b.x, c.x)), 0, width - 1)
+  const maxX = clampInt(Math.ceil(Math.max(a.x, b.x, c.x)), 0, width - 1)
+  const minY = clampInt(Math.floor(Math.min(a.y, b.y, c.y)), 0, height - 1)
+  const maxY = clampInt(Math.ceil(Math.max(a.y, b.y, c.y)), 0, height - 1)
+  const area = edge(a.x, a.y, b.x, b.y, c.x, c.y)
+  if (Math.abs(area) < 1e-6) return
+
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const px = x + 0.5
+      const py = y + 0.5
+      const w0 = edge(b.x, b.y, c.x, c.y, px, py) / area
+      const w1 = edge(c.x, c.y, a.x, a.y, px, py) / area
+      const w2 = edge(a.x, a.y, b.x, b.y, px, py) / area
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue
+      const depth = a.depth * w0 + b.depth * w1 + c.depth * w2 - 0.01
+      const color = blendTriangleColor(a.color, b.color, c.color, w0, w1, w2, alpha)
+      splatPixel(pixels, zBuffer, width, height, x, y, depth, color, 0)
+    }
+  }
+}
+
+function edge(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
+  return (cx - ax) * (by - ay) - (cy - ay) * (bx - ax)
+}
+
+function blendTriangleColor(
+  a: RgbaBytes,
+  b: RgbaBytes,
+  c: RgbaBytes,
+  w0: number,
+  w1: number,
+  w2: number,
+  alpha: number,
+): RgbaBytes {
+  return {
+    r: clampByte((a.r * w0 + b.r * w1 + c.r * w2) * alpha),
+    g: clampByte((a.g * w0 + b.g * w1 + c.g * w2) * alpha),
+    b: clampByte((a.b * w0 + b.b * w1 + c.b * w2) * alpha),
+    a: 255,
+  }
+}
+
+function clampByte(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)))
 }
 
 function splatPixel(
