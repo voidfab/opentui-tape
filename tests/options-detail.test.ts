@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { OptionQuote } from "../src/index.ts"
-import { formatOptionDetail, selectedOptionQuote } from "../demos/options-detail.ts"
+import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "../demos/options-detail.ts"
 
 const QUOTES: OptionQuote[] = [
   {
@@ -54,5 +54,24 @@ describe("options demo detail rows", () => {
   test("missing selections get a stable detail row", () => {
     const quote = selectedOptionQuote(QUOTES, { expiry: "2026-03-20", strike: 105 }, "call")
     expect(formatOptionDetail("CALL", quote)).toBe("CALL no contract")
+  })
+
+  test("compares the selected call and put for the active metric", () => {
+    const call = selectedOptionQuote(QUOTES, { expiry: "2026-02-20", strike: 100 }, "call")
+    const put = selectedOptionQuote(QUOTES, { expiry: "2026-02-20", strike: 100 }, "put")
+
+    expect(formatOptionComparison(call, put, "iv"))
+      .toBe("PAIR 02/20 100 IV C 0.50 P 0.62 C-P -0.12")
+    expect(formatOptionComparison(call, put, "openInterest"))
+      .toBe("PAIR 02/20 100 OI C 1480 P 1600 C-P -120")
+    expect(formatOptionComparison(call, put, "bid"))
+      .toBe("PAIR 02/20 100 BID C 2.10 P 2.40 C-P -0.30")
+  })
+
+  test("comparison rows tolerate missing sides or metrics", () => {
+    const call = selectedOptionQuote(QUOTES, { expiry: "2026-02-20", strike: 100 }, "call")
+    expect(formatOptionComparison(call, null, "ask"))
+      .toBe("PAIR 02/20 100 ASK C 2.22 P -- C-P --")
+    expect(formatOptionComparison(null, null, "theo")).toBe("PAIR no contracts")
   })
 })

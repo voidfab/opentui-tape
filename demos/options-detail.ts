@@ -40,8 +40,60 @@ export function formatOptionDetail(label: string, quote: OptionQuote | null, foc
   return parts.join(" ")
 }
 
+export function formatOptionComparison(
+  call: OptionQuote | null,
+  put: OptionQuote | null,
+  focusMetric: OptionMetric = "iv",
+): string {
+  if (call === null && put === null) return "PAIR no contracts"
+  const anchor = call ?? put!
+  const label = metricLabel(focusMetric)
+  const callValue = call === null ? null : optionMetricValue(call, focusMetric)
+  const putValue = put === null ? null : optionMetricValue(put, focusMetric)
+  const diff = callValue === null || putValue === null ? null : callValue - putValue
+  return [
+    "PAIR",
+    formatExpiry(anchor.expiry),
+    anchor.strike.toString(),
+    label,
+    `C ${formatMetricValue(callValue, focusMetric)}`,
+    `P ${formatMetricValue(putValue, focusMetric)}`,
+    `C-P ${formatMetricValue(diff, focusMetric, true)}`,
+  ].join(" ")
+}
+
 function finite(value: number | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value)
+}
+
+function optionMetricValue(quote: OptionQuote, metric: OptionMetric): number | null {
+  switch (metric) {
+    case "iv": return finite(quote.iv) ? quote.iv : null
+    case "openInterest": return finite(quote.openInterest) ? quote.openInterest : null
+    case "bid": return finite(quote.bid) ? quote.bid : null
+    case "ask": return finite(quote.ask) ? quote.ask : null
+    case "theo": return finite(quote.theo) ? quote.theo : null
+  }
+}
+
+function metricLabel(metric: OptionMetric): string {
+  switch (metric) {
+    case "iv": return "IV"
+    case "openInterest": return "OI"
+    case "bid": return "BID"
+    case "ask": return "ASK"
+    case "theo": return "THEO"
+  }
+}
+
+function formatMetricValue(value: number | null, metric: OptionMetric, signed = false): string {
+  if (value === null) return "--"
+  if (metric === "openInterest") {
+    const rounded = Math.round(value)
+    return signed && rounded > 0 ? `+${rounded}` : rounded.toString()
+  }
+  const formatted = value.toFixed(2)
+  return signed && value > 0 ? `+${formatted}` : formatted
 }
 
 function optionMetricParts(quote: OptionQuote): Array<{ metric: OptionMetric, compact: string, focused: string }> {

@@ -11,7 +11,7 @@
 import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { OptionChain } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
-import { formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
+import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 import {
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
@@ -45,6 +45,15 @@ const legend = new TextRenderable(root.ctx, {
   fg: RGBA.fromValues(0.58, 0.62, 0.70, 1),
 })
 root.add(legend)
+
+const comparison = new TextRenderable(root.ctx, {
+  id: "comparison",
+  width: "100%",
+  height: 1,
+  content: "",
+  fg: RGBA.fromValues(0.72, 0.76, 0.84, 1),
+})
+root.add(comparison)
 
 const pane = new BoxRenderable(root.ctx, {
   id: "pane",
@@ -165,8 +174,11 @@ function refresh(): void {
     chain.setDomain(domain.min, domain.max)
     chain.setSelection(selection)
   }
-  callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"), metric)
-  putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"), metric)
+  const callQuote = selectedOptionQuote(quotes, selection, "call")
+  const putQuote = selectedOptionQuote(quotes, selection, "put")
+  callDetail.content = formatOptionDetail("CALL", callQuote, metric)
+  putDetail.content = formatOptionDetail("PUT ", putQuote, metric)
+  comparison.content = formatOptionComparison(callQuote, putQuote, metric)
   callTitle.content = formatOptionSideMetricLegend("call", metric, domain)
   putTitle.content = formatOptionSideMetricLegend("put", metric, domain)
   legend.content = formatOptionMetricLegend(metric, domain)

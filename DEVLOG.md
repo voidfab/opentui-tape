@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Replay UX: interactive recording picker
-2. OptionChain polish: richer selected-contract comparison
-3. Demo polish: configurable rebuild history size
-4. Depth polish: crossed-book guardrails
-5. Replay UX: richer terminal preview fallbacks
+2. Demo polish: configurable rebuild history size
+3. Depth polish: crossed-book guardrails
+4. Replay UX: richer terminal preview fallbacks
+5. OptionChain polish: side-by-side Greek deltas
 
 ## Recent (≤5)
 
+- CP71: Options demo compares selected call/put metric
 - CP70: Replay can pick a filtered session by list index
 - CP69: Desk recordings pick up review notes/tags from env
 - CP68: Demo titles expose timeframe rebuild scope
 - CP67: Option detail rows focus the active metric
-- CP66: Replay list filters by tags and search text
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,40 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 71 — Option pair comparison
+
+**Trigger**
+
+The split calls/puts demo now focuses the active metric per side, but users
+still had to mentally compare call vs put values at the selected strike.
+
+**What landed**
+
+- Added `formatOptionComparison()`.
+- `demos/options.ts` renders a selected pair row with call value, put value,
+  and call-minus-put for the active metric.
+- Missing sides or missing metric values render as `--` instead of producing
+  misleading zeros.
+
+**Hurdles / notes**
+
+- Kept this as a compact text row above the heatmaps. More ambitious Greek
+  comparison could become its own panel once the OptionChain UX grows.
+
+**Tests**
+
+- `tests/options-detail.test.ts` covers IV/OI/bid comparisons and missing
+  values.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/options-detail.test.ts tests/options-metrics.test.ts
+  tests/visual/option-chain.visual.test.ts` → typecheck clean; 16 pass,
+  0 fail, 5 snapshots, 28 expect() calls.
 
 ---
 
