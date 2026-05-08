@@ -465,6 +465,7 @@ function fillRasterTriangle(
   const maxY = clampInt(Math.ceil(Math.max(a.y, b.y, c.y)), 0, height - 1)
   const area = edge(a.x, a.y, b.x, b.y, c.x, c.y)
   if (Math.abs(area) < 1e-6) return
+  const shade = triangleLight(a, b, c)
 
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
@@ -475,10 +476,30 @@ function fillRasterTriangle(
       const w2 = edge(a.x, a.y, b.x, b.y, px, py) / area
       if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue
       const depth = a.depth * w0 + b.depth * w1 + c.depth * w2 - 0.01
-      const color = blendTriangleColor(a.color, b.color, c.color, w0, w1, w2, alpha)
+      const color = blendTriangleColor(a.color, b.color, c.color, w0, w1, w2, alpha * shade)
       splatPixel(pixels, zBuffer, width, height, x, y, depth, color, 0)
     }
   }
+}
+
+function triangleLight(a: RasterPoint, b: RasterPoint, c: RasterPoint): number {
+  const ux = b.x - a.x
+  const uy = b.y - a.y
+  const uz = (b.depth - a.depth) * 16
+  const vx = c.x - a.x
+  const vy = c.y - a.y
+  const vz = (c.depth - a.depth) * 16
+  const nx = uy * vz - uz * vy
+  const ny = uz * vx - ux * vz
+  const nz = ux * vy - uy * vx
+  const len = Math.hypot(nx, ny, nz)
+  if (len <= 1e-6) return 0.82
+
+  const lightX = -0.30
+  const lightY = -0.55
+  const lightZ = 0.78
+  const dot = Math.abs((nx * lightX + ny * lightY + nz * lightZ) / len)
+  return 0.68 + Math.min(1, dot) * 0.32
 }
 
 function edge(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {

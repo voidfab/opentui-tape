@@ -175,4 +175,29 @@ describe("buildIvolSurface", () => {
 
     expect(Buffer.compare(Buffer.from(balanced), Buffer.from(front))).not.toBe(0)
   })
+
+  test("raster triangle fills create shaded colours beyond palette stops", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const bg = RGBA.fromValues(0, 0, 0, 1)
+    const pixels = ivolSurfaceRasterPixels(
+      surface,
+      {
+        palette: [
+          RGBA.fromValues(0, 0, 1, 1),
+          RGBA.fromValues(1, 0, 0, 1),
+        ],
+        bg,
+      },
+      { pixelWidth: 80, pixelHeight: 48, min: 0.20, max: 0.40 },
+    )
+
+    const paletteStops = new Set(["0,0,255,255", "255,0,0,255", "0,0,0,255"])
+    const shaded = new Set<string>()
+    for (let i = 0; i < pixels.length; i += 4) {
+      const key = `${pixels[i]},${pixels[i + 1]},${pixels[i + 2]},${pixels[i + 3]}`
+      if (!paletteStops.has(key)) shaded.add(key)
+    }
+
+    expect(shaded.size).toBeGreaterThan(12)
+  })
 })

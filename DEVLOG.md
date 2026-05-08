@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: lighting/occlusion refinement
+1. Raster IV polish: occlusion refinement; richer product loading
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP102: Raster IV surface gets face-lighting depth cues
 - CP101: IV demo uses a denser synthetic term/strike surface
 - CP100: Raster IV frame/labels now follow camera presets
 - CP99: Raster IV surface gets camera presets and demo control
 - CP98: Raster IV surface fills mesh triangles instead of wire-only strokes
-- CP97: Devlog queue refreshed after the options/replay/depth batch
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,42 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 102 — Raster IV face lighting
+
+**Trigger**
+
+The filled raster mesh had body, but the surface still read as flat colour
+bands. The next small renderer-side improvement was adding depth cues without
+changing the OpenTUI-only rendering path.
+
+**What landed**
+
+- Triangle fills now compute a projected face normal and apply a subtle light
+  factor before writing shaded pixels.
+- Wire/splat strokes remain bright over the filled mesh, preserving surface
+  contour structure.
+- Added pixel-level coverage that verifies filled raster surfaces produce
+  shaded intermediate colours beyond raw palette stops.
+
+**Hurdles / notes**
+
+- This is deliberately softer than a full 3D renderer. It gives the terminal
+  raster path more shape while keeping CPU work bounded and deterministic.
+- Further occlusion polish could separate foreground wire brightness from
+  distant grid lines, especially in steep camera mode.
+
+**Tests**
+
+- Added `raster triangle fills create shaded colours beyond palette stops`.
+- Re-ran IV visual snapshots to ensure geometry/chrome stayed stable.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/visual/ivol-surface.visual.test.ts` → 16 pass, 0 fail,
+  6 snapshots, 135 expect() calls.
 
 ## 2026-05-08 · Checkpoint 101 — Denser IV demo surface
 
