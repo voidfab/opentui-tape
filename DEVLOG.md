@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. Replay list polish: render image thumbnails in a picker
 4. OptionChain polish: side-specific legends and palettes
-5. Replay pack polish: custom output directory
+5. Replay pack polish: manifest notes/tags for review sessions
 
 ## Recent (≤5)
 
+- CP56: Replay `--pack --out=DIR` writes packaged sessions elsewhere
 - CP55: Replay `--pack --move` removes old flat artefacts after copy
 - CP54: Option demo shows metric-specific domains and legends
 - CP53: Live price marker uses dark text on the coloured tag
 - CP52: Replay `--pack` requires `--force` before overwriting
-- CP51: Replay `--pack` packages flat recordings
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 56 — Pack output directory
+
+**Trigger**
+
+After adding `--pack`, `--force`, and `--move`, review workflows still had
+one awkward gap: packaged sessions always landed next to the source flat
+recording. Sometimes we want a clean review folder.
+
+**What landed**
+
+- `packageFlatRecordingSession()` accepts `outputDir`.
+- `bun run demos/replay.ts --pack path --out=DIR` writes to
+  `DIR/<source-stem>/`.
+- The source flat recording remains in place unless `--move` is also passed.
+- Existing `sessionDir` override still wins for direct API callers.
+
+**Hurdles / notes**
+
+- `--out` names the containing directory, not the exact session directory.
+  That keeps bulk workflows predictable: each source tape gets its own
+  packaged folder under the selected root.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers custom output directory packaging and
+  confirms the original flat tick tape remains when move mode is not set.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 16 pass, 0 fail,
+  37 expect() calls.
+- Smoke: `env -u FORCE_COLOR bun run demos/replay.ts --pack
+  /tmp/opentui-tape-cp56-src/tape-OUT.jsonl --out=/tmp/opentui-tape-cp56-out`
+  → exit 0, source tick remained, packaged `recording.jsonl` present.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 440 pass, 0 fail, 109 snapshots,
+  35 817 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

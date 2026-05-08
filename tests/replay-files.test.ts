@@ -289,6 +289,19 @@ describe("replay file targeting", () => {
     expect(existsSync(manifestPath)).toBe(false)
   })
 
+  test("packages into a custom output directory while preserving the source stem", () => {
+    const flatRoot = join(tmpRoot, "flat-pack-out")
+    const outRoot = join(tmpRoot, "packaged-out")
+    mkdirSync(flatRoot, { recursive: true })
+    const tickPath = join(flatRoot, "tape-OUT.jsonl")
+    writeFileSync(tickPath, "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n")
+
+    const packed = packageFlatRecordingSession(tickPath, { outputDir: outRoot })
+    expect(packed.sessionDir).toBe(join(outRoot, "tape-OUT"))
+    expect(existsSync(packed.tickPath)).toBe(true)
+    expect(existsSync(tickPath)).toBe(true)
+  })
+
   test("rejects directories without a recording manifest", () => {
     const sessionDir = join(tmpRoot, "not-a-recording")
     mkdirSync(sessionDir, { recursive: true })

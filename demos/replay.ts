@@ -10,6 +10,7 @@
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --force
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --move
+ *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --out=review/
  *   bun run demos/replay.ts <path> --fast      # max-speed (no sleeping)
  *   bun run demos/replay.ts <path> --speed=4   # 4x wall-clock
  *
@@ -97,6 +98,7 @@ interface ReplayArgs {
   readonly pack: boolean
   readonly force: boolean
   readonly move: boolean
+  readonly outDir: string | null
   readonly speed: number
 }
 
@@ -108,6 +110,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let pack = false
   let force = false
   let move = false
+  let outDir: string | null = null
   let speed = 1
   for (const arg of argv.slice(2)) {
     if (arg === "--fast") { fast = true; continue }
@@ -116,6 +119,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--pack") { pack = true; continue }
     if (arg === "--force") { force = true; continue }
     if (arg === "--move") { move = true; continue }
+    if (arg.startsWith("--out=")) { outDir = arg.slice("--out=".length); continue }
     if (arg.startsWith("--speed=")) {
       const n = Number(arg.slice("--speed=".length))
       if (Number.isFinite(n) && n > 0) speed = n
@@ -126,11 +130,11 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, outDir, speed }
 }
 
 const args = parseArgs(process.argv)
@@ -157,7 +161,11 @@ if (args.pack) {
     process.exit(2)
   }
   try {
-    const packed = packageFlatRecordingSession(args.path, { overwrite: args.force, move: args.move })
+    const packed = packageFlatRecordingSession(args.path, {
+      overwrite: args.force,
+      move: args.move,
+      ...(args.outDir !== null ? { outputDir: args.outDir } : {}),
+    })
     process.stdout.write(`${args.move ? "moved" : "packed"} → ${packed.sessionDir}\n`)
   } catch (err) {
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`)

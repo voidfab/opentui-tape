@@ -60,6 +60,7 @@ export interface PackagedRecordingSession {
 
 export interface PackageFlatRecordingOptions {
   readonly sessionDir?: string
+  readonly outputDir?: string
   readonly overwrite?: boolean
   readonly move?: boolean
 }
@@ -150,7 +151,11 @@ export function packageFlatRecordingSession(
     throw new ReplayInputError(`pack: tick JSONL not found: ${source.tickPath}`)
   }
 
-  const paths = recordingPathsForSessionDir(options.sessionDir ?? defaultSessionDirForPath(path))
+  const sessionDir = options.sessionDir ??
+    (options.outputDir === undefined
+      ? defaultSessionDirForPath(path)
+      : join(options.outputDir, defaultSessionNameForPath(path)))
+  const paths = recordingPathsForSessionDir(sessionDir)
   if (existsSync(paths.sessionDir) && options.overwrite !== true) {
     throw new ReplayInputError(
       `pack: session already exists: ${paths.sessionDir}\n` +
@@ -307,13 +312,19 @@ function safeReadRecordingManifest(path: string): RecordingManifest | null {
 }
 
 function defaultSessionDirForPath(path: string): string {
+  return join(dirname(tickPathForDefaultSession(path)), defaultSessionNameForPath(path))
+}
+
+function defaultSessionNameForPath(path: string): string {
+  const file = basename(tickPathForDefaultSession(path))
+  return file.endsWith(".jsonl") ? file.slice(0, -".jsonl".length) : file
+}
+
+function tickPathForDefaultSession(path: string): string {
   const tickPath = path.endsWith(".tape.json")
     ? path.slice(0, -".tape.json".length) + ".jsonl"
     : path
-  const dir = dirname(tickPath)
-  const file = basename(tickPath)
-  const stem = file.endsWith(".jsonl") ? file.slice(0, -".jsonl".length) : file
-  return join(dir, stem)
+  return tickPath
 }
 
 function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
