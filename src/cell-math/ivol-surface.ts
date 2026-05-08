@@ -50,7 +50,7 @@ export interface IvolSurfaceIsoOptions {
   readonly sampleRows?: number
 }
 
-const ISO_CHARS = ["░", "▒", "▓", "█", "█"] as const
+const ISO_CHARS = [".", ".", "·", "•", "•"] as const
 const FULL: CellOp["sv"] = [1, 1, 1, 1, 1, 1]
 
 export function buildIvolSurface(
@@ -142,11 +142,11 @@ export function* ivolSurfaceIsoCells(
   const ops = new Array<CellOp | null>(rect.width * rect.height).fill(null)
   const sampleColumns = Math.max(
     surface.columns,
-    Math.floor(opts.sampleColumns ?? Math.min(rect.width * 2, Math.max(24, surface.columns * 10))),
+    Math.floor(opts.sampleColumns ?? Math.min(rect.width * 2, Math.max(28, surface.columns * 12))),
   )
   const sampleRows = Math.max(
     surface.rows,
-    Math.floor(opts.sampleRows ?? Math.min(rect.height * 3, Math.max(18, surface.rows * 8))),
+    Math.floor(opts.sampleRows ?? Math.min(rect.height * 2, Math.max(14, surface.rows * 5))),
   )
 
   for (let row = 0; row < sampleRows; row++) {
@@ -158,7 +158,7 @@ export function* ivolSurfaceIsoCells(
       const nz = normalize(value, min, max)
       const [px, py] = projectIso(nx, ny, nz, rect.width, rect.height)
       const idx = py * rect.width + px
-      const depth = nx + ny + nz
+      const depth = nx + ny + nz * 0.5
       if (depth < zBuffer[idx]!) continue
 
       const charIdx = paletteIndex(nz, ISO_CHARS.length)
@@ -242,8 +242,8 @@ function resolveIvolBounds(surface: IvolSurface, opts: IvolSurfaceIsoOptions): [
 }
 
 function projectIso(nx: number, ny: number, nz: number, width: number, height: number): [number, number] {
-  const isoX = 0.5 + (nx - ny) * 0.44
-  const isoY = 0.78 - (nx + ny) * 0.22 - nz * 0.34
+  const isoX = 0.5 + (nx - ny) * 0.36
+  const isoY = 0.76 + (nx + ny) * 0.14 - nz * 0.52
   return [
     clampInt(Math.round(isoX * (width - 1)), 0, width - 1),
     clampInt(Math.round(isoY * (height - 1)), 0, height - 1),

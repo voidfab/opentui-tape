@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP81: IV isometric surface uses dot-sampled wire plotting
 - CP80: IV demos use dense 24-bit volatility gradient
 - CP79: IV isometric view now renders a dense sampled surface
 - CP78: IV surface demo showcases heatmap/isometric controls
 - CP77: IV surface isometric mode adds shape-of-vol view
-- CP76: IV surface heatmap renderable adds product surface chrome
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,47 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 81 — Dot-sampled IV isometric surface
+
+**Trigger**
+
+The dense CP79 isometric pass still used heatmap block glyphs, so it looked
+like slabbed colour tiles rather than a plotted volatility surface. The
+reference libraries point toward a better terminal-native interim: project a
+dense field of coloured sample dots instead of pretending cells are mesh faces.
+
+**What landed**
+
+- Swapped isometric IV glyphs from block fills to dot/point glyphs.
+- Reduced oversampling so the surface reads as strands / projected samples
+  instead of a solid rectangular cloud.
+- Adjusted the projection to give IV height more visual influence and push
+  term/skew across the floor plane.
+- Moved the isometric frame pass after the surface draw so axes and labels stay
+  legible on top of the projected samples.
+
+**Hurdles / notes**
+
+- This is deliberately still cell-native, not Three.js. It is much closer to
+  `dings`/`termplotter` terminal plotting, but it will not match the matplotlib
+  screenshot until we add a real pixel/image render path.
+- OpenTUI exposes supersampled pixel-buffer drawing, so the next major spike
+  should render the IV mesh into an RGBA buffer and let the terminal display it
+  as pixels. That is the right path for a true shaded 3D surface.
+
+**Tests**
+
+- Updated the isometric visual snapshot and kept cell projection bounds covered
+  in `tests/ivol-surface.test.ts`.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/visual/ivol-surface.visual.test.ts -u` → clean, 11 pass, 0 fail,
+  4 snapshots, 128 expect() calls.
 
 ---
 

@@ -165,15 +165,15 @@ export class IvolSurfaceRenderable extends Renderable {
       ...(this.min !== null ? { min: this.min } : {}),
       ...(this.max !== null ? { max: this.max } : {}),
     }
-    if (isIso) this.renderIsoFrame(buffer, heatRect)
     const cells = isIso
       ? ivolSurfaceIsoCells(surface, heatRect, this.theme, {
         ...opts,
-        sampleColumns: Math.max(24, surface.columns * 14),
-        sampleRows: Math.max(18, surface.rows * 10),
+        sampleColumns: Math.max(30, surface.columns * 12),
+        sampleRows: Math.max(16, surface.rows * 5),
       })
       : heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts)
     drawShapeCells(buffer, cells, CANDLE)
+    if (isIso) this.renderIsoFrame(buffer, heatRect)
 
     if (this.showLegend) {
       this.renderLegend(buffer, surface, this.y + height - 1, width)
