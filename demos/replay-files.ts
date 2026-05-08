@@ -17,6 +17,8 @@ export interface RecordingManifest {
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
+  readonly notes?: string
+  readonly tags?: readonly string[]
 }
 
 export interface ReplayTarget {
@@ -47,6 +49,8 @@ export interface RecordingSessionInfo extends ReplayTarget {
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
+  readonly notes?: string
+  readonly tags?: readonly string[]
 }
 
 export interface PackagedRecordingSession {
@@ -63,6 +67,8 @@ export interface PackageFlatRecordingOptions {
   readonly outputDir?: string
   readonly overwrite?: boolean
   readonly move?: boolean
+  readonly notes?: string
+  readonly tags?: readonly string[]
 }
 
 export class ReplayInputError extends Error {
@@ -174,6 +180,9 @@ export function packageFlatRecordingSession(
   if (hasPreview) copyFileSync(source.previewPath!, paths.previewPath)
 
   const oldManifest = source.manifestPath === undefined ? null : safeReadRecordingManifest(source.manifestPath)
+  const notes = options.notes ?? oldManifest?.notes
+  const tags = options.tags ?? oldManifest?.tags
+  const normalizedTags = tags === undefined ? [] : normalizeTags(tags)
   writeRecordingManifest(paths.manifestPath, {
     createdAt: oldManifest?.createdAt ?? new Date().toISOString(),
     ...(oldManifest?.endedAt !== undefined ? { endedAt: oldManifest.endedAt } : {}),
@@ -184,6 +193,8 @@ export function packageFlatRecordingSession(
     ...(oldManifest?.tickCount !== undefined ? { tickCount: oldManifest.tickCount } : {}),
     ...(oldManifest?.bookCount !== undefined ? { bookCount: oldManifest.bookCount } : {}),
     ...(oldManifest?.symbol !== undefined ? { symbol: oldManifest.symbol } : {}),
+    ...(notes !== undefined && notes.trim().length > 0 ? { notes: notes.trim() } : {}),
+    ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
   })
 
   if (options.move === true) {
@@ -354,6 +365,8 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
     ...(manifest.tickCount !== undefined ? { tickCount: manifest.tickCount } : {}),
     ...(manifest.bookCount !== undefined ? { bookCount: manifest.bookCount } : {}),
     ...(manifest.symbol !== undefined ? { symbol: manifest.symbol } : {}),
+    ...(manifest.notes !== undefined ? { notes: manifest.notes } : {}),
+    ...(manifest.tags !== undefined ? { tags: manifest.tags } : {}),
   }
 }
 
@@ -419,7 +432,19 @@ function isRecordingManifest(value: unknown): value is RecordingManifest {
     (m.previewPath === undefined || typeof m.previewPath === "string") &&
     (m.tickCount === undefined || isNonNegativeInteger(m.tickCount)) &&
     (m.bookCount === undefined || isNonNegativeInteger(m.bookCount)) &&
-    (m.symbol === undefined || typeof m.symbol === "string")
+    (m.symbol === undefined || typeof m.symbol === "string") &&
+    (m.notes === undefined || typeof m.notes === "string") &&
+    (m.tags === undefined || (Array.isArray(m.tags) && m.tags.every(tag => typeof tag === "string")))
+}
+
+function normalizeTags(tags: readonly string[]): string[] {
+  const out: string[] = []
+  for (const rawTag of tags) {
+    const tag = rawTag.trim()
+    if (tag.length === 0 || out.includes(tag)) continue
+    out.push(tag)
+  }
+  return out
 }
 
 function isNonNegativeInteger(value: unknown): value is number {

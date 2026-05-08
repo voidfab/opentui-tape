@@ -5,12 +5,13 @@ export function formatRecordingSessionLine(index: number, session: RecordingSess
   const duration = formatSessionDuration(session.createdAt, session.endedAt)
   const counts = formatSessionCounts(session.tickCount, session.bookCount)
   const preview = formatSessionPreview(session.previewPath, session.previewWidth, session.previewHeight)
-  return `${index}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${preview}`
+  const tags = formatSessionTags(session.tags)
+  return `${index}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${tags}${preview}`
 }
 
 export function formatRecordingSessionThumbnail(session: RecordingSessionInfo): string {
   if (session.previewPath === undefined) {
-    return "   preview: none"
+    return ["   preview: none", ...noteLines(session.notes)].join("\n")
   }
 
   const dims = session.previewWidth === undefined || session.previewHeight === undefined
@@ -25,6 +26,7 @@ export function formatRecordingSessionThumbnail(session: RecordingSessionInfo): 
   return [
     `   preview: ${dims} ${session.previewPath}`,
     ...cells.map(row => `   ${row}`),
+    ...noteLines(session.notes),
   ].join("\n")
 }
 
@@ -55,6 +57,15 @@ export function formatSessionPreview(
   if (previewPath === undefined) return ""
   const dims = width === undefined || height === undefined ? "" : ` ${width}x${height}`
   return ` preview=${previewPath}${dims}`
+}
+
+function formatSessionTags(tags: readonly string[] | undefined): string {
+  return tags === undefined || tags.length === 0 ? "" : ` · #${tags.join(" #")}`
+}
+
+function noteLines(notes: string | undefined): string[] {
+  if (notes === undefined || notes.length === 0) return []
+  return [`   note: ${notes}`]
 }
 
 function thumbnailAspect(width: number | undefined, height: number | undefined): "wide" | "tall" | "square" {

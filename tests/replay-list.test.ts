@@ -23,11 +23,12 @@ describe("replay list formatting", () => {
       endedAt: "2026-05-07T00:01:05.000Z",
       tickCount: 1200,
       bookCount: 12,
+      tags: ["review", "breakout"],
       previewPath: "screenshots/tape-DEMO/preview.png",
       previewWidth: 640,
       previewHeight: 480,
     }))).toBe(
-      "2. screenshots/tape-DEMO DEMO 2026-05-07T00:00:00.000Z · 1m05s · 1200 ticks · 12 books preview=screenshots/tape-DEMO/preview.png 640x480",
+      "2. screenshots/tape-DEMO DEMO 2026-05-07T00:00:00.000Z · 1m05s · 1200 ticks · 12 books · #review #breakout preview=screenshots/tape-DEMO/preview.png 640x480",
     )
   })
 
@@ -36,11 +37,13 @@ describe("replay list formatting", () => {
       previewPath: "screenshots/tape-DEMO/preview.png",
       previewWidth: 960,
       previewHeight: 540,
+      notes: "late-session breakout",
     }))).toBe([
       "   preview: 960x540 screenshots/tape-DEMO/preview.png",
       "   ████████",
       "   ████████",
       "   ████████",
+      "   note: late-session breakout",
     ].join("\n"))
   })
 

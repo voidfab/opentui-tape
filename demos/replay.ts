@@ -12,6 +12,7 @@
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --force
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --move
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --out=review/
+ *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --tag=review --note="breakout"
  *   bun run demos/replay.ts <path> --fast      # max-speed (no sleeping)
  *   bun run demos/replay.ts <path> --speed=4   # 4x wall-clock
  *
@@ -103,6 +104,8 @@ interface ReplayArgs {
   readonly force: boolean
   readonly move: boolean
   readonly thumbs: boolean
+  readonly notes: string | null
+  readonly tags: readonly string[]
   readonly outDir: string | null
   readonly speed: number
 }
@@ -116,6 +119,8 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let force = false
   let move = false
   let thumbs = false
+  let notes: string | null = null
+  const tags: string[] = []
   let outDir: string | null = null
   let speed = 1
   for (const arg of argv.slice(2)) {
@@ -127,6 +132,8 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--move") { move = true; continue }
     if (arg === "--thumbs") { thumbs = true; continue }
     if (arg.startsWith("--out=")) { outDir = arg.slice("--out=".length); continue }
+    if (arg.startsWith("--note=")) { notes = arg.slice("--note=".length); continue }
+    if (arg.startsWith("--tag=")) { tags.push(arg.slice("--tag=".length)); continue }
     if (arg.startsWith("--speed=")) {
       const n = Number(arg.slice("--speed=".length))
       if (Number.isFinite(n) && n > 0) speed = n
@@ -137,11 +144,11 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, outDir, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, notes, tags, outDir, speed }
 }
 
 const args = parseArgs(process.argv)
@@ -169,6 +176,8 @@ if (args.pack) {
       overwrite: args.force,
       move: args.move,
       ...(args.outDir !== null ? { outputDir: args.outDir } : {}),
+      ...(args.notes !== null ? { notes: args.notes } : {}),
+      ...(args.tags.length > 0 ? { tags: args.tags } : {}),
     })
     process.stdout.write(`${args.move ? "moved" : "packed"} → ${packed.sessionDir}\n`)
   } catch (err) {

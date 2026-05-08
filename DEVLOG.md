@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay pack polish: manifest notes/tags for review sessions
-2. Demo timeframe control: rebuild candles when interval changes
-3. Record/replay polish: package preview metadata for review flows
-4. Replay UX: interactive recording picker
-5. OptionChain polish: metric-specific side detail rows
+1. Demo timeframe control: rebuild candles when interval changes
+2. Record/replay polish: package preview metadata for review flows
+3. Replay UX: interactive recording picker
+4. OptionChain polish: metric-specific side detail rows
+5. Replay pack polish: searchable review metadata
 
 ## Recent (≤5)
 
+- CP62: Replay manifests carry review notes and tags
 - CP61: Option demo uses side-specific legends and palettes
 - CP60: Replay `--list --thumbs` prints preview tiles
 - CP59: Replay streams book sidecars with a timestamp cursor
 - CP58: TapeStore compacts timestamp indexes from canonical JSONL
-- CP57: TapeStore supports opt-in stale-lock recovery
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,43 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 62 — Replay review metadata
+
+**Trigger**
+
+Packed replay sessions are becoming review artefacts, not just raw
+recordings. The manifest needed a lightweight way to carry human notes and
+tags so future pickers/search can show why a capture matters.
+
+**What landed**
+
+- Recording manifests now accept optional `notes` and `tags`.
+- `packageFlatRecordingSession()` accepts notes/tags and preserves existing
+  manifest metadata when repacking.
+- `bun run demos/replay.ts --pack ... --note=TEXT --tag=TAG` writes review
+  metadata into the packaged manifest.
+- `--list` rows show tags; `--list --thumbs` also shows notes.
+
+**Hurdles / notes**
+
+- Tags are trimmed and de-duplicated at package time. Search/filtering is
+  intentionally deferred so this checkpoint stays focused on packaging and
+  display metadata.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers manifest round-tripping for notes/tags.
+- `tests/replay-list.test.ts` covers tag display and note display in
+  thumbnail output.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts tests/replay-list.test.ts` → typecheck clean;
+  20 pass, 0 fail, 42 expect() calls.
 
 ---
 

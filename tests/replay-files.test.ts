@@ -302,6 +302,26 @@ describe("replay file targeting", () => {
     expect(existsSync(tickPath)).toBe(true)
   })
 
+  test("packages review notes and tags into the session manifest", () => {
+    const flatRoot = join(tmpRoot, "flat-pack-notes")
+    mkdirSync(flatRoot, { recursive: true })
+    const tickPath = join(flatRoot, "tape-NOTES.jsonl")
+    writeFileSync(tickPath, "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n")
+
+    const packed = packageFlatRecordingSession(tickPath, {
+      notes: "watch the close",
+      tags: [" review ", "breakout", "review", ""],
+    })
+    expect(JSON.parse(readFileSync(packed.manifestPath, "utf8"))).toMatchObject({
+      notes: "watch the close",
+      tags: ["review", "breakout"],
+    })
+    expect(listRecordingSessions(flatRoot)[0]).toMatchObject({
+      notes: "watch the close",
+      tags: ["review", "breakout"],
+    })
+  })
+
   test("rejects directories without a recording manifest", () => {
     const sessionDir = join(tmpRoot, "not-a-recording")
     mkdirSync(sessionDir, { recursive: true })
