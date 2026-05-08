@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: fixture visual baselines; camera/product presets
+1. Raster IV polish: camera/product presets; product fixture metadata
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP109: SPX fixture has terminal-scale char and PNG visual baselines
 - CP108: PNG screenshots keep readable bitmap text labels
 - CP107: Checked-in SPX-like IV fixture exercises file loading
 - CP106: IV demo can load OptionQuote JSON/JSONL files
 - CP105: IV demo can save review PNGs from the running terminal
-- CP104: IV demo visual test now exercises PNG review output
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 109 — SPX fixture visual baselines
+
+**Trigger**
+
+CP107 added an SPX-like fixture and CP108 made screenshots readable. The visual
+suite still only locked the synthetic DEMO product, so file-loaded sparse
+surfaces could regress without a focused baseline.
+
+**What landed**
+
+- Added a terminal-scale character snapshot for the SPX fixture raster view.
+- Added a PNG review check for the SPX fixture, including colour variety and
+  non-black pixel coverage.
+- Refactored IV demo visual test setup so synthetic and fixture compositions
+  share the same attach path.
+
+**Hurdles / notes**
+
+- The fixture surface is intentionally sparse, and it reads differently from the
+  synthetic smooth surface. That is useful: it protects the real-ish loading
+  path and exposes different framing/label behaviour.
+
+**Tests**
+
+- Added `SPX fixture raster composition stays reviewable`.
+- Added `SPX fixture raster PNG has reviewable color and text`.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/visual/ivol-demo.visual.test.ts -u` →
+  4 pass, 0 fail, 2 snapshots, 14 expect() calls.
 
 ## 2026-05-08 · Checkpoint 108 — Readable text in review PNGs
 
