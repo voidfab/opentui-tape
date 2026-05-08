@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. tape-store polish: stale-lock recovery + index compaction
+1. tape-store polish: timestamp-index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. Replay list polish: render image thumbnails in a picker
 4. OptionChain polish: side-specific legends and palettes
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP57: TapeStore supports opt-in stale-lock recovery
 - CP56: Replay `--pack --out=DIR` writes packaged sessions elsewhere
 - CP55: Replay `--pack --move` removes old flat artefacts after copy
 - CP54: Option demo shows metric-specific domains and legends
 - CP53: Live price marker uses dark text on the coloured tag
-- CP52: Replay `--pack` requires `--force` before overwriting
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,45 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 57 — Stale lock recovery
+
+**Trigger**
+
+TapeStore lockfiles are intentionally conservative, but interrupted demo or
+recording sessions can leave a sidecar behind. Recovery previously required
+manual deletion, which is easy to forget during repeated capture/replay
+loops.
+
+**What landed**
+
+- Added `lockStaleMs` to `TapeStore.open()` options.
+- When opted in, open may remove a lockfile older than the threshold and
+  retry acquisition once.
+- Default behavior is unchanged: existing locks still fail fast.
+
+**Hurdles / notes**
+
+- This is age-based recovery, not PID probing. That keeps behavior portable
+  and predictable for copied folders, containers, and replay artefacts.
+- Fresh locks remain protected even when `lockStaleMs` is configured.
+
+**Tests**
+
+- `tests/tape-store.test.ts` covers stale recovery and fresh-lock refusal.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/tape-store.test.ts` → typecheck clean; 29 pass, 0 fail,
+  60 expect() calls.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 442 pass, 0 fail, 109 snapshots,
+  35 820 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

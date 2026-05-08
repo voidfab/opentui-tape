@@ -44,6 +44,12 @@ export interface TapeStoreOptions {
   /** Optional lockfile path. Defaults to `${path}.lock`. */
   readonly lockPath?: string
   /**
+   * Optional stale-lock recovery threshold in milliseconds. When set,
+   * `open()` may remove an existing lockfile whose mtime is older than
+   * this age before retrying acquisition. Default disabled.
+   */
+  readonly lockStaleMs?: number
+  /**
    * Maintain a sidecar timestamp index for seek-backed `iter({ fromTs })`.
    * Default true. Set false for fixtures where the extra sidecar is not
    * useful.
@@ -117,7 +123,9 @@ export class TapeStore {
     if ((options.createDirs ?? true) && !existsSync(dirname(path))) {
       await mkdir(dirname(path), { recursive: true })
     }
-    const lock = options.lock === false ? null : await acquireLock(options.lockPath ?? `${path}.lock`, path)
+    const lock = options.lock === false
+      ? null
+      : await acquireLock(options.lockPath ?? `${path}.lock`, path, options.lockStaleMs)
     try {
       if (!existsSync(path)) {
         await writeFile(path, "")
@@ -359,20 +367,42 @@ interface AcquiredLock {
   readonly handle: FileHandle
 }
 
-async function acquireLock(lockPath: string, tapePath: string): Promise<AcquiredLock> {
-  try {
-    const handle = await openFile(lockPath, "wx")
-    await handle.writeFile(JSON.stringify({
-      path: tapePath,
-      pid: process.pid,
-      createdAt: new Date().toISOString(),
-    }) + "\n")
-    return { path: lockPath, handle }
-  } catch (err) {
-    if (isAlreadyExistsError(err)) {
+async function acquireLock(lockPath: string, tapePath: string, staleMs?: number): Promise<AcquiredLock> {
+  let recovered = false
+  for (;;) {
+    try {
+      const handle = await openFile(lockPath, "wx")
+      await handle.writeFile(JSON.stringify({
+        path: tapePath,
+        pid: process.pid,
+        createdAt: new Date().toISOString(),
+      }) + "\n")
+      return { path: lockPath, handle }
+    } catch (err) {
+      if (!isAlreadyExistsError(err)) throw err
+      if (!recovered && await removeStaleLock(lockPath, staleMs)) {
+        recovered = true
+        continue
+      }
       throw new Error(`TapeStore lock already held for ${tapePath}: ${lockPath}`)
     }
-    throw err
+  }
+}
+
+async function removeStaleLock(lockPath: string, staleMs: number | undefined): Promise<boolean> {
+  if (staleMs === undefined || !Number.isFinite(staleMs) || staleMs < 0) return false
+  let ageMs: number
+  try {
+    ageMs = Date.now() - (await stat(lockPath)).mtimeMs
+  } catch {
+    return true
+  }
+  if (ageMs < staleMs) return false
+  try {
+    await unlink(lockPath)
+    return true
+  } catch {
+    return false
   }
 }
 

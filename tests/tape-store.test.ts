@@ -15,7 +15,7 @@
  */
 
 import { test, expect, describe, afterAll } from "bun:test"
-import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs"
+import { mkdtempSync, rmSync, existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
@@ -76,6 +76,30 @@ describe("TapeStore — open / close lifecycle", () => {
 
     const reopened = await TapeStore.open(path, { flushIntervalMs: 0 })
     await reopened.close()
+  })
+
+  test("stale lock recovery removes an old sidecar when opted in", async () => {
+    const path = tmpPath("stale-lock")
+    const lockPath = `${path}.lock`
+    writeFileSync(lockPath, "{\"pid\":0}\n")
+    const old = new Date(Date.now() - 60_000)
+    utimesSync(lockPath, old, old)
+
+    const store = await TapeStore.open(path, { flushIntervalMs: 0, lockStaleMs: 1_000 })
+    expect(existsSync(lockPath)).toBe(true)
+    store.write({ symbol: "X", ts: 1, price: 100 })
+    await store.close()
+    expect(existsSync(lockPath)).toBe(false)
+  })
+
+  test("fresh lock is not treated as stale", async () => {
+    const path = tmpPath("fresh-lock")
+    const lockPath = `${path}.lock`
+    writeFileSync(lockPath, "{\"pid\":0}\n")
+
+    await expect(TapeStore.open(path, { flushIntervalMs: 0, lockStaleMs: 60_000 }))
+      .rejects.toThrow(/lock already held/)
+    rmSync(lockPath, { force: true })
   })
 
   test("lock can be disabled for externally coordinated writers", async () => {
