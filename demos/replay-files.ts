@@ -73,6 +73,11 @@ export interface PackageFlatRecordingOptions {
   readonly tags?: readonly string[]
 }
 
+export interface RecordingReviewMetadata {
+  readonly notes?: string
+  readonly tags?: readonly string[]
+}
+
 export class ReplayInputError extends Error {
   constructor(message: string) {
     super(message)
@@ -144,6 +149,17 @@ export function writeRecordingManifest(
     version: RECORDING_MANIFEST_VERSION,
     ...manifest,
   }, null, 2) + "\n")
+}
+
+export function recordingReviewMetadataFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): RecordingReviewMetadata {
+  const notes = env["TAPE_RECORD_NOTE"]?.trim()
+  const tags = normalizeTags((env["TAPE_RECORD_TAGS"] ?? "").split(","))
+  return {
+    ...(notes !== undefined && notes.length > 0 ? { notes } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
+  }
 }
 
 export function packageFlatRecordingSession(

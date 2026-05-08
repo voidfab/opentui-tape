@@ -10,6 +10,7 @@ import {
   packageFlatRecordingSession,
   ReplayInputError,
   recordingPathsForSessionDir,
+  recordingReviewMetadataFromEnv,
   resolveReplayTarget,
   tsIndexPathForTickPath,
   validateReplayTicks,
@@ -320,6 +321,21 @@ describe("replay file targeting", () => {
       notes: "watch the close",
       tags: ["review", "breakout"],
     })
+  })
+
+  test("reads recording review metadata from env", () => {
+    expect(recordingReviewMetadataFromEnv({
+      TAPE_RECORD_NOTE: " watch the first pullback ",
+      TAPE_RECORD_TAGS: "review, breakout, review, ,open",
+    })).toEqual({
+      notes: "watch the first pullback",
+      tags: ["review", "breakout", "open"],
+    })
+
+    expect(recordingReviewMetadataFromEnv({
+      TAPE_RECORD_NOTE: " ",
+      TAPE_RECORD_TAGS: ",",
+    })).toEqual({})
   })
 
   test("packages and lists preview dimensions from manifest metadata", () => {

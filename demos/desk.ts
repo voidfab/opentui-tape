@@ -62,6 +62,7 @@ import {
 } from "./depth-controls.ts"
 import {
   recordingPathsForSessionDir,
+  recordingReviewMetadataFromEnv,
   writeRecordingManifest,
 } from "./replay-files.ts"
 import { formatRebuildWindow, rebuildDemoTimeframe } from "./timeframe-controls.ts"
@@ -336,6 +337,7 @@ async function toggleRecording(): Promise<void> {
     bookRecorderCount = 0
     try {
       writeFileSync(bookRecorderPath, "")
+      const reviewMeta = recordingReviewMetadataFromEnv()
       writeRecordingManifest(recorderManifestPath, {
         createdAt,
         tickPath: "recording.jsonl",
@@ -343,6 +345,7 @@ async function toggleRecording(): Promise<void> {
         tsIndexPath: "recording.jsonl.tsidx",
         previewPath: "preview.png",
         symbol: "DEMO",
+        ...reviewMeta,
       })
       recorder = await TapeStore.open(recorderPath, {
         flushIntervalMs: 250,
@@ -384,6 +387,7 @@ async function toggleRecording(): Promise<void> {
       await flushBookRecorder(bookPath)
       await r.close()
       if (manifestPath !== null && createdAt !== null) {
+        const reviewMeta = recordingReviewMetadataFromEnv()
         writeRecordingManifest(manifestPath, {
           createdAt,
           endedAt: new Date().toISOString(),
@@ -395,6 +399,7 @@ async function toggleRecording(): Promise<void> {
           tickCount: count,
           bookCount: bookRecorderCount,
           symbol: "DEMO",
+          ...reviewMeta,
         })
       }
       flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${manifestPath ?? path}`, DESK_THEMES[themeIdx]!.candle.bull)

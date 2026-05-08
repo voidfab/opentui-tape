@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Replay UX: interactive recording picker
-2. Recording polish: optional review note prompt on stop
-3. Replay picker: select by filtered list index
-4. OptionChain polish: richer selected-contract comparison
-5. Demo polish: configurable rebuild history size
+2. Replay picker: select by filtered list index
+3. OptionChain polish: richer selected-contract comparison
+4. Demo polish: configurable rebuild history size
+5. Depth polish: crossed-book guardrails
 
 ## Recent (≤5)
 
+- CP69: Desk recordings pick up review notes/tags from env
 - CP68: Demo titles expose timeframe rebuild scope
 - CP67: Option detail rows focus the active metric
 - CP66: Replay list filters by tags and search text
 - CP65: Replay `--thumbs` renders ANSI PNG thumbnails
-- CP64: Recording manifests persist preview dimensions
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,38 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 69 — Recording review metadata
+
+**Trigger**
+
+The replay list can now filter manifests by notes and tags, but live desk
+recordings still required a post-processing pack step to add that metadata.
+
+**What landed**
+
+- Added `recordingReviewMetadataFromEnv()`.
+- `desk.ts` includes `TAPE_RECORD_NOTE` and comma-separated
+  `TAPE_RECORD_TAGS` in the manifest when recording starts and when it stops.
+- Metadata is trimmed and tag values are de-duplicated in insertion order.
+
+**Hurdles / notes**
+
+- Avoided an interactive prompt for now because OpenTUI owns raw terminal
+  mode during the demo. Env-driven metadata gives reviewers a safe checkpoint;
+  a richer in-app note editor can be a later UX pass.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers env parsing and empty metadata.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts tests/replay-list.test.ts` → typecheck clean;
+  24 pass, 0 fail, 54 expect() calls.
 
 ---
 
