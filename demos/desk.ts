@@ -64,6 +64,7 @@ import {
   recordingPathsForSessionDir,
   writeRecordingManifest,
 } from "./replay-files.ts"
+import { rebuildDemoTimeframe } from "./timeframe-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -92,7 +93,6 @@ process.on("uncaughtException", (err) => { logFatal("uncaughtException", err); p
 process.on("unhandledRejection", (err) => { logFatal("unhandledRejection", err); process.exit(1) })
 import {
   captureFrame, renderFrameToPng,
-  aggregateTicksToBars,
   classify,
   syntheticTicks, syntheticBookEvolver,
   TapeStore,
@@ -251,17 +251,12 @@ function rebuildBarsForInterval(): void {
   const interval = INTERVALS_MS[intervalIdx]!
   candle.setBarInterval(interval)
   xAxis.setBarInterval(interval)
-  if (recentTicks.length === 0) {
-    currentBar = bucketOf(t)
-    refreshLabels()
-    return
-  }
 
-  const rebuilt = aggregateTicksToBars(recentTicks, { barIntervalMs: interval })
-  candle.setBars(rebuilt)
-  currentBar = bucketOf(recentTicks[recentTicks.length - 1]!.ts)
+  const rebuilt = rebuildDemoTimeframe(recentTicks, interval, t)
+  candle.setBars(rebuilt.bars)
+  currentBar = rebuilt.currentBar
 
-  const finalized = rebuilt.slice(0, -1)
+  const finalized = rebuilt.finalizedBars
   annotation.setBars(finalized)
   if (finalized.length >= 1) {
     const matches = classify(finalized)
@@ -269,7 +264,7 @@ function rebuildBarsForInterval(): void {
   } else {
     lastPattern = null
   }
-  syncDerivedBars(recentTicks[recentTicks.length - 1]!.price)
+  syncDerivedBars(rebuilt.lastPrice)
   refreshLabels()
 }
 

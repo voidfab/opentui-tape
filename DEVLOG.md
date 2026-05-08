@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Demo timeframe control: rebuild candles when interval changes
-2. Record/replay polish: package preview metadata for review flows
-3. Replay UX: interactive recording picker
-4. OptionChain polish: metric-specific side detail rows
-5. Replay pack polish: searchable review metadata
+1. Record/replay polish: package preview metadata for review flows
+2. Replay UX: interactive recording picker
+3. OptionChain polish: metric-specific side detail rows
+4. Replay pack polish: searchable review metadata
+5. Demo polish: expose rebuild window limits in UI
 
 ## Recent (≤5)
 
+- CP63: Demo interval changes rebuild played/recent candles
 - CP62: Replay manifests carry review notes and tags
 - CP61: Option demo uses side-specific legends and palettes
 - CP60: Replay `--list --thumbs` prints preview tiles
 - CP59: Replay streams book sidecars with a timestamp cursor
-- CP58: TapeStore compacts timestamp indexes from canonical JSONL
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,43 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 63 — Demo timeframe rebuild
+
+**Trigger**
+
+The `i` hotkey was easy to misunderstand. It used to change the bar interval
+for future candle rolls, but the visible candle pane did not have a single
+shared rebuild path for the played/recent history.
+
+**What landed**
+
+- Added `rebuildDemoTimeframe()` as the demo-layer rebuild helper.
+- `desk.ts` now rebuilds candles from its bounded recent tick history when
+  interval changes.
+- `replay.ts` now rebuilds candles from the played prefix when interval
+  changes, keeping replay progress deterministic.
+- Empty-history rebuilds clear candle-derived state while preserving the
+  correct fallback bucket.
+
+**Hurdles / notes**
+
+- The live desk demo intentionally rebuilds from `MAX_REBUILD_TICKS`, not an
+  unbounded forever history. That keeps the demo responsive while still
+  proving the core aggregation path can recalculate visible candles.
+
+**Tests**
+
+- `tests/timeframe-controls.test.ts` covers full-shape interval rebuilds and
+  empty-history fallback behavior.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/timeframe-controls.test.ts tests/tick-aggregation.test.ts` →
+  typecheck clean; 6 pass, 0 fail, 9 expect() calls.
 
 ---
 

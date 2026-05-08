@@ -68,9 +68,9 @@ import {
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
 } from "./replay-list.ts"
+import { rebuildDemoTimeframe } from "./timeframe-controls.ts"
 import {
   captureFrame, renderFrameToPng,
-  aggregateTicksToBars,
   classify,
   syntheticBookEvolver,
   loadTicksJsonl,
@@ -368,11 +368,11 @@ function rebuildBarsForInterval(): void {
   xAxis.setBarInterval(interval)
 
   const played = ticks.slice(0, cursor)
-  const rebuilt = aggregateTicksToBars(played, { barIntervalMs: interval })
-  candle.setBars(rebuilt)
-  currentBar = played.length === 0 ? bucketOf(ticks[0]!.ts) : bucketOf(played[played.length - 1]!.ts)
+  const rebuilt = rebuildDemoTimeframe(played, interval, ticks[0]!.ts)
+  candle.setBars(rebuilt.bars)
+  currentBar = rebuilt.currentBar
 
-  const finalized = rebuilt.slice(0, -1)
+  const finalized = rebuilt.finalizedBars
   annotation.setBars(finalized)
   if (finalized.length >= 1) {
     const matches = classify(finalized)
@@ -380,7 +380,7 @@ function rebuildBarsForInterval(): void {
   } else {
     lastPattern = null
   }
-  syncDerivedBars(played.length === 0 ? null : played[played.length - 1]!.price)
+  syncDerivedBars(rebuilt.lastPrice)
   refreshLabels()
 }
 
