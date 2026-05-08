@@ -16,16 +16,16 @@ hurdles, future ideas, things to keep in mind.
 1. tape-store polish: stale-lock recovery + index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. Replay list polish: render image thumbnails in a picker
-4. OptionChain polish: metric-specific domains / legends
-5. Replay pack polish: optional move mode after successful copy
+4. Replay pack polish: optional move mode after successful copy
+5. OptionChain polish: side-specific legends and palettes
 
 ## Recent (≤5)
 
+- CP54: Option demo shows metric-specific domains and legends
 - CP53: Live price marker uses dark text on the coloured tag
 - CP52: Replay `--pack` requires `--force` before overwriting
 - CP51: Replay `--pack` packages flat recordings
 - CP50: OptionChain premium heat metrics
-- CP49: Option quotes carry bid/ask/theo detail fields
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,50 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 54 — Option metric domains
+
+**Trigger**
+
+After CP50, IV/OI/bid/ask/theo could all drive the same heatmap. The demo
+still used fixed domains, which made premium metrics hard to compare and
+gave reviewers no visible range for the active colour scale.
+
+**What landed**
+
+- Added `demos/options-metrics.ts` for metric-specific domain derivation,
+  legends, and title copy.
+- IV domains round to 5 percentage-point boundaries.
+- Open interest and premium domains anchor at zero and round upward.
+- `demos/options.ts` now renders a legend row and applies the active domain
+  to both call and put chains.
+
+**Hurdles / notes**
+
+- The first pass keeps one shared domain across calls/puts so side-by-side
+  comparison stays honest. Side-specific legends/palettes are left in Next
+  because they need a UI decision, not just math.
+
+**Tests**
+
+- `tests/options-metrics.test.ts` covers rounded domains, legends, and title
+  copy.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/options-metrics.test.ts tests/options-surface.test.ts
+  tests/visual/option-chain.visual.test.ts` → typecheck clean; 13 pass,
+  0 fail, 5 snapshots, 42 expect() calls.
+- Smoke: `timeout 2 env -u FORCE_COLOR bun run demos/options.ts` →
+  expected exit 124, empty error log.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 438 pass, 0 fail, 109 snapshots,
+  35 807 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

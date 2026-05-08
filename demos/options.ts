@@ -12,6 +12,7 @@ import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui
 import { OptionChain } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
+import { formatOptionMetricLegend, optionMetricDomain, optionMetricTitle } from "./options-metrics.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
 const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
@@ -29,6 +30,15 @@ const title = new TextRenderable(root.ctx, {
   fg: RGBA.fromValues(0.82, 0.82, 0.82, 1),
 })
 root.add(title)
+
+const legend = new TextRenderable(root.ctx, {
+  id: "legend",
+  width: "100%",
+  height: 1,
+  content: "",
+  fg: RGBA.fromValues(0.58, 0.62, 0.70, 1),
+})
+root.add(legend)
 
 const pane = new BoxRenderable(root.ctx, {
   id: "pane",
@@ -140,33 +150,18 @@ const quotes = commonChainOptions.quotes
 
 function refresh(): void {
   const metric = METRICS[metricIdx]!
-  const max = metricMax(metric)
+  const domain = optionMetricDomain(quotes, metric)
   const selection = { expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! }
   for (const chain of [callChain, putChain]) {
     chain.setMetric(metric)
-    chain.setDomain(0, max)
+    chain.setDomain(domain.min, domain.max)
     chain.setSelection(selection)
   }
   callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"))
   putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"))
+  legend.content = formatOptionMetricLegend(metric, domain)
   title.content =
-    `options · split calls / puts · ${metricLabel(metric)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
-}
-
-function metricMax(metric: OptionMetric): number {
-  if (metric === "iv") return 1
-  if (metric === "openInterest") return 2400
-  return 16
-}
-
-function metricLabel(metric: OptionMetric): string {
-  switch (metric) {
-    case "iv": return "IV surface"
-    case "openInterest": return "open interest"
-    case "bid": return "bid premium"
-    case "ask": return "ask premium"
-    case "theo": return "theoretical premium"
-  }
+    `options · split calls / puts · ${optionMetricTitle(metric)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
