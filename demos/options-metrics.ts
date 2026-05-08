@@ -11,6 +11,18 @@ export const OPTION_HEATMAP_SENSITIVITIES = [0.5, 1, 2] as const
 export const OPTION_HEATMAP_THEMES = ["surface", "side"] as const
 export type OptionHeatmapTheme = typeof OPTION_HEATMAP_THEMES[number]
 
+export interface OptionsScreenshotManifest {
+  readonly kind: "options-screenshot"
+  readonly version: 1
+  readonly createdAt: string
+  readonly pngPath: string
+  readonly metric: OptionMetric
+  readonly heatmapTheme: OptionHeatmapTheme
+  readonly sensitivity: number
+  readonly expiry: string
+  readonly strike: number
+}
+
 export function optionMetricDomain(
   quotes: ReadonlyArray<OptionQuote>,
   metric: OptionMetric,
@@ -140,6 +152,18 @@ export function formatOptionHeatmapTheme(theme: OptionHeatmapTheme): string {
 export function formatOptionsScreenshotName(metric: OptionMetric, theme: OptionHeatmapTheme, iso = new Date().toISOString()): string {
   const safeTs = iso.replace(/[:.]/g, "-")
   return `options-${metric}-${theme}-${safeTs}.png`
+}
+
+export function optionsScreenshotManifestPath(pngPath: string): string {
+  return pngPath.endsWith(".png") ? `${pngPath.slice(0, -4)}.options.json` : `${pngPath}.options.json`
+}
+
+export function buildOptionsScreenshotManifest(args: Omit<OptionsScreenshotManifest, "kind" | "version">): OptionsScreenshotManifest {
+  return {
+    kind: "options-screenshot",
+    version: 1,
+    ...args,
+  }
 }
 
 export function optionMetricTitle(metric: OptionMetric): string {

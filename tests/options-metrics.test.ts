@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { OptionQuote } from "../src/index.ts"
 import {
   adjustOptionMetricDomain,
+  buildOptionsScreenshotManifest,
   formatOptionColorLegend,
   formatOptionHeatmapSensitivity,
   formatOptionHeatmapTheme,
@@ -12,6 +13,7 @@ import {
   optionMetricDomain,
   optionMetricTitle,
   optionSideTheme,
+  optionsScreenshotManifestPath,
 } from "../demos/options-metrics.ts"
 
 const QUOTES: OptionQuote[] = [
@@ -60,6 +62,30 @@ describe("options demo metric domains", () => {
   test("formats stable options screenshot names", () => {
     expect(formatOptionsScreenshotName("openInterest", "side", "2026-05-08T12:34:56.789Z"))
       .toBe("options-openInterest-side-2026-05-08T12-34-56-789Z.png")
+  })
+
+  test("options screenshot manifests use stable adjacent JSON metadata", () => {
+    expect(optionsScreenshotManifestPath("screenshots/options-iv-surface.png"))
+      .toBe("screenshots/options-iv-surface.options.json")
+    expect(buildOptionsScreenshotManifest({
+      createdAt: "2026-05-08T12:34:56.789Z",
+      pngPath: "screenshots/options-iv-surface.png",
+      metric: "iv",
+      heatmapTheme: "surface",
+      sensitivity: 2,
+      expiry: "2026-02-20",
+      strike: 100,
+    })).toEqual({
+      kind: "options-screenshot",
+      version: 1,
+      createdAt: "2026-05-08T12:34:56.789Z",
+      pngPath: "screenshots/options-iv-surface.png",
+      metric: "iv",
+      heatmapTheme: "surface",
+      sensitivity: 2,
+      expiry: "2026-02-20",
+      strike: 100,
+    })
   })
 
   test("heatmap sensitivity narrows or widens the displayed domain", () => {

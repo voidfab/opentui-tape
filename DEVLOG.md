@@ -14,7 +14,7 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Raster IV polish: product fixture metadata; screenshot manifest browser
-2. Options polish: screenshot manifests; startup metric presets
+2. Options polish: startup metric presets; split-pane visual baseline
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
 5. Demo timeframe control: rebuild candles when interval changes
@@ -23,6 +23,7 @@ hurdles, future ideas, things to keep in mind.
 
 - CP112: Options demo colour legend uses true-colour swatches
 - CP113: Options demo can save split-pane review PNGs
+- CP114: Options screenshots write adjacent review manifests
 - CP111: IV screenshots write adjacent review manifests
 - CP110: IV demo accepts startup view/camera/axis/side presets
 - CP109: SPX fixture has terminal-scale char and PNG visual baselines
@@ -36,6 +37,26 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 114 — Options screenshot manifests
+
+**Trigger**
+
+Options screenshots now exist, but review metadata should travel with those
+PNGs just like IV shots.
+
+**What landed**
+
+- Options screenshots now write adjacent `.options.json` manifests.
+- Manifest records metric, heatmap theme, sensitivity, selected expiry/strike,
+  PNG path, creation time, kind, and version.
+- Added helper coverage for manifest path and manifest shape.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts` → 10 pass,
+  0 fail, 34 expect() calls.
 
 ## 2026-05-08 · Checkpoint 113 — Options screenshot hotkey
 

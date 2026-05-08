@@ -22,6 +22,7 @@ import {
   OPTION_HEATMAP_SENSITIVITIES,
   OPTION_HEATMAP_THEMES,
   adjustOptionMetricDomain,
+  buildOptionsScreenshotManifest,
   formatOptionHeatmapSensitivity,
   formatOptionHeatmapTheme,
   formatOptionMetricLegend,
@@ -30,6 +31,7 @@ import {
   optionMetricDomain,
   optionMetricTitle,
   optionSideTheme,
+  optionsScreenshotManifestPath,
 } from "./options-metrics.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
@@ -304,12 +306,23 @@ renderer.keyInput.on("keypress", (event) => {
 function saveScreenshot(): void {
   const metric = METRICS[metricIdx]!
   const heatmapTheme = OPTION_HEATMAP_THEMES[heatmapThemeIdx]!
+  const sensitivity = OPTION_HEATMAP_SENSITIVITIES[sensitivityIdx]!
   const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
   mkdirSync(dir, { recursive: true })
-  const filename = formatOptionsScreenshotName(metric, heatmapTheme)
+  const createdAt = new Date().toISOString()
+  const filename = formatOptionsScreenshotName(metric, heatmapTheme, createdAt)
   const path = join(dir, filename)
   const frame = captureFrame(renderer.currentRenderBuffer)
   const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
   writeFileSync(path, png)
+  writeFileSync(optionsScreenshotManifestPath(path), `${JSON.stringify(buildOptionsScreenshotManifest({
+    createdAt,
+    pngPath: path,
+    metric,
+    heatmapTheme,
+    sensitivity,
+    expiry: EXPIRIES[expiryIdx]!,
+    strike: STRIKES[strikeIdx]!,
+  }), null, 2)}\n`)
   lastScreenshot = filename
 }
