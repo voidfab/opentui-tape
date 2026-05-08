@@ -11,11 +11,15 @@
  *   [ / ]   lower / raise heatmap sensitivity
  *   l       toggle color legend layer
  *   s       save current frame as PNG into screenshots/
+ *
+ * Data:
+ *   bun run d:ivol --quotes=quotes.jsonl --spot=5320
+ *   bun run d:ivol quotes.json
  */
 
 import { TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { mkdirSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import {
   captureFrame,
   IvolSurfaceChart,
@@ -32,13 +36,16 @@ import {
   formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
+  loadIvolQuotesFile,
   sensitivityDomain,
   syntheticIvolQuotes,
 } from "./ivol-surface-demo.ts"
 
-const SPOT = 100
-const quotes = syntheticIvolQuotes(SPOT)
+const args = parseArgs(process.argv.slice(2))
+const SPOT = args.spot
+const quotes = args.quotesPath === null ? syntheticIvolQuotes(SPOT) : loadIvolQuotesFile(args.quotesPath)
 const forwards = forwardByExpiry(SPOT)
+const productLabel = args.quotesPath === null ? "synthetic DEMO" : basename(args.quotesPath)
 const THEMES = [
   { name: "vol", palette: ivSurfaceGradient(160) },
   { name: "vol-inv", palette: [...ivSurfaceGradient(160)].reverse() },
@@ -70,7 +77,7 @@ const subtitle = new TextRenderable(root.ctx, {
   id: "subtitle",
   width: "100%",
   height: 1,
-  content: "synthetic DEMO product · forward-adjusted moneyness · IV encoded by colour and glyph",
+  content: `${productLabel} product · spot ${SPOT.toFixed(2)} · forward-adjusted moneyness · IV encoded by colour and glyph`,
   fg: RGBA.fromValues(0.52, 0.56, 0.64, 1),
 })
 root.add(subtitle)
@@ -189,4 +196,21 @@ function saveScreenshot(): void {
   const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
   writeFileSync(path, png)
   lastScreenshot = filename
+}
+
+function parseArgs(argv: string[]): { quotesPath: string | null, spot: number } {
+  let quotesPath: string | null = null
+  let spot = 100
+  for (const arg of argv) {
+    if (arg.startsWith("--quotes=")) {
+      quotesPath = arg.slice("--quotes=".length)
+    } else if (arg.startsWith("--spot=")) {
+      const parsed = Number(arg.slice("--spot=".length))
+      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`invalid --spot=${arg.slice("--spot=".length)}`)
+      spot = parsed
+    } else if (!arg.startsWith("--") && quotesPath === null) {
+      quotesPath = arg
+    }
+  }
+  return { quotesPath, spot }
 }

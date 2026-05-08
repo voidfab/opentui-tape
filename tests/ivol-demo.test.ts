@@ -7,6 +7,7 @@ import {
   formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
+  parseIvolQuotesText,
   sensitivityDomain,
   syntheticIvolQuotes,
 } from "../demos/ivol-surface-demo.ts"
@@ -46,6 +47,27 @@ describe("ivol demo helpers", () => {
       .toBe("ivol-raster-vol-inv-2026-05-08T12-34-56-789Z.png")
     expect(formatIvolScreenshotName("heatmap", "weird theme!", "2026-05-08T00:00:00.000Z"))
       .toBe("ivol-heatmap-weird-theme-2026-05-08T00-00-00-000Z.png")
+  })
+
+  test("can parse IV quotes from JSONL", () => {
+    const quotes = parseIvolQuotesText([
+      JSON.stringify({ expiry: "2026-06-19", strike: 100, type: "call", iv: 0.24, delta: 0.52 }),
+      JSON.stringify({ expiry: "2026-06-19", strike: 95, type: "put", iv: 0.31, delta: -0.42 }),
+    ].join("\n"))
+
+    expect(quotes).toHaveLength(2)
+    expect(quotes[0]).toMatchObject({ expiry: "2026-06-19", strike: 100, type: "call", iv: 0.24, delta: 0.52 })
+  })
+
+  test("can parse IV quotes from a JSON array and rejects bad rows", () => {
+    const quotes = parseIvolQuotesText(JSON.stringify([
+      { expiry: 30, strike: 100, type: "call", iv: 0.20 },
+      { expiry: 60, strike: 100, type: "put", iv: 0.25 },
+    ]))
+
+    expect(quotes.map(quote => quote.expiry)).toEqual([30, 60])
+    expect(() => parseIvolQuotesText(JSON.stringify([{ expiry: "2026", strike: 100, type: "straddle", iv: 0.2 }])))
+      .toThrow(/type/)
   })
 
   test("sensitivity narrows the IV domain around the same midpoint", () => {

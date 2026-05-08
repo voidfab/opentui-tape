@@ -1,4 +1,5 @@
-import type { IvolRasterCamera, IvolSurfaceMode, IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
+import { readFileSync } from "node:fs"
+import type { IvolRasterCamera, IvolSurfaceMode, IvolYAxis, OptionExpiry, OptionQuote, OptionType } from "../src/index.ts"
 
 export const IVOL_EXPIRIES = [
   "2026-01-16",
@@ -101,4 +102,68 @@ export function formatIvolScreenshotName(mode: IvolSurfaceMode, themeName: strin
   const safeTheme = themeName.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "theme"
   const safeTs = iso.replace(/[:.]/g, "-")
   return `ivol-${mode}-${safeTheme}-${safeTs}.png`
+}
+
+export function loadIvolQuotesFile(path: string): OptionQuote[] {
+  return parseIvolQuotesText(readFileSync(path, "utf8"), path)
+}
+
+export function parseIvolQuotesText(text: string, source = "ivol quotes"): OptionQuote[] {
+  const trimmed = text.trim()
+  if (trimmed.length === 0) throw new Error(`${source}: no option quotes found`)
+  const raw = trimmed.startsWith("[")
+    ? JSON.parse(trimmed) as unknown
+    : trimmed.split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line.length > 0 && !line.startsWith("#"))
+      .map(line => JSON.parse(line) as unknown)
+  const rows = Array.isArray(raw) ? raw : [raw]
+  const quotes = rows.map((row, i) => optionQuoteFromUnknown(row, `${source}:${i + 1}`))
+  if (quotes.length === 0) throw new Error(`${source}: no option quotes found`)
+  return quotes
+}
+
+function optionQuoteFromUnknown(value: unknown, context: string): OptionQuote {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Error(`${context}: expected an object`)
+  const row = value as Record<string, unknown>
+  const expiry = optionExpiry(row["expiry"], `${context}.expiry`)
+  const strike = finiteNumber(row["strike"], `${context}.strike`)
+  const type = optionType(row["type"], `${context}.type`)
+  const iv = finiteNumber(row["iv"], `${context}.iv`)
+  return {
+    expiry,
+    strike,
+    type,
+    iv,
+    ...optionalNumber(row, "openInterest"),
+    ...optionalNumber(row, "bid"),
+    ...optionalNumber(row, "ask"),
+    ...optionalNumber(row, "theo"),
+    ...optionalNumber(row, "delta"),
+    ...optionalNumber(row, "gamma"),
+    ...optionalNumber(row, "theta"),
+    ...optionalNumber(row, "vega"),
+  }
+}
+
+function optionExpiry(value: unknown, context: string): OptionExpiry {
+  if (typeof value === "string" && value.length > 0) return value
+  if (typeof value === "number" && Number.isFinite(value)) return value
+  throw new Error(`${context}: expected a string or finite number`)
+}
+
+function optionType(value: unknown, context: string): OptionType {
+  if (value === "call" || value === "put") return value
+  throw new Error(`${context}: expected "call" or "put"`)
+}
+
+function finiteNumber(value: unknown, context: string): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value
+  throw new Error(`${context}: expected a finite number`)
+}
+
+function optionalNumber(row: Record<string, unknown>, key: keyof OptionQuote): Partial<OptionQuote> {
+  const value = row[key]
+  return typeof value === "number" && Number.isFinite(value) ? { [key]: value } : {}
 }

@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: richer product loading; screenshot review metadata
+1. Raster IV polish: screenshot review metadata; real surface fixtures
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP106: IV demo can load OptionQuote JSON/JSONL files
 - CP105: IV demo can save review PNGs from the running terminal
 - CP104: IV demo visual test now exercises PNG review output
 - CP103: Full-demo visual test catches raster IV framing regressions
 - CP102: Raster IV surface gets face-lighting depth cues
-- CP101: IV demo uses a denser synthetic term/strike surface
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,42 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 106 — IV quote file loading
+
+**Trigger**
+
+The IV surface demo was still locked to synthetic data. To make the terminal
+toolbelt useful for real derivative-market inspection, it needs a lightweight
+path from dumped option quotes into the renderer.
+
+**What landed**
+
+- `d:ivol` accepts a positional quote file or `--quotes=path`.
+- Quote files can be JSON arrays or JSONL records shaped like `OptionQuote`.
+- `--spot=N` controls the forward reference used for moneyness transforms.
+- The subtitle identifies the loaded source file and spot.
+- Added parse validation for required fields: `expiry`, `strike`, `type`, and
+  `iv`, plus optional greeks/market fields.
+
+**Hurdles / notes**
+
+- This is intentionally a raw `OptionQuote` loader, not a vendor adapter. It
+  gives us product loading without prematurely baking in a data-provider schema.
+- Next useful fixture work is adding a small checked-in product sample so visual
+  regressions can use something less synthetic.
+
+**Tests**
+
+- Added JSONL parsing coverage.
+- Added JSON-array parsing and bad-side rejection coverage.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-demo.test.ts
+  tests/visual/ivol-demo.visual.test.ts` → 9 pass, 0 fail,
+  1 snapshot, 26 expect() calls.
 
 ## 2026-05-08 · Checkpoint 105 — IV demo screenshot hotkey
 
