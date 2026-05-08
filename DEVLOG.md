@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Record/replay polish: package preview metadata for review flows
-2. Replay UX: interactive recording picker
-3. OptionChain polish: metric-specific side detail rows
-4. Replay pack polish: searchable review metadata
-5. Demo polish: expose rebuild window limits in UI
+1. Replay UX: interactive recording picker
+2. OptionChain polish: metric-specific side detail rows
+3. Replay pack polish: searchable review metadata
+4. Demo polish: expose rebuild window limits in UI
+5. Recording polish: optional review note prompt on stop
 
 ## Recent (≤5)
 
+- CP64: Recording manifests persist preview dimensions
 - CP63: Demo interval changes rebuild played/recent candles
 - CP62: Replay manifests carry review notes and tags
 - CP61: Option demo uses side-specific legends and palettes
 - CP60: Replay `--list --thumbs` prints preview tiles
-- CP59: Replay streams book sidecars with a timestamp cursor
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,42 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 64 — Preview dimension metadata
+
+**Trigger**
+
+Recording stop now writes a preview PNG, and `--list --thumbs` can use the
+image dimensions. The manifest still did not persist those dimensions, so
+review metadata depended on reopening the PNG later.
+
+**What landed**
+
+- Recording manifests now support `previewWidth` and `previewHeight`.
+- `desk.ts` records preview pixel dimensions when writing `preview.png`.
+- `packageFlatRecordingSession()` preserves existing preview dimensions or
+  infers them from the source preview PNG when packaging.
+- `listRecordingSessions()` prefers manifest dimensions and falls back to PNG
+  header inspection.
+
+**Hurdles / notes**
+
+- The manifest stores rendered PNG pixel dimensions, not terminal cell
+  dimensions. That matches what a reviewer sees if the preview is opened or
+  embedded later.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers packaging preview dimension metadata
+  and list-session recovery from the manifest.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts tests/replay-list.test.ts` → typecheck clean;
+  21 pass, 0 fail, 45 expect() calls.
 
 ---
 

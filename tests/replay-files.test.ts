@@ -322,6 +322,33 @@ describe("replay file targeting", () => {
     })
   })
 
+  test("packages and lists preview dimensions from manifest metadata", () => {
+    const flatRoot = join(tmpRoot, "flat-pack-preview-meta")
+    mkdirSync(flatRoot, { recursive: true })
+    const tickPath = join(flatRoot, "tape-PREVIEW.jsonl")
+    const manifestPath = manifestPathForTickPath(tickPath)
+    const previewPath = join(flatRoot, "tape-PREVIEW.png")
+    writeFileSync(tickPath, "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n")
+    writePngHeader(previewPath, 320, 240)
+    writeRecordingManifest(manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath,
+      previewPath,
+      symbol: "DEMO",
+    })
+
+    const packed = packageFlatRecordingSession(manifestPath)
+    expect(JSON.parse(readFileSync(packed.manifestPath, "utf8"))).toMatchObject({
+      previewPath: "preview.png",
+      previewWidth: 320,
+      previewHeight: 240,
+    })
+
+    const listed = listRecordingSessions(flatRoot)[0]!
+    expect(listed.previewWidth).toBe(320)
+    expect(listed.previewHeight).toBe(240)
+  })
+
   test("rejects directories without a recording manifest", () => {
     const sessionDir = join(tmpRoot, "not-a-recording")
     mkdirSync(sessionDir, { recursive: true })

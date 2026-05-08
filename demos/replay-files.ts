@@ -14,6 +14,8 @@ export interface RecordingManifest {
   readonly bookPath?: string
   readonly tsIndexPath?: string
   readonly previewPath?: string
+  readonly previewWidth?: number
+  readonly previewHeight?: number
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
@@ -183,6 +185,9 @@ export function packageFlatRecordingSession(
   const notes = options.notes ?? oldManifest?.notes
   const tags = options.tags ?? oldManifest?.tags
   const normalizedTags = tags === undefined ? [] : normalizeTags(tags)
+  const sourcePreviewDims = hasPreview ? pngDimensions(source.previewPath!) : null
+  const previewWidth = oldManifest?.previewWidth ?? sourcePreviewDims?.width
+  const previewHeight = oldManifest?.previewHeight ?? sourcePreviewDims?.height
   writeRecordingManifest(paths.manifestPath, {
     createdAt: oldManifest?.createdAt ?? new Date().toISOString(),
     ...(oldManifest?.endedAt !== undefined ? { endedAt: oldManifest.endedAt } : {}),
@@ -190,6 +195,8 @@ export function packageFlatRecordingSession(
     ...(hasBook ? { bookPath: "recording.book.jsonl" } : {}),
     ...(hasIndex ? { tsIndexPath: "recording.jsonl.tsidx" } : {}),
     ...(hasPreview ? { previewPath: "preview.png" } : {}),
+    ...(previewWidth !== undefined ? { previewWidth } : {}),
+    ...(previewHeight !== undefined ? { previewHeight } : {}),
     ...(oldManifest?.tickCount !== undefined ? { tickCount: oldManifest.tickCount } : {}),
     ...(oldManifest?.bookCount !== undefined ? { bookCount: oldManifest.bookCount } : {}),
     ...(oldManifest?.symbol !== undefined ? { symbol: oldManifest.symbol } : {}),
@@ -351,6 +358,11 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
 
   const target = readReplayManifest(manifestPath)
   const previewDims = target.previewPath === undefined ? null : pngDimensions(target.previewPath)
+  const manifestPreviewDims =
+    manifest.previewWidth !== undefined && manifest.previewHeight !== undefined
+      ? { width: manifest.previewWidth, height: manifest.previewHeight }
+      : null
+  const effectivePreviewDims = manifestPreviewDims ?? previewDims
   return {
     sessionDir,
     manifestPath,
@@ -360,7 +372,7 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
     ...(target.bookPath !== undefined ? { bookPath: target.bookPath } : {}),
     ...(target.tsIndexPath !== undefined ? { tsIndexPath: target.tsIndexPath } : {}),
     ...(target.previewPath !== undefined ? { previewPath: target.previewPath } : {}),
-    ...(previewDims !== null ? { previewWidth: previewDims.width, previewHeight: previewDims.height } : {}),
+    ...(effectivePreviewDims !== null ? { previewWidth: effectivePreviewDims.width, previewHeight: effectivePreviewDims.height } : {}),
     ...(manifest.endedAt !== undefined ? { endedAt: manifest.endedAt } : {}),
     ...(manifest.tickCount !== undefined ? { tickCount: manifest.tickCount } : {}),
     ...(manifest.bookCount !== undefined ? { bookCount: manifest.bookCount } : {}),
@@ -430,6 +442,8 @@ function isRecordingManifest(value: unknown): value is RecordingManifest {
     (m.bookPath === undefined || typeof m.bookPath === "string") &&
     (m.tsIndexPath === undefined || typeof m.tsIndexPath === "string") &&
     (m.previewPath === undefined || typeof m.previewPath === "string") &&
+    (m.previewWidth === undefined || isPositiveInteger(m.previewWidth)) &&
+    (m.previewHeight === undefined || isPositiveInteger(m.previewHeight)) &&
     (m.tickCount === undefined || isNonNegativeInteger(m.tickCount)) &&
     (m.bookCount === undefined || isNonNegativeInteger(m.bookCount)) &&
     (m.symbol === undefined || typeof m.symbol === "string") &&
@@ -449,6 +463,10 @@ function normalizeTags(tags: readonly string[]): string[] {
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0
 }
 
 function isReplayTick(value: unknown): boolean {

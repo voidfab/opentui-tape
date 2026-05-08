@@ -376,8 +376,9 @@ async function toggleRecording(): Promise<void> {
       // that close() will flush, so the returned number is exactly
       // what ends up on disk.
       const count = await r.count()
+      let previewMeta: { width: number, height: number } | null = null
       if (previewPath !== null) {
-        writeRecordingPreview(previewPath)
+        previewMeta = writeRecordingPreview(previewPath)
       }
       await flushBookRecorder(bookPath)
       await r.close()
@@ -389,6 +390,7 @@ async function toggleRecording(): Promise<void> {
           bookPath: "recording.book.jsonl",
           tsIndexPath: "recording.jsonl.tsidx",
           previewPath: "preview.png",
+          ...(previewMeta !== null ? { previewWidth: previewMeta.width, previewHeight: previewMeta.height } : {}),
           tickCount: count,
           bookCount: bookRecorderCount,
           symbol: "DEMO",
@@ -402,10 +404,11 @@ async function toggleRecording(): Promise<void> {
   refreshLabels()
 }
 
-function writeRecordingPreview(path: string): void {
+function writeRecordingPreview(path: string): { width: number, height: number } {
   const frame = captureFrame(renderer.currentRenderBuffer)
   const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
   writeFileSync(path, png)
+  return { width: frame.width * 8, height: frame.height * 16 }
 }
 
 function recordBookSnapshot(snapshot: OrderBookSnapshot): void {
