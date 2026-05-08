@@ -72,7 +72,12 @@ import {
   formatRecordingSessionThumbnail,
   pickRecordingSession,
 } from "./replay-list.ts"
-import { rebuildDemoTimeframe } from "./timeframe-controls.ts"
+import {
+  DEMO_CANDLE_BAR_MODES,
+  DEMO_RANGE_SIZES,
+  formatDemoCandleBarMode,
+  rebuildDemoTimeframe,
+} from "./timeframe-controls.ts"
 import {
   captureFrame, renderFrameToPng,
   classify,
@@ -298,6 +303,8 @@ let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
 let intervalIdx = 1
+let barModeIdx = 0
+let rangeSizeIdx = 0
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -345,12 +352,13 @@ function refreshLabels(): void {
   const interval = REPLAY_INTERVALS_MS[intervalIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
+  const barMode = formatDemoCandleBarMode(DEMO_CANDLE_BAR_MODES[barModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · ${interval}ms bars · rebuild=${rebuild} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · ${interval}ms bars/${barMode} · rebuild=${rebuild} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title
-  help.content = "q quit · t theme · b box · i interval · p pause · < > speed · f fps · d depth · g group · r restart · s save"
+  help.content = "q quit · t theme · b box · m mode · i interval · p pause · < > speed · f fps · d depth · g group · r restart · s save"
   help.fg = t.help
 }
 
@@ -399,13 +407,15 @@ function syncDerivedBars(lastPrice: number | null): void {
   volume.setBars(liveBars)
 }
 
-function rebuildBarsForInterval(): void {
+function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: number | null): void {
   const interval = REPLAY_INTERVALS_MS[intervalIdx]!
   candle.setBarInterval(interval)
   xAxis.setBarInterval(interval)
 
-  const played = ticks.slice(0, cursor)
-  const rebuilt = rebuildDemoTimeframe(played, interval, ticks[0]!.ts)
+  const rebuilt = rebuildDemoTimeframe(sourceTicks, interval, ticks[0]!.ts, {
+    mode: DEMO_CANDLE_BAR_MODES[barModeIdx]!,
+    rangeSize: DEMO_RANGE_SIZES[rangeSizeIdx]!,
+  })
   candle.setBars(rebuilt.bars)
   currentBar = rebuilt.currentBar
 
@@ -417,7 +427,7 @@ function rebuildBarsForInterval(): void {
   } else {
     lastPattern = null
   }
-  syncDerivedBars(rebuilt.lastPrice)
+  syncDerivedBars(lastPrice ?? rebuilt.lastPrice)
   refreshLabels()
 }
 
@@ -432,20 +442,7 @@ process.on("SIGTERM", () => shutdown(0))
 
 async function applyTick(tick: Tick): Promise<void> {
   if (!alive) return
-  const bucket = bucketOf(tick.ts)
-  if (bucket > currentBar) {
-    currentBar = bucket
-    const bars = candle.getBars()
-    const finalized = bars.slice(0, -1)
-    if (finalized.length >= 1) {
-      const matches = classify(finalized)
-      lastPattern = matches.length > 0 ? matches[0]! : null
-      refreshLabels()
-    }
-    annotation.setBars(finalized)
-  }
-  candle.onTick(tick)
-  syncDerivedBars(tick.price)
+  rebuildDisplayedBars(ticks.slice(0, cursor + 1), tick.price)
   book.setBook(await bookForTick(tick))
 
   const recordedSide = tick.side
@@ -556,7 +553,16 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "i":
       intervalIdx = cyclePresetIndex(REPLAY_INTERVALS_MS.length, intervalIdx)
-      rebuildBarsForInterval()
+      rebuildDisplayedBars(ticks.slice(0, cursor), lastTradePrice)
+      return
+    case "m":
+      if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "range") {
+        rangeSizeIdx = (rangeSizeIdx + 1) % DEMO_RANGE_SIZES.length
+        if (rangeSizeIdx === 0) barModeIdx = 0
+      } else {
+        barModeIdx = (barModeIdx + 1) % DEMO_CANDLE_BAR_MODES.length
+      }
+      rebuildDisplayedBars(ticks.slice(0, cursor), lastTradePrice)
       return
     case "p":
       paused = !paused

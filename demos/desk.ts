@@ -65,7 +65,14 @@ import {
   recordingReviewMetadataFromEnv,
   writeRecordingManifest,
 } from "./replay-files.ts"
-import { formatRebuildWindow, parseRebuildTickLimit, rebuildDemoTimeframe } from "./timeframe-controls.ts"
+import {
+  DEMO_CANDLE_BAR_MODES,
+  DEMO_RANGE_SIZES,
+  formatDemoCandleBarMode,
+  formatRebuildWindow,
+  parseRebuildTickLimit,
+  rebuildDemoTimeframe,
+} from "./timeframe-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -146,6 +153,8 @@ let tickIntervalIdx = 2 // 50 ms = 20 target TPS
 let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
+let barModeIdx = 0
+let rangeSizeIdx = 0
 
 // Recording state. Hoisted alongside the mode flags so refreshLabels
 // (called from applyTheme during init) can dereference them without a
@@ -189,7 +198,8 @@ function refreshLabels(): void {
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   const rebuildWindow = formatRebuildWindow(recentTicks.length, REBUILD_TICK_LIMIT)
-  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const barMode = formatDemoCandleBarMode(DEMO_CANDLE_BAR_MODES[barModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
+  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars/${barMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -200,7 +210,7 @@ function refreshLabels(): void {
   } else {
     title.fg = t.title
   }
-  help.content = "q quit · t theme · b box · n seed · i interval · [] tps · f fps · d depth · g group · r reset · c rec · +/- maxSize · p pause · s save"
+  help.content = "q quit · t theme · b box · m mode · n seed · i interval · [] tps · f fps · d depth · g group · r reset · c rec · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
 
@@ -252,12 +262,15 @@ function syncDerivedBars(lastPrice: number | null): void {
   volume.setBars(liveBars)
 }
 
-function rebuildBarsForInterval(): void {
+function rebuildDisplayedBars(lastPrice: number | null): void {
   const interval = INTERVALS_MS[intervalIdx]!
   candle.setBarInterval(interval)
   xAxis.setBarInterval(interval)
 
-  const rebuilt = rebuildDemoTimeframe(recentTicks, interval, t)
+  const rebuilt = rebuildDemoTimeframe(recentTicks, interval, t, {
+    mode: DEMO_CANDLE_BAR_MODES[barModeIdx]!,
+    rangeSize: DEMO_RANGE_SIZES[rangeSizeIdx]!,
+  })
   candle.setBars(rebuilt.bars)
   currentBar = rebuilt.currentBar
 
@@ -269,7 +282,7 @@ function rebuildBarsForInterval(): void {
   } else {
     lastPattern = null
   }
-  syncDerivedBars(rebuilt.lastPrice)
+  syncDerivedBars(lastPrice ?? rebuilt.lastPrice)
   refreshLabels()
 }
 
@@ -467,32 +480,7 @@ function runTick(): void {
   const tick = nextTick()
   rememberTick(tick)
   lastTickTs = tick.ts
-  const bucket = bucketOf(tick.ts)
-
-  if (bucket > currentBar) {
-    currentBar = bucket
-    // A bar just rolled — the previous bar is finalized. Classify the
-    // tail of the bar series so the title bar reflects whatever pattern
-    // (if any) just printed. Single-bar matches dominate when there's
-    // no multi-bar match; the top result is the most-confident one
-    // because `classify` sorts descending.
-    const bars = candle.getBars()
-    // The bar that JUST rolled is now the second-to-last (the new one is
-    // a freshly-opened bar with O==H==L==C). Slice to exclude it so the
-    // classifier sees the finalized bar at the tail.
-    const finalized = bars.slice(0, -1)
-    if (finalized.length >= 1) {
-      const matches = classify(finalized)
-      lastPattern = matches.length > 0 ? matches[0]! : null
-      refreshLabels()
-    }
-    // The PatternAnnotated overlay shows per-bar bias markers; feed it
-    // the same finalized series so its column-aligned glyphs sit above
-    // the candle's bars.
-    annotation.setBars(finalized)
-  }
-  candle.onTick(tick)
-  syncDerivedBars(tick.price)
+  rebuildDisplayedBars(tick.price)
   const liveBook = bookEvolver.next(tick.price)
   book.setBook(liveBook)
   recordBookSnapshot({
@@ -598,7 +586,17 @@ renderer.keyInput.on("keypress", (event) => {
 
     case "i":
       intervalIdx = (intervalIdx + 1) % INTERVALS_MS.length
-      rebuildBarsForInterval()
+      rebuildDisplayedBars(lastTradePrice)
+      return
+
+    case "m":
+      if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "range") {
+        rangeSizeIdx = (rangeSizeIdx + 1) % DEMO_RANGE_SIZES.length
+        if (rangeSizeIdx === 0) barModeIdx = 0
+      } else {
+        barModeIdx = (barModeIdx + 1) % DEMO_CANDLE_BAR_MODES.length
+      }
+      rebuildDisplayedBars(lastTradePrice)
       return
 
     case "r":

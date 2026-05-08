@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { formatRebuildWindow, parseRebuildTickLimit, rebuildDemoTimeframe } from "../demos/timeframe-controls.ts"
+import {
+  buildDemoBars,
+  formatDemoCandleBarMode,
+  formatRebuildWindow,
+  parseRebuildTickLimit,
+  rebuildDemoTimeframe,
+} from "../demos/timeframe-controls.ts"
 import type { Tick } from "../src/index.ts"
 
 describe("demo timeframe controls", () => {
@@ -28,6 +34,36 @@ describe("demo timeframe controls", () => {
       currentBar: 1000,
       lastPrice: null,
     })
+  })
+
+  test("builds transformed demo candle modes from the same tick window", () => {
+    const ticks: Tick[] = [
+      { symbol: "T", ts: 0, price: 100 },
+      { symbol: "T", ts: 250, price: 104 },
+      { symbol: "T", ts: 500, price: 102 },
+      { symbol: "T", ts: 750, price: 106 },
+    ]
+
+    expect(buildDemoBars(ticks, 1000, { mode: "time" })).toEqual([
+      { ts: 0, open: 100, high: 106, low: 100, close: 106 },
+    ])
+    expect(buildDemoBars(ticks, 1000, { mode: "heikin-ashi" })).toEqual([
+      { ts: 0, open: 103, high: 106, low: 100, close: 103 },
+    ])
+    expect(buildDemoBars(ticks, 1000, { mode: "line" })).toEqual([
+      { ts: 0, open: 106, high: 106, low: 106, close: 106 },
+    ])
+    expect(buildDemoBars(ticks, 1000, { mode: "range", rangeSize: 4 })).toEqual([
+      { ts: 0, open: 100, high: 104, low: 100, close: 104 },
+      { ts: 500, open: 102, high: 106, low: 102, close: 106 },
+    ])
+  })
+
+  test("formats demo candle mode badges", () => {
+    expect(formatDemoCandleBarMode("time")).toBe("time")
+    expect(formatDemoCandleBarMode("heikin-ashi")).toBe("HA")
+    expect(formatDemoCandleBarMode("line")).toBe("line")
+    expect(formatDemoCandleBarMode("range", 0.5)).toBe("range=0.5")
   })
 
   test("formats bounded and unbounded rebuild windows for demo labels", () => {

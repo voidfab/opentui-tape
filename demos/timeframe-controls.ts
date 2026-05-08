@@ -1,5 +1,15 @@
-import { aggregateTicksToBars } from "../src/index.ts"
+import {
+  aggregateTicksToBars,
+  aggregateTicksToRangeBars,
+  heikinAshiBars,
+  lineBars,
+} from "../src/index.ts"
 import type { OHLC, Tick } from "../src/index.ts"
+
+export const DEMO_CANDLE_BAR_MODES = ["time", "heikin-ashi", "line", "range"] as const
+export type DemoCandleBarMode = typeof DEMO_CANDLE_BAR_MODES[number]
+
+export const DEMO_RANGE_SIZES = [0.25, 0.5, 1] as const
 
 export interface DemoTimeframeRebuild {
   readonly bars: readonly OHLC[]
@@ -8,18 +18,53 @@ export interface DemoTimeframeRebuild {
   readonly lastPrice: number | null
 }
 
+export interface DemoBarBuildOptions {
+  readonly mode?: DemoCandleBarMode
+  readonly rangeSize?: number
+}
+
 export function rebuildDemoTimeframe(
   ticks: ReadonlyArray<Tick>,
   intervalMs: number,
   fallbackTs: number,
+  options: DemoBarBuildOptions = {},
 ): DemoTimeframeRebuild {
-  const bars = aggregateTicksToBars(ticks, { barIntervalMs: intervalMs })
+  const bars = buildDemoBars(ticks, intervalMs, options)
   const lastTick = ticks[ticks.length - 1]
   return {
     bars,
     finalizedBars: bars.slice(0, -1),
     currentBar: bucketOf(lastTick?.ts ?? fallbackTs, intervalMs),
     lastPrice: lastTick?.price ?? null,
+  }
+}
+
+export function buildDemoBars(
+  ticks: ReadonlyArray<Tick>,
+  intervalMs: number,
+  options: DemoBarBuildOptions = {},
+): OHLC[] {
+  const mode = options.mode ?? "time"
+  if (mode === "range") {
+    return aggregateTicksToRangeBars(ticks, {
+      rangeSize: options.rangeSize ?? DEMO_RANGE_SIZES[0]!,
+    })
+  }
+
+  const bars = aggregateTicksToBars(ticks, { barIntervalMs: intervalMs })
+  switch (mode) {
+    case "time": return bars
+    case "heikin-ashi": return heikinAshiBars(bars)
+    case "line": return lineBars(bars)
+  }
+}
+
+export function formatDemoCandleBarMode(mode: DemoCandleBarMode, rangeSize: number = DEMO_RANGE_SIZES[0]!): string {
+  switch (mode) {
+    case "time": return "time"
+    case "heikin-ashi": return "HA"
+    case "line": return "line"
+    case "range": return `range=${formatRangeSize(rangeSize)}`
   }
 }
 
@@ -43,6 +88,10 @@ export function parseRebuildTickLimit(
 
 function bucketOf(ts: number, intervalMs: number): number {
   return Math.floor(ts / intervalMs) * intervalMs
+}
+
+function formatRangeSize(value: number): string {
+  return Number.isInteger(value) ? value.toString() : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")
 }
 
 function normalizeFallback(value: number): number {

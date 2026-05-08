@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. IV surface image/Three renderer spike
-2. Demo wiring for Heikin-Ashi / line / range bars
-3. Replay UX: interactive recording picker
-4. Depth polish: crossed-book guardrails
-5. Heatmap controls for options split panes
+2. Replay UX: interactive recording picker
+3. Depth polish: crossed-book guardrails
+4. Heatmap controls for options split panes
+5. Options split-pane IV controls
 
 ## Recent (≤5)
 
+- CP85: Desk/replay demos can switch time, HA, line, range bars
 - CP84: IV heatmap controls add theme, sensitivity, color legend
 - CP83: Added Heikin-Ashi, line, and range-bar calculations
 - CP81: IV isometric surface uses dot-sampled wire plotting
 - CP80: IV demos use dense 24-bit volatility gradient
-- CP79: IV isometric view now renders a dense sampled surface
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,45 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 85 — Demo candle transform modes
+
+**Trigger**
+
+The pure Heikin-Ashi, line-bar, and range-bar calculations needed to become
+usable in the live desk and replay demos tonight, not just exist as helpers.
+
+**What landed**
+
+- Added shared demo bar-building controls for `time`, `heikin-ashi`, `line`,
+  and `range` modes.
+- Live `desk.ts` exposes `m` to cycle bar modes; range mode cycles through
+  the configured range sizes before returning to time bars.
+- `replay.ts` mirrors the same `m` control so recorded sessions can be
+  reviewed under the same bar transforms.
+- Title/help rows now show the active bar mode alongside the timeframe.
+
+**Hurdles / notes**
+
+- Both demos rebuild displayed bars from their tick window when transforms are
+  active, which keeps HA/line/range behavior honest and makes interval changes
+  recalculate the visible series instead of only affecting future candles.
+- Range bars do not have a true fixed-time interval, so the existing x-axis
+  interval remains a formatting hint until we add a dedicated range-axis pass.
+
+**Tests**
+
+- Extended `tests/timeframe-controls.test.ts` to cover transformed demo bar
+  builds and label formatting.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/timeframe-controls.test.ts
+  tests/bar-transforms.test.ts` → 13 pass, 0 fail, 32 expect() calls.
+- Smoke: `timeout 2 bun run demos/desk.ts` and `timeout 2 bun run
+  demos/replay.ts /private/tmp/opentui-tape-smoke.jsonl --speed=8` both
+  reached timeout with empty `TAPE_ERROR_LOG` and stderr.
 
 ## 2026-05-08 · Checkpoint 84 — IV heatmap controls
 
