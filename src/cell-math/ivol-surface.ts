@@ -46,9 +46,11 @@ export interface IvolSurface {
 export interface IvolSurfaceIsoOptions {
   readonly min?: number
   readonly max?: number
+  readonly sampleColumns?: number
+  readonly sampleRows?: number
 }
 
-const ISO_CHARS = ["·", "▪", "▫", "●", "█"] as const
+const ISO_CHARS = ["░", "▒", "▓", "█", "█"] as const
 const FULL: CellOp["sv"] = [1, 1, 1, 1, 1, 1]
 
 export function buildIvolSurface(
@@ -138,14 +140,21 @@ export function* ivolSurfaceIsoCells(
   const palette = theme.palette.length > 0 ? theme.palette : [theme.bg]
   const zBuffer = new Array<number>(rect.width * rect.height).fill(-Infinity)
   const ops = new Array<CellOp | null>(rect.width * rect.height).fill(null)
+  const sampleColumns = Math.max(
+    surface.columns,
+    Math.floor(opts.sampleColumns ?? Math.min(rect.width * 2, Math.max(24, surface.columns * 10))),
+  )
+  const sampleRows = Math.max(
+    surface.rows,
+    Math.floor(opts.sampleRows ?? Math.min(rect.height * 3, Math.max(18, surface.rows * 8))),
+  )
 
-  for (let row = 0; row < surface.rows; row++) {
-    const ny = surface.rows <= 1 ? 0.5 : row / (surface.rows - 1)
-    for (let col = 0; col < surface.columns; col++) {
-      const value = surface.values[row * surface.columns + col]
-      if (value === undefined || !Number.isFinite(value)) continue
-
-      const nx = surface.columns <= 1 ? 0.5 : col / (surface.columns - 1)
+  for (let row = 0; row < sampleRows; row++) {
+    const ny = sampleRows <= 1 ? 0.5 : row / (sampleRows - 1)
+    for (let col = 0; col < sampleColumns; col++) {
+      const nx = sampleColumns <= 1 ? 0.5 : col / (sampleColumns - 1)
+      const value = sampleSurfaceValue(surface, nx, ny)
+      if (value === null) continue
       const nz = normalize(value, min, max)
       const [px, py] = projectIso(nx, ny, nz, rect.width, rect.height)
       const idx = py * rect.width + px
@@ -168,6 +177,56 @@ export function* ivolSurfaceIsoCells(
   for (const op of ops) {
     if (op !== null) yield op
   }
+}
+
+function sampleSurfaceValue(surface: IvolSurface, nx: number, ny: number): number | null {
+  if (surface.columns <= 0 || surface.rows <= 0) return null
+  if (surface.columns === 1 && surface.rows === 1) return finiteAt(surface, 0, 0)
+
+  const x = surface.columns <= 1 ? 0 : nx * (surface.columns - 1)
+  const y = surface.rows <= 1 ? 0 : ny * (surface.rows - 1)
+  const x0 = clampInt(Math.floor(x), 0, surface.columns - 1)
+  const x1 = clampInt(Math.ceil(x), 0, surface.columns - 1)
+  const y0 = clampInt(Math.floor(y), 0, surface.rows - 1)
+  const y1 = clampInt(Math.ceil(y), 0, surface.rows - 1)
+  const q00 = finiteAt(surface, x0, y0)
+  const q10 = finiteAt(surface, x1, y0)
+  const q01 = finiteAt(surface, x0, y1)
+  const q11 = finiteAt(surface, x1, y1)
+
+  if (q00 !== null && q10 !== null && q01 !== null && q11 !== null) {
+    const tx = x1 === x0 ? 0 : x - x0
+    const ty = y1 === y0 ? 0 : y - y0
+    const top = q00 * (1 - tx) + q10 * tx
+    const bot = q01 * (1 - tx) + q11 * tx
+    return top * (1 - ty) + bot * ty
+  }
+
+  return nearestFinite(surface, x, y)
+}
+
+function finiteAt(surface: IvolSurface, x: number, y: number): number | null {
+  const value = surface.values[y * surface.columns + x]
+  return typeof value === "number" && Number.isFinite(value) ? value : null
+}
+
+function nearestFinite(surface: IvolSurface, x: number, y: number): number | null {
+  let bestValue: number | null = null
+  let bestDistance = Infinity
+  for (let row = 0; row < surface.rows; row++) {
+    for (let col = 0; col < surface.columns; col++) {
+      const value = finiteAt(surface, col, row)
+      if (value === null) continue
+      const dx = col - x
+      const dy = row - y
+      const d = dx * dx + dy * dy
+      if (d < bestDistance) {
+        bestDistance = d
+        bestValue = value
+      }
+    }
+  }
+  return bestValue
 }
 
 function resolveIvolBounds(surface: IvolSurface, opts: IvolSurfaceIsoOptions): [number, number] | null {

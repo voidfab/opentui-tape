@@ -146,9 +146,10 @@ export class IvolSurfaceRenderable extends Renderable {
     const surface = this.surface()
     if (surface.columns <= 0 || surface.rows <= 0) return
 
-    const headerHeight = this.showExpiryLabels ? 1 : 0
+    const isIso = this.mode === "isometric"
+    const headerHeight = !isIso && this.showExpiryLabels ? 1 : 0
     const legendHeight = this.showLegend ? 1 : 0
-    const labelWidth = this.visibleYLabelWidth(width)
+    const labelWidth = isIso ? 0 : this.visibleYLabelWidth(width)
     const heatRect = {
       x: this.x + labelWidth,
       y: this.y + headerHeight,
@@ -157,15 +158,20 @@ export class IvolSurfaceRenderable extends Renderable {
     }
     if (heatRect.width <= 0 || heatRect.height <= 0) return
 
-    if (this.showExpiryLabels) this.renderExpiryLabels(buffer, surface, heatRect.x, heatRect.width)
-    if (labelWidth > 0) this.renderYLabels(buffer, surface, labelWidth, heatRect.y, heatRect.height)
+    if (!isIso && this.showExpiryLabels) this.renderExpiryLabels(buffer, surface, heatRect.x, heatRect.width)
+    if (!isIso && labelWidth > 0) this.renderYLabels(buffer, surface, labelWidth, heatRect.y, heatRect.height)
 
     const opts: HeatmapCellsOptions = {
       ...(this.min !== null ? { min: this.min } : {}),
       ...(this.max !== null ? { max: this.max } : {}),
     }
-    const cells = this.mode === "isometric"
-      ? ivolSurfaceIsoCells(surface, heatRect, this.theme, opts)
+    if (isIso) this.renderIsoFrame(buffer, heatRect)
+    const cells = isIso
+      ? ivolSurfaceIsoCells(surface, heatRect, this.theme, {
+        ...opts,
+        sampleColumns: Math.max(24, surface.columns * 14),
+        sampleRows: Math.max(18, surface.rows * 10),
+      })
       : heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts)
     drawShapeCells(buffer, cells, CANDLE)
 
@@ -244,6 +250,94 @@ export class IvolSurfaceRenderable extends Renderable {
     const mode = this.mode === "isometric" ? " · iso" : ""
     const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}${mode}`
     buffer.drawText(fitText(text, width), this.x, row, this.theme.legend, this.theme.bg)
+  }
+
+  private renderIsoFrame(
+    buffer: OptimizedBuffer,
+    rect: { x: number, y: number, width: number, height: number },
+  ): void {
+    if (rect.width < 8 || rect.height < 5) return
+    const origin = isoFramePoint(rect, 0.18, 0.88)
+    const xEnd = isoFramePoint(rect, 0.86, 0.72)
+    const yEnd = isoFramePoint(rect, 0.43, 0.30)
+    const zEnd = isoFramePoint(rect, 0.18, 0.18)
+
+    drawLine(buffer, origin, xEnd, "─", this.theme.axis, this.theme.bg)
+    drawLine(buffer, origin, yEnd, "╱", this.theme.axis, this.theme.bg)
+    drawLine(buffer, origin, zEnd, "│", this.theme.axis, this.theme.bg)
+
+    for (let i = 1; i <= 4; i++) {
+      const t = i / 5
+      const a = lerpPoint(origin, xEnd, t)
+      const b = lerpPoint(yEnd, isoFramePoint(rect, 0.90, 0.14), t)
+      drawLine(buffer, a, b, "·", this.theme.axis, this.theme.bg)
+    }
+    for (let i = 1; i <= 4; i++) {
+      const t = i / 5
+      const a = lerpPoint(origin, yEnd, t)
+      const b = lerpPoint(xEnd, isoFramePoint(rect, 0.90, 0.14), t)
+      drawLine(buffer, a, b, "·", this.theme.axis, this.theme.bg)
+    }
+
+    buffer.drawText("term", xEnd.x - 3, Math.min(rect.y + rect.height - 1, xEnd.y + 1), this.theme.header, this.theme.bg)
+    buffer.drawText("skew", Math.max(rect.x, yEnd.x - 2), Math.max(rect.y, yEnd.y - 1), this.theme.header, this.theme.bg)
+    buffer.drawText("IV", Math.min(rect.x + rect.width - 2, zEnd.x + 1), zEnd.y, this.theme.header, this.theme.bg)
+  }
+}
+
+interface Point {
+  x: number
+  y: number
+}
+
+function isoFramePoint(
+  rect: { x: number, y: number, width: number, height: number },
+  nx: number,
+  ny: number,
+): Point {
+  return {
+    x: rect.x + Math.max(0, Math.min(rect.width - 1, Math.round(nx * (rect.width - 1)))),
+    y: rect.y + Math.max(0, Math.min(rect.height - 1, Math.round(ny * (rect.height - 1)))),
+  }
+}
+
+function lerpPoint(a: Point, b: Point, t: number): Point {
+  return {
+    x: Math.round(a.x * (1 - t) + b.x * t),
+    y: Math.round(a.y * (1 - t) + b.y * t),
+  }
+}
+
+function drawLine(
+  buffer: OptimizedBuffer,
+  a: Point,
+  b: Point,
+  glyph: string,
+  fg: RGBA,
+  bg: RGBA,
+): void {
+  let x0 = a.x
+  let y0 = a.y
+  const x1 = b.x
+  const y1 = b.y
+  const dx = Math.abs(x1 - x0)
+  const dy = -Math.abs(y1 - y0)
+  const sx = x0 < x1 ? 1 : -1
+  const sy = y0 < y1 ? 1 : -1
+  let err = dx + dy
+
+  while (true) {
+    buffer.drawText(glyph, x0, y0, fg, bg)
+    if (x0 === x1 && y0 === y1) break
+    const e2 = 2 * err
+    if (e2 >= dy) {
+      err += dy
+      x0 += sx
+    }
+    if (e2 <= dx) {
+      err += dx
+      y0 += sy
+    }
   }
 }
 

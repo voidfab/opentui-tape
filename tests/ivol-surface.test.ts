@@ -105,8 +105,8 @@ describe("buildIvolSurface", () => {
       { min: 0.20, max: 0.40 },
     )]
 
-    expect(cells.length).toBeGreaterThan(0)
-    expect(cells.length).toBeLessThanOrEqual(4)
+    expect(cells.length).toBeGreaterThan(surface.columns * surface.rows)
+    expect(cells.length).toBeLessThanOrEqual(20 * 8)
     for (const cell of cells) {
       expect(cell.x).toBeGreaterThanOrEqual(10)
       expect(cell.x).toBeLessThan(30)

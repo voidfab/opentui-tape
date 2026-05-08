@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Depth polish: crossed-book guardrails
 3. Replay UX: richer terminal preview fallbacks
 4. OptionChain polish: side-by-side Greek deltas
-5. IV surface interpolation / contour overlay
+5. IV surface colorbar / contour overlay
 
 ## Recent (≤5)
 
+- CP79: IV isometric view now renders a dense sampled surface
 - CP78: IV surface demo showcases heatmap/isometric controls
 - CP77: IV surface isometric mode adds shape-of-vol view
 - CP76: IV surface heatmap renderable adds product surface chrome
 - CP75: IV surface model supports strike/moneyness/logM/delta
-- CP74: Generic glyph primitives now live in glyphfit
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,54 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 79 — Dense IV isometric surface
+
+**Trigger**
+
+The first isometric pass read like a sparse scatter plot. The intended review
+target is closer to a terminal approximation of a continuous volatility
+surface: dense sheet, clear axes, and IV encoded by both height and colour.
+
+**What landed**
+
+- `ivolSurfaceIsoCells(...)` now resamples the IV grid densely across the
+  target rect instead of emitting only one point per source quote bucket.
+- Added bilinear interpolation when neighbouring IV cells are finite, with a
+  nearest-finite fallback for sparse chains so holes do not collapse the view.
+- Isometric render mode now suppresses heatmap row/expiry labels and draws a
+  compact pseudo-3D frame with term, skew, and IV axis labels.
+- The isometric visual snapshot now shows a filled surface sheet rather than
+  isolated points.
+
+**Hurdles / notes**
+
+- This is still a terminal-native approximation, not a real triangulated mesh.
+  The interpolation is visual-only inside the isometric cell generator; the
+  underlying `buildIvolSurface(...)` model remains the sparse product grid.
+- A right-side colourbar and optional contour overlays are still useful next
+  polish items, especially for comparing surfaces across products.
+- For sparse live option chains we may eventually want an explicit
+  `interpolation: "none" | "nearest" | "bilinear"` option so users can decide
+  whether missing quotes should stay visually absent.
+
+**Tests**
+
+- Updated the isometric cell unit test to assert dense resampling while keeping
+  target-rect bounds and direct codepoint emission covered.
+- Updated the isometric visual snapshot for the filled surface view.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/ivol-surface.test.ts tests/visual/ivol-surface.visual.test.ts` →
+  clean, 11 pass, 0 fail, 4 snapshots, 333 expect() calls.
+- Smoke: `timeout 3 bun run d:ivol` reached timeout with empty
+  `TAPE_ERROR_LOG`; stderr only contained Bun's script banner.
+- Full gate: `bun run typecheck && env -u FORCE_COLOR bun run test &&
+  bun run build` → clean, 481 pass, 0 fail, 113 snapshots, build complete.
 
 ---
 
