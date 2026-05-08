@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: screenshot review metadata; fixture visual baselines
+1. Raster IV polish: fixture visual baselines; camera/product presets
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP108: PNG screenshots keep readable bitmap text labels
 - CP107: Checked-in SPX-like IV fixture exercises file loading
 - CP106: IV demo can load OptionQuote JSON/JSONL files
 - CP105: IV demo can save review PNGs from the running terminal
 - CP104: IV demo visual test now exercises PNG review output
-- CP103: Full-demo visual test catches raster IV framing regressions
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,43 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 108 — Readable text in review PNGs
+
+**Trigger**
+
+Reviewing the SPX fixture PNG showed that the screenshot path preserved the
+surface but dropped normal text labels, making saved images hard to inspect
+outside the terminal.
+
+**What landed**
+
+- `renderFrameToPng(...)` now rasterizes basic ASCII text with a tiny built-in
+  5×7 bitmap font.
+- Text glyphs are padded inside their cells so titles/help rows stay readable
+  rather than becoming solid blocks.
+- Added PNG-rendering coverage that checks ASCII text produces foreground
+  pixels.
+
+**Hurdles / notes**
+
+- This is intentionally not a full font engine. It is enough for review images
+  to retain titles, labels, legend values, and hotkey hints without adding a
+  font dependency.
+- Manually reviewed `/tmp/opentui-tape-review/ivol-spx-text-padded.png`; the
+  SPX fixture screenshot now preserves readable context around the surface.
+
+**Tests**
+
+- Added `renders ASCII text cells with the foreground colour`.
+- Re-ran IV demo PNG visual coverage.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/screenshot.test.ts
+  tests/visual/ivol-demo.visual.test.ts` → 7 pass, 0 fail,
+  1 snapshot, 23 expect() calls.
 
 ## 2026-05-08 · Checkpoint 107 — SPX-like IV fixture
 

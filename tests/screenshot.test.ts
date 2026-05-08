@@ -10,7 +10,7 @@
 
 import { test, expect, describe } from "bun:test"
 import { createTestRenderer } from "@opentui/core/testing"
-import { BoxRenderable, RGBA } from "@opentui/core"
+import { BoxRenderable, RGBA, TextRenderable } from "@opentui/core"
 import { PNG } from "pngjs"
 import { Candle, captureFrame, renderFrameToPng } from "../src/index.ts"
 import type { OHLC } from "../src/index.ts"
@@ -112,6 +112,30 @@ describe("renderFrameToPng", () => {
     expect(r).toBe(Math.round(fullCell.fg.r * 255))
     expect(g).toBe(Math.round(fullCell.fg.g * 255))
     expect(b).toBe(Math.round(fullCell.fg.b * 255))
+    renderer.destroy()
+  })
+
+  test("renders ASCII text cells with the foreground colour", async () => {
+    const { renderer, renderOnce } = await createTestRenderer({ width: 4, height: 1 })
+    const ctx = renderer.root.ctx
+    renderer.root.add(new TextRenderable(ctx, {
+      width: 4,
+      height: 1,
+      content: "A",
+      fg: RGBA.fromValues(1, 0, 0, 1),
+      bg: RGBA.fromValues(0, 0, 0, 1),
+    }))
+    await renderOnce()
+
+    const frame = captureFrame(renderer.currentRenderBuffer)
+    const png = renderFrameToPng(frame, { cellWidth: 10, cellHeight: 14 })
+    const decoded = PNG.sync.read(png)
+    let redPixels = 0
+    for (let i = 0; i < decoded.data.length; i += 4) {
+      if (decoded.data[i] === 255 && decoded.data[i + 1] === 0 && decoded.data[i + 2] === 0)
+        redPixels++
+    }
+    expect(redPixels).toBeGreaterThan(20)
     renderer.destroy()
   })
 })
