@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Replay UX: interactive recording picker
-2. Replay picker: select by filtered list index
-3. OptionChain polish: richer selected-contract comparison
-4. Demo polish: configurable rebuild history size
-5. Depth polish: crossed-book guardrails
+2. OptionChain polish: richer selected-contract comparison
+3. Demo polish: configurable rebuild history size
+4. Depth polish: crossed-book guardrails
+5. Replay UX: richer terminal preview fallbacks
 
 ## Recent (≤5)
 
+- CP70: Replay can pick a filtered session by list index
 - CP69: Desk recordings pick up review notes/tags from env
 - CP68: Demo titles expose timeframe rebuild scope
 - CP67: Option detail rows focus the active metric
 - CP66: Replay list filters by tags and search text
-- CP65: Replay `--thumbs` renders ANSI PNG thumbnails
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,38 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 70 — Replay pick by index
+
+**Trigger**
+
+After `--list`, `--tag`, and `--search`, replaying a session still required
+copying a long path. Review should support the common "show the filtered
+list, then play item N" flow.
+
+**What landed**
+
+- Added `pickRecordingSession()` with one-based list indexes.
+- `bun run demos/replay.ts --pick=2 --tag=breakout` replays the second
+  session after applying the same list filters.
+- Usage copy now advertises `--pick=N`.
+
+**Hurdles / notes**
+
+- This is intentionally non-interactive. A future picker can build on the
+  same filtered-session selection semantics.
+
+**Tests**
+
+- `tests/replay-list.test.ts` covers one-based selection and invalid indexes.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-list.test.ts tests/replay-files.test.ts` → typecheck clean;
+  25 pass, 0 fail, 59 expect() calls.
 
 ---
 

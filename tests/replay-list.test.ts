@@ -7,6 +7,7 @@ import {
   filterRecordingSessions,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
+  pickRecordingSession,
   renderPngAnsiThumbnail,
 } from "../demos/replay-list.ts"
 import type { RecordingSessionInfo } from "../demos/replay-files.ts"
@@ -85,6 +86,19 @@ describe("replay list formatting", () => {
       .toEqual(["screenshots/c"])
     expect(filterRecordingSessions(sessions, { query: "test" }).map(item => item.sessionDir))
       .toEqual(["screenshots/b"])
+  })
+
+  test("picks a recording session by one-based filtered list index", () => {
+    const sessions = [
+      session({ sessionDir: "screenshots/a" }),
+      session({ sessionDir: "screenshots/b" }),
+    ]
+
+    expect(pickRecordingSession(sessions, 1)?.sessionDir).toBe("screenshots/a")
+    expect(pickRecordingSession(sessions, 2)?.sessionDir).toBe("screenshots/b")
+    expect(pickRecordingSession(sessions, 0)).toBeNull()
+    expect(pickRecordingSession(sessions, 3)).toBeNull()
+    expect(pickRecordingSession(sessions, 1.5)).toBeNull()
   })
 })
 

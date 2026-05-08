@@ -19,6 +19,14 @@ export function filterRecordingSessions(
   )
 }
 
+export function pickRecordingSession(
+  sessions: ReadonlyArray<RecordingSessionInfo>,
+  index: number,
+): RecordingSessionInfo | null {
+  if (!Number.isInteger(index) || index < 1) return null
+  return sessions[index - 1] ?? null
+}
+
 export function formatRecordingSessionLine(index: number, session: RecordingSessionInfo): string {
   const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
   const duration = formatSessionDuration(session.createdAt, session.endedAt)

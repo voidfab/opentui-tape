@@ -9,6 +9,7 @@
  *   bun run demos/replay.ts --list      # recent sessions in screenshots/
  *   bun run demos/replay.ts --list --thumbs
  *   bun run demos/replay.ts --list --tag=breakout --search=close
+ *   bun run demos/replay.ts --pick=2 --tag=breakout
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --force
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --move
@@ -69,6 +70,7 @@ import {
   filterRecordingSessions,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
+  pickRecordingSession,
 } from "./replay-list.ts"
 import { rebuildDemoTimeframe } from "./timeframe-controls.ts"
 import {
@@ -106,6 +108,7 @@ interface ReplayArgs {
   readonly force: boolean
   readonly move: boolean
   readonly thumbs: boolean
+  readonly pick: number | null
   readonly notes: string | null
   readonly search: string | null
   readonly tags: readonly string[]
@@ -122,6 +125,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let force = false
   let move = false
   let thumbs = false
+  let pick: number | null = null
   let notes: string | null = null
   let search: string | null = null
   const tags: string[] = []
@@ -135,6 +139,11 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--force") { force = true; continue }
     if (arg === "--move") { move = true; continue }
     if (arg === "--thumbs") { thumbs = true; continue }
+    if (arg.startsWith("--pick=")) {
+      const n = Number(arg.slice("--pick=".length))
+      if (Number.isInteger(n) && n > 0) pick = n
+      continue
+    }
     if (arg.startsWith("--out=")) { outDir = arg.slice("--out=".length); continue }
     if (arg.startsWith("--note=")) { notes = arg.slice("--note=".length); continue }
     if (arg.startsWith("--search=")) { search = arg.slice("--search=".length); continue }
@@ -147,13 +156,13 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg.startsWith("-")) continue
     positional.push(arg)
   }
-  if (positional.length === 0 && !latest && !list) {
+  if (positional.length === 0 && !latest && !list && pick === null) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pick=N | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, notes, search, tags, outDir, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, pick, notes, search, tags, outDir, speed }
 }
 
 const args = parseArgs(process.argv)
@@ -197,7 +206,9 @@ if (args.pack) {
 
 const replayPath = args.latest
   ? findLatestRecordingSession(recordingRoot)
-  : args.path
+  : args.pick !== null
+    ? pickReplayPath(recordingRoot, args.pick, args.tags, args.search)
+    : args.path
 
 if (replayPath === null) {
   process.stderr.write(
@@ -218,6 +229,23 @@ try {
 if (!existsSync(replayTarget.tickPath)) {
   process.stderr.write(`replay: file not found: ${replayTarget.tickPath}\n`)
   process.exit(2)
+}
+
+function pickReplayPath(
+  rootDir: string,
+  index: number,
+  tags: readonly string[],
+  query: string | null,
+): string | null {
+  const sessions = filterRecordingSessions(listRecordingSessions(rootDir), { tags, query })
+  const picked = pickRecordingSession(sessions, index)
+  if (picked === null) {
+    process.stderr.write(
+      `replay: no recording at filtered index ${index} under ${rootDir} (${sessions.length} matching sessions)\n`,
+    )
+    process.exit(2)
+  }
+  return picked.sessionDir
 }
 
 // Eager load. Replay fixtures are typically <100 MB; streaming variants
