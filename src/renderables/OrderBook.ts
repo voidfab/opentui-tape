@@ -110,8 +110,8 @@ export class OrderBookRenderable extends Renderable {
 
   constructor(ctx: RenderContext, options: OrderBookOptions) {
     super(ctx, options)
-    this.asks = options.asks ? [...options.asks] : []
-    this.bids = options.bids ? [...options.bids] : []
+    this.asks = normalizeBookSide(options.asks ?? [], "ask")
+    this.bids = normalizeBookSide(options.bids ?? [], "bid")
     this.explicitMax = options.maxSize ?? null
     this.viewMode = options.viewMode ?? "level"
     this.priceGroup = options.priceGroup ?? null
@@ -124,18 +124,18 @@ export class OrderBookRenderable extends Renderable {
 
   /** Replace the full book in one call. */
   setBook(side: OrderBookSide): void {
-    this.asks = [...side.asks]
-    this.bids = [...side.bids]
+    this.asks = normalizeBookSide(side.asks, "ask")
+    this.bids = normalizeBookSide(side.bids, "bid")
     this.requestRender()
   }
 
   setAsks(asks: ReadonlyArray<DepthLevel>): void {
-    this.asks = [...asks]
+    this.asks = normalizeBookSide(asks, "ask")
     this.requestRender()
   }
 
   setBids(bids: ReadonlyArray<DepthLevel>): void {
-    this.bids = [...bids]
+    this.bids = normalizeBookSide(bids, "bid")
     this.requestRender()
   }
 
@@ -440,6 +440,18 @@ function clampInt(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min
   const n = Math.floor(value)
   return n < min ? min : n > max ? max : n
+}
+
+function normalizeBookSide(levels: ReadonlyArray<DepthLevel>, side: DepthLevel["side"]): DepthLevel[] {
+  return levels
+    .filter(level =>
+      level.side === side &&
+      Number.isFinite(level.price) &&
+      Number.isFinite(level.size) &&
+      level.size > 0
+    )
+    .map(level => ({ ...level }))
+    .sort((a, b) => b.price - a.price)
 }
 
 export { OrderBookRenderable as OrderBook }

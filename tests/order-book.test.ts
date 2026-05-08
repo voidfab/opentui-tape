@@ -34,6 +34,26 @@ async function makeBook(opts: { asks?: DepthLevel[], bids?: DepthLevel[] } = {})
 }
 
 describe("OrderBook accessors", () => {
+  test("normalizes unsorted and invalid side levels before quoting", async () => {
+    const { ob, renderer } = await makeBook({
+      asks: [
+        { price: 100.01, size: 0, side: "ask" },
+        { price: 100.05, size: 1, side: "ask" },
+        { price: 100.03, size: 2, side: "ask" },
+        { price: Number.NaN, size: 5, side: "ask" },
+      ],
+      bids: [
+        { price: 99.90, size: 4, side: "bid" },
+        { price: 100.00, size: 3, side: "bid" },
+        { price: 99.95, size: -1, side: "bid" },
+      ],
+    })
+    expect(ob.getBestAsk()).toBe(100.03)
+    expect(ob.getBestBid()).toBe(100.00)
+    expect(ob.getSpread()).toBeCloseTo(0.03)
+    renderer.destroy()
+  })
+
   test("best ask is the lowest ask price", async () => {
     const { ob, renderer } = await makeBook()
     expect(ob.getBestAsk()).toBe(100.03)

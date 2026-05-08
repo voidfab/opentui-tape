@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP93: OrderBook normalizes depth sides before quote/render access
 - CP92: Replay supports an interactive `--pick` recording selector
 - CP91: Chart mode is unified; OHLC bars are one-column dense glyphs
 - CP90: Range mode now displays as OHLC open/stem/close bars
 - CP89: Range brick style was superseded by CP90 OHLC bars
-- CP88: Hidden line overlay no longer blanks candle/range/HA modes
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 93 — OrderBook input guardrails
+
+**Trigger**
+
+Depth polish called for crossed-book guardrails. The renderer already had a
+crossed-book separator warning, but `OrderBook` still trusted input ordering
+and finite sizes for best bid/ask accessors.
+
+**What landed**
+
+- `OrderBook` now normalizes asks and bids in the constructor and mutation API.
+- Invalid levels are dropped: wrong side, non-finite price/size, or size `<= 0`.
+- Both sides are sorted price-descending after ingestion, preserving the
+  existing display contract while making quote helpers robust to raw snapshots.
+
+**Hurdles / notes**
+
+- Crossed books are still allowed and visibly warned; this checkpoint prevents
+  malformed ordering from creating false spreads, not true market crosses.
+- The normalization lives in `OrderBook` rather than the pure depth transform
+  because quote helpers read the stored sides before render-time transforms.
+
+**Tests**
+
+- Added unit coverage for unsorted/invalid side normalization.
+- Re-ran the existing OrderBook visual suite to ensure layout did not move.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/order-book.test.ts
+  tests/visual/order-book.visual.test.ts` → 15 pass, 0 fail, 7 snapshots,
+  30 expect() calls.
 
 ## 2026-05-08 · Checkpoint 92 — Interactive replay picker
 
