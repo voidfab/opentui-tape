@@ -162,6 +162,14 @@ let bookRecorderInflight: Promise<void> | null = null
 let bookRecorderCount = 0
 const BOOK_RECORD_BATCH = 200
 
+// Timeframe rebuild state is read by refreshLabels(), which applyTheme()
+// invokes during initialization. Keep it above the first applyTheme() call
+// so the demo cannot trip a TDZ before the renderer is fully running.
+let t = Date.now()
+let currentBar = bucketOf(t)
+let lastTradePrice: number | null = null
+let recentTicks: Tick[] = []
+
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
   refreshLabels()
@@ -201,11 +209,6 @@ book.setViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
 book.setPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
 
 // ─── Synthetic stream (seeded — deterministic given a seed) ────────────────
-
-let t = Date.now()
-let currentBar = bucketOf(t)
-let lastTradePrice: number | null = null
-let recentTicks: Tick[] = []
 
 let tickStream: Iterator<Tick>
 let bookEvolver: SyntheticBookEvolver

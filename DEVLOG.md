@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP73: Demo startup no longer trips rebuild-label TDZ
 - CP72: Desk timeframe rebuild history is configurable
 - CP71: Options demo compares selected call/put metric
 - CP70: Replay can pick a filtered session by list index
 - CP69: Desk recordings pick up review notes/tags from env
-- CP68: Demo titles expose timeframe rebuild scope
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,43 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 73 — Demo startup TDZ fix
+
+**Trigger**
+
+`bun run demo` threw during startup and left the terminal full of renderer
+escape sequences. The error log showed `refreshLabels()` reading
+`recentTicks` before initialization.
+
+**What landed**
+
+- Moved desk timeframe rebuild state (`t`, `currentBar`, `lastTradePrice`,
+  `recentTicks`) above the first `applyTheme()` call.
+- Kept the fix narrow so the renderer, stream, and layout behavior remain
+  unchanged.
+
+**Hurdles / notes**
+
+- CP72 made the title label depend on `recentTicks`; the existing TDZ comment
+  around label state was exactly the pattern this violated.
+- A timed smoke run is the right regression check here because the bug was in
+  demo module startup, not a pure helper.
+
+**Tests**
+
+- Smoke: `env -u FORCE_COLOR TAPE_ERROR_LOG=/tmp/opentui-tape-demo.err
+  timeout 3 bun run demo` now reaches the timeout with an empty error log.
+
+**Verification**
+
+- Targeted: `bun run typecheck` → clean.
+- Smoke: `timeout` exit 124 as expected; stderr only contained Bun's script
+  banner, and `/tmp/opentui-tape-demo.err` was empty.
+- Full: `env -u FORCE_COLOR bun test tests/ && bun run build` → 464 pass,
+  0 fail, 109 snapshots, 35884 expect() calls; build complete.
 
 ---
 
