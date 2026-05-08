@@ -23,6 +23,12 @@ export function rebuildDemoTimeframe(
   }
 }
 
+export function formatRebuildWindow(used: number, max: number | null): string {
+  const safeUsed = Math.max(0, Math.floor(used))
+  if (max === null) return `${safeUsed}/all`
+  return `${safeUsed}/${Math.max(0, Math.floor(max))}`
+}
+
 function bucketOf(ts: number, intervalMs: number): number {
   return Math.floor(ts / intervalMs) * intervalMs
 }

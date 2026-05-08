@@ -311,13 +311,14 @@ function refreshLabels(): void {
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
   const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
   const progress = `${cursor}/${ticks.length}`
+  const rebuild = `${cursor}/played`
   const fileTag = basename(replayTarget.manifestPath ?? replayTarget.tickPath)
   const bookBadge = recordedBookCursor === null ? "" : ` · books=stream:${recordedBookCursor.getReadCount()}`
   const interval = REPLAY_INTERVALS_MS[intervalIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · ${interval}ms bars · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · ${interval}ms bars · rebuild=${rebuild} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title

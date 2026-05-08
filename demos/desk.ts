@@ -64,7 +64,7 @@ import {
   recordingPathsForSessionDir,
   writeRecordingManifest,
 } from "./replay-files.ts"
-import { rebuildDemoTimeframe } from "./timeframe-controls.ts"
+import { formatRebuildWindow, rebuildDemoTimeframe } from "./timeframe-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -179,7 +179,8 @@ function refreshLabels(): void {
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
-  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const rebuildWindow = formatRebuildWindow(recentTicks.length, MAX_REBUILD_TICKS)
+  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.

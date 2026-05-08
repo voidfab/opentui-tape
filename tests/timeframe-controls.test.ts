@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { rebuildDemoTimeframe } from "../demos/timeframe-controls.ts"
+import { formatRebuildWindow, rebuildDemoTimeframe } from "../demos/timeframe-controls.ts"
 import type { Tick } from "../src/index.ts"
 
 describe("demo timeframe controls", () => {
@@ -28,5 +28,11 @@ describe("demo timeframe controls", () => {
       currentBar: 1000,
       lastPrice: null,
     })
+  })
+
+  test("formats bounded and unbounded rebuild windows for demo labels", () => {
+    expect(formatRebuildWindow(37, 20_000)).toBe("37/20000")
+    expect(formatRebuildWindow(37, null)).toBe("37/all")
+    expect(formatRebuildWindow(-1, -5)).toBe("0/0")
   })
 })

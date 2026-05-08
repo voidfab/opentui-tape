@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Replay UX: interactive recording picker
-2. Demo polish: expose rebuild window limits in UI
-3. Recording polish: optional review note prompt on stop
-4. Replay picker: select by filtered list index
-5. OptionChain polish: richer selected-contract comparison
+2. Recording polish: optional review note prompt on stop
+3. Replay picker: select by filtered list index
+4. OptionChain polish: richer selected-contract comparison
+5. Demo polish: configurable rebuild history size
 
 ## Recent (≤5)
 
+- CP68: Demo titles expose timeframe rebuild scope
 - CP67: Option detail rows focus the active metric
 - CP66: Replay list filters by tags and search text
 - CP65: Replay `--thumbs` renders ANSI PNG thumbnails
 - CP64: Recording manifests persist preview dimensions
-- CP63: Demo interval changes rebuild played/recent candles
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,38 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 68 — Rebuild-window labels
+
+**Trigger**
+
+CP63 made interval changes rebuild candles from history, but the live demo
+uses a bounded recent-tick window. That limit should be visible when users
+are evaluating timeframe behavior.
+
+**What landed**
+
+- Added `formatRebuildWindow()`.
+- `desk.ts` title now shows `rebuild=<used>/<max>` for its bounded recent
+  tick history.
+- `replay.ts` title now shows that rebuilds use the played prefix.
+
+**Hurdles / notes**
+
+- This is disclosure, not a new control. Configurable rebuild history remains
+  a future demo-polish item.
+
+**Tests**
+
+- `tests/timeframe-controls.test.ts` covers rebuild-window label formatting.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/timeframe-controls.test.ts tests/tick-aggregation.test.ts` →
+  typecheck clean; 7 pass, 0 fail, 12 expect() calls.
 
 ---
 
