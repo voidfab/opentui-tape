@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { OptionQuote } from "../src/index.ts"
 import {
+  adjustOptionMetricDomain,
+  formatOptionHeatmapSensitivity,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
   optionMetricDomain,
@@ -34,6 +36,17 @@ describe("options demo metric domains", () => {
   test("side legends include contract side and active metric domain", () => {
     expect(formatOptionSideMetricLegend("call", "iv", { min: 0.2, max: 0.65 })).toBe("CALLS · IV 20%-65%")
     expect(formatOptionSideMetricLegend("put", "openInterest", { min: 0, max: 2200 })).toBe("PUTS · OI 0-2200")
+  })
+
+  test("heatmap sensitivity narrows or widens the displayed domain", () => {
+    expect(adjustOptionMetricDomain({ min: 0.2, max: 0.8 }, 2))
+      .toEqual({ min: 0.35, max: 0.65 })
+    expect(adjustOptionMetricDomain({ min: 0.2, max: 0.8 }, 0.5))
+      .toEqual({ min: 0, max: 1.1 })
+    expect(adjustOptionMetricDomain({ min: 0.2, max: 0.8 }, 0))
+      .toEqual({ min: 0.2, max: 0.8 })
+    expect(formatOptionHeatmapSensitivity(2)).toBe("sens 2x")
+    expect(formatOptionHeatmapSensitivity(0.5)).toBe("sens 0.5x")
   })
 
   test("IV uses a shared vol palette while non-IV metrics keep side palettes", () => {

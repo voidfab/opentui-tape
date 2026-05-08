@@ -4,6 +4,7 @@
  * Hotkeys:
  *   q       quit
  *   m       cycle IV / OI / bid / ask / theo metric
+ *   [ / ]   lower / raise heatmap sensitivity
  *   h / l   move expiry selection
  *   k / j   move strike selection
  */
@@ -13,6 +14,9 @@ import { OptionChain } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 import {
+  OPTION_HEATMAP_SENSITIVITIES,
+  adjustOptionMetricDomain,
+  formatOptionHeatmapSensitivity,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
   optionMetricDomain,
@@ -67,7 +71,7 @@ const help = new TextRenderable(root.ctx, {
   id: "help",
   width: "100%",
   height: 1,
-  content: "q quit · m metric · h/l expiry · k/j strike",
+  content: "q quit · m metric · [] sensitivity · h/l expiry · k/j strike",
   fg: RGBA.fromValues(0.50, 0.50, 0.50, 1),
 })
 root.add(help)
@@ -161,13 +165,16 @@ const putDetail = new TextRenderable(root.ctx, {
 putColumn.add(putDetail)
 
 let metricIdx = 0
+let sensitivityIdx = 1
 let expiryIdx = 1
 let strikeIdx = 4
 const quotes = commonChainOptions.quotes
 
 function refresh(): void {
   const metric = METRICS[metricIdx]!
-  const domain = optionMetricDomain(quotes, metric)
+  const rawDomain = optionMetricDomain(quotes, metric)
+  const sensitivity = OPTION_HEATMAP_SENSITIVITIES[sensitivityIdx]!
+  const domain = adjustOptionMetricDomain(rawDomain, sensitivity)
   const selection = { expiry: EXPIRIES[expiryIdx]!, strike: STRIKES[strikeIdx]! }
   for (const chain of [callChain, putChain]) {
     chain.setMetric(metric)
@@ -183,9 +190,9 @@ function refresh(): void {
   comparison.content = formatOptionComparison(callQuote, putQuote, metric)
   callTitle.content = formatOptionSideMetricLegend("call", metric, domain)
   putTitle.content = formatOptionSideMetricLegend("put", metric, domain)
-  legend.content = formatOptionMetricLegend(metric, domain)
+  legend.content = `${formatOptionMetricLegend(metric, domain)} · ${formatOptionHeatmapSensitivity(sensitivity)}`
   title.content =
-    `options · split calls / puts · ${optionMetricTitle(metric)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
+    `options · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
@@ -233,6 +240,14 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "m":
       metricIdx = (metricIdx + 1) % METRICS.length
+      refresh()
+      return
+    case "[":
+      sensitivityIdx = Math.max(0, sensitivityIdx - 1)
+      refresh()
+      return
+    case "]":
+      sensitivityIdx = Math.min(OPTION_HEATMAP_SENSITIVITIES.length - 1, sensitivityIdx + 1)
       refresh()
       return
     case "h":

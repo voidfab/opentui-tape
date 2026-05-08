@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP94: Options demo adds split-pane heatmap sensitivity controls
 - CP93: OrderBook normalizes depth sides before quote/render access
 - CP92: Replay supports an interactive `--pick` recording selector
 - CP91: Chart mode is unified; OHLC bars are one-column dense glyphs
 - CP90: Range mode now displays as OHLC open/stem/close bars
-- CP89: Range brick style was superseded by CP90 OHLC bars
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 94 — Options heatmap sensitivity controls
+
+**Trigger**
+
+The queue called for heatmap controls in the options split panes. Sensitivity
+is the smallest useful control because it changes how strongly the IV/OI/premium
+surface maps into colour without changing the underlying quotes.
+
+**What landed**
+
+- Added shared sensitivity presets for the options demo: `0.5x`, `1x`, `2x`.
+- `[` / `]` now lower/raise heatmap sensitivity in `demos/options.ts`.
+- The adjusted domain is applied to both call and put panes so split panes stay
+  comparable.
+- Title and legend show the active sensitivity.
+
+**Hurdles / notes**
+
+- Sensitivity is implemented as domain expansion/narrowing around the midpoint:
+  higher sensitivity narrows the displayed domain and increases colour contrast.
+- Theme cycling and a dedicated colour legend layer remain separate queue items.
+
+**Tests**
+
+- Added option metric helper coverage for domain widening/narrowing and
+  sensitivity label formatting.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts` → 6 pass,
+  0 fail, 20 expect() calls.
 
 ## 2026-05-08 · Checkpoint 93 — OrderBook input guardrails
 

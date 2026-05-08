@@ -7,6 +7,8 @@ export interface OptionMetricDomain {
   readonly max: number
 }
 
+export const OPTION_HEATMAP_SENSITIVITIES = [0.5, 1, 2] as const
+
 export function optionMetricDomain(
   quotes: ReadonlyArray<OptionQuote>,
   metric: OptionMetric,
@@ -32,6 +34,24 @@ export function formatOptionMetricLegend(metric: OptionMetric, domain: OptionMet
   if (metric === "iv") return `${label} ${formatPercent(domain.min)}-${formatPercent(domain.max)}`
   if (metric === "openInterest") return `${label} ${domain.min.toFixed(0)}-${domain.max.toFixed(0)}`
   return `${label} $${domain.min.toFixed(2)}-$${domain.max.toFixed(2)}`
+}
+
+export function adjustOptionMetricDomain(
+  domain: OptionMetricDomain,
+  sensitivity: number,
+): OptionMetricDomain {
+  if (!Number.isFinite(sensitivity) || sensitivity <= 0 || domain.max <= domain.min) return domain
+  const mid = (domain.min + domain.max) / 2
+  const halfWidth = ((domain.max - domain.min) / 2) / sensitivity
+  return {
+    min: Math.max(0, mid - halfWidth),
+    max: Math.max(mid + halfWidth, mid),
+  }
+}
+
+export function formatOptionHeatmapSensitivity(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "sens ?"
+  return `sens ${value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}x`
 }
 
 export function formatOptionSideMetricLegend(
