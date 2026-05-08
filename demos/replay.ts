@@ -86,7 +86,7 @@ import {
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, CandleStyle, PatternMatch, OrderBookSnapshot,
+  Tick, OHLC, CandleStyle, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
 
 const REPLAY_INTERVALS_MS = [250, BAR_INTERVAL_MS, 1000] as const
@@ -321,6 +321,7 @@ const {
   yAxis,
   annotation,
   candle,
+  lineChart,
   livePriceLine,
   volume,
   xAxis,
@@ -389,6 +390,7 @@ function hashTickSeed(tick: Tick): number {
 let alive = true
 let lastTradePrice: number | null = null
 let currentBar = bucketOf(ticks[0]!.ts)
+let displayedBars: readonly OHLC[] = []
 
 function bucketOf(ts: number): number {
   const interval = REPLAY_INTERVALS_MS[intervalIdx]!
@@ -396,15 +398,15 @@ function bucketOf(ts: number): number {
 }
 
 function syncDerivedBars(lastPrice: number | null): void {
-  const liveScale = candle.getScale()
+  const isLine = DEMO_CANDLE_BAR_MODES[barModeIdx] === "line"
+  const liveScale = isLine ? lineChart.getScale() : candle.getScale()
   if (liveScale !== null) {
     yAxis.setScale(liveScale)
     livePriceLine.setMarker(lastPrice, liveScale)
   }
-  const liveBars = candle.getBars()
-  infoBar.setBars(liveBars)
-  xAxis.setBars(liveBars)
-  volume.setBars(liveBars)
+  infoBar.setBars(displayedBars)
+  xAxis.setBars(displayedBars)
+  volume.setBars(displayedBars)
 }
 
 function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: number | null): void {
@@ -416,15 +418,26 @@ function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: numbe
     mode: DEMO_CANDLE_BAR_MODES[barModeIdx]!,
     rangeSize: DEMO_RANGE_SIZES[rangeSizeIdx]!,
   })
-  candle.setBars(rebuilt.bars)
+  displayedBars = rebuilt.bars
+  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+    candle.setBars([])
+    lineChart.setData(rebuilt.bars.map(bar => bar.close))
+  } else {
+    lineChart.setData([])
+    candle.setBars(rebuilt.bars)
+  }
   currentBar = rebuilt.currentBar
 
   const finalized = rebuilt.finalizedBars
-  annotation.setBars(finalized)
-  if (finalized.length >= 1) {
+  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+    annotation.setBars([])
+    lastPattern = null
+  } else if (finalized.length >= 1) {
+    annotation.setBars(finalized)
     const matches = classify(finalized)
     lastPattern = matches.length > 0 ? matches[0]! : null
   } else {
+    annotation.setBars([])
     lastPattern = null
   }
   syncDerivedBars(lastPrice ?? rebuilt.lastPrice)
@@ -518,6 +531,7 @@ async function restartPlayback(): Promise<void> {
   lastPattern = null
   recordedBookCursor = await openRecordedBookCursor()
   candle.setBars([])
+  lineChart.setData([])
   candle.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
   xAxis.setBarInterval(REPLAY_INTERVALS_MS[intervalIdx]!)
   volume.setBars([])
@@ -526,6 +540,7 @@ async function restartPlayback(): Promise<void> {
   xAxis.setBars([])
   yAxis.setScale({ min: 99.5, max: 100.5 })
   livePriceLine.setMarker(null, null)
+  displayedBars = []
   tradeTape.clear()
   book.setBook({ asks: [], bids: [] })
   bookEvolver = syntheticBookEvolver({ seed: hashTickSeed(ticks[0]!) })

@@ -1,5 +1,6 @@
 export { Candle, CandleRenderable, type CandleOptions } from "./Candle.ts"
 export { Sparkline, SparklineRenderable, type SparklineOptions } from "./Sparkline.ts"
+export { LineChart, LineChartRenderable, type LineChartOptions } from "./LineChart.ts"
 export { DepthLadder, DepthLadderRenderable, type DepthLadderOptions } from "./DepthLadder.ts"
 export {
   YAxis, YAxisRenderable, type YAxisRenderableOptions,

@@ -4,6 +4,7 @@ export {
   type LineBarsOptions, type LineBarValue, type RangeBarsOptions,
 } from "./bar-transforms.ts"
 export { sparkCells } from "./spark.ts"
+export { lineCells } from "./line.ts"
 export {
   horizontalBarCells, depthLadderCells, transformDepthLevels,
   type DepthTheme, type DepthViewMode, type DepthTransformOptions,

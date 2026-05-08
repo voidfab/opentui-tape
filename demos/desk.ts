@@ -108,7 +108,7 @@ import {
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, CandleStyle, PatternMatch, OrderBookSnapshot,
+  Tick, OHLC, CandleStyle, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
 
 const INTERVALS_MS = [250, 500, 1000] as const
@@ -128,6 +128,7 @@ const {
   yAxis,
   annotation,
   candle,
+  lineChart,
   livePriceLine,
   volume,
   xAxis,
@@ -178,6 +179,7 @@ let t = Date.now()
 let currentBar = bucketOf(t)
 let lastTradePrice: number | null = null
 let recentTicks: Tick[] = []
+let displayedBars: readonly OHLC[] = []
 
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
@@ -251,15 +253,15 @@ function rememberTick(tick: Tick): void {
 }
 
 function syncDerivedBars(lastPrice: number | null): void {
-  const liveScale = candle.getScale()
+  const isLine = DEMO_CANDLE_BAR_MODES[barModeIdx] === "line"
+  const liveScale = isLine ? lineChart.getScale() : candle.getScale()
   if (liveScale !== null) {
     yAxis.setScale(liveScale)
     livePriceLine.setMarker(lastPrice, liveScale)
   }
-  const liveBars = candle.getBars()
-  infoBar.setBars(liveBars)
-  xAxis.setBars(liveBars)
-  volume.setBars(liveBars)
+  infoBar.setBars(displayedBars)
+  xAxis.setBars(displayedBars)
+  volume.setBars(displayedBars)
 }
 
 function rebuildDisplayedBars(lastPrice: number | null): void {
@@ -271,15 +273,26 @@ function rebuildDisplayedBars(lastPrice: number | null): void {
     mode: DEMO_CANDLE_BAR_MODES[barModeIdx]!,
     rangeSize: DEMO_RANGE_SIZES[rangeSizeIdx]!,
   })
-  candle.setBars(rebuilt.bars)
+  displayedBars = rebuilt.bars
+  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+    candle.setBars([])
+    lineChart.setData(rebuilt.bars.map(bar => bar.close))
+  } else {
+    lineChart.setData([])
+    candle.setBars(rebuilt.bars)
+  }
   currentBar = rebuilt.currentBar
 
   const finalized = rebuilt.finalizedBars
-  annotation.setBars(finalized)
-  if (finalized.length >= 1) {
+  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+    annotation.setBars([])
+    lastPattern = null
+  } else if (finalized.length >= 1) {
+    annotation.setBars(finalized)
     const matches = classify(finalized)
     lastPattern = matches.length > 0 ? matches[0]! : null
   } else {
+    annotation.setBars([])
     lastPattern = null
   }
   syncDerivedBars(lastPrice ?? rebuilt.lastPrice)
@@ -555,6 +568,7 @@ function flashTitle(message: string, color: RGBA, durationMs = 1500): void {
 
 function resetPanels(): void {
   candle.setBars([])
+  lineChart.setData([])
   volume.setBars([])
   annotation.setBars([])
   infoBar.setBars([])
@@ -568,6 +582,7 @@ function resetPanels(): void {
   lastTradePrice = null
   lastTickTs = t
   recentTicks = []
+  displayedBars = []
   lastPattern = null
 }
 

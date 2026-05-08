@@ -18,7 +18,7 @@ export {
   candleCells, type CandleStyle, type CandleCellsOptions,
   heikinAshiBars, lineBars, aggregateTicksToRangeBars,
   type LineBarsOptions, type LineBarValue, type RangeBarsOptions,
-  sparkCells,
+  sparkCells, lineCells,
   horizontalBarCells, depthLadderCells, transformDepthLevels,
   type DepthTheme, type DepthViewMode, type DepthTransformOptions,
   priceToRow, validateScale, autoScale,
@@ -38,6 +38,7 @@ export {
 // ─── Renderables ─────────────────────────────────────────────────────────────
 export { Candle, CandleRenderable, type CandleOptions } from "./renderables/Candle.ts"
 export { Sparkline, SparklineRenderable, type SparklineOptions } from "./renderables/Sparkline.ts"
+export { LineChart, LineChartRenderable, type LineChartOptions } from "./renderables/LineChart.ts"
 export { DepthLadder, DepthLadderRenderable, type DepthLadderOptions } from "./renderables/DepthLadder.ts"
 export {
   OrderBook, OrderBookRenderable, type OrderBookOptions,

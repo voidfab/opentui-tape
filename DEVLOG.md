@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Depth polish: crossed-book guardrails
 3. Heatmap controls for options split panes
 4. Options split-pane IV controls
-5. Raster IV polish: labels, camera, denser mesh shading
+5. Range-bar styling: custom glyph/charset pass
 
 ## Recent (≤5)
 
+- CP87: Line mode is a braille line layer, not doji dash candles
 - CP86: IV surface adds OpenTUI supersampled raster renderer
 - CP85: Desk/replay demos can switch time, HA, line, range bars
 - CP84: IV heatmap controls add theme, sensitivity, color legend
 - CP83: Added Heikin-Ashi, line, and range-bar calculations
-- CP81: IV isometric surface uses dot-sampled wire plotting
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,48 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 87 — Correct line chart mode
+
+**Trigger**
+
+The demo's line mode was visibly wrong: it collapsed bars to OHLC dojis and
+then asked the candle renderer to draw them, producing one dash per bar plus a
+row of neutral pattern diamonds.
+
+**What landed**
+
+- Added `lineCells(...)`, a braille-resolution connected line cell generator.
+- Added `LineChart`, a renderable that draws close values as a connected
+  braille trace.
+- `desk.ts` and `replay.ts` now switch the candle pane between Candle and
+  LineChart for line mode.
+- Pattern annotations are cleared in line mode so the doji classifier no longer
+  paints neutral diamonds across the top.
+
+**Hurdles / notes**
+
+- The user's instinct was right: line chart is not a bar transform for display
+  purposes. It can share the same data window, but it needs a different
+  renderable.
+- Range bars are still rendered with normal candle glyphs. That makes them
+  usable as aggregation, but not visually distinct enough; keep the custom
+  range-bar glyph/charset pass in the top queue.
+
+**Tests**
+
+- Added `tests/line-cells.test.ts` for braille line geometry.
+- Added `tests/visual/line-chart.visual.test.ts` to pin the connected trace
+  and guard against dash-style regressions.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/line-cells.test.ts
+  tests/timeframe-controls.test.ts tests/visual/line-chart.visual.test.ts -u`
+  → 9 pass, 0 fail, 1 snapshot, 31 expect() calls.
+- Smoke: `timeout 2 bun run demos/desk.ts` reached timeout with empty
+  `TAPE_ERROR_LOG` and stderr.
 
 ## 2026-05-08 · Checkpoint 86 — Supersampled IV surface renderer
 

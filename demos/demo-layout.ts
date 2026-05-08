@@ -7,6 +7,7 @@ import {
 import {
   Candle,
   InfoBar,
+  LineChart,
   LivePriceLine,
   OrderBook,
   PatternAnnotated,
@@ -142,6 +143,7 @@ export interface DemoLayout {
   readonly annotation: PatternAnnotated
   readonly candlePane: BoxRenderable
   readonly candle: Candle
+  readonly lineChart: LineChart
   readonly livePriceLine: LivePriceLine
   readonly volume: VolumePane
   readonly xAxis: XAxis
@@ -264,6 +266,18 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
   })
   candlePane.add(candle)
 
+  const lineChart = new LineChart(renderer.root.ctx, {
+    id: "lineChart",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
+    zIndex: 2,
+    data: [],
+  })
+  candlePane.add(lineChart)
+
   const livePriceLine = new LivePriceLine(renderer.root.ctx, {
     id: "livePriceLine",
     position: "absolute",
@@ -360,6 +374,7 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
     annotation,
     candlePane,
     candle,
+    lineChart,
     livePriceLine,
     volume,
     xAxis,
@@ -373,6 +388,7 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
 
 export function applyDemoTheme(layout: DemoLayout, theme: ThemeBundle): void {
   layout.candle.setTheme(theme.candle)
+  layout.lineChart.setTheme({ fg: theme.candle.bull, bg: theme.candle.bg })
   layout.volume.setTheme(theme.candle)
   layout.livePriceLine.setTheme(livePriceLineThemeFor(theme))
 

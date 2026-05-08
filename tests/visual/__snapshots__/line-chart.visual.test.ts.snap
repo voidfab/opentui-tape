@@ -1,0 +1,12 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`LineChart visual renders connected braille line rather than candle dashes 1`] = `
+"
+              ⢸⡀
+            ⢠ ⡎⡇
+            ⡸⡆⡇⢱
+          ⡼⡀⡇⢧⠃⠈
+         ⠰⠁⣇⠇⠸  
+           ⢹    
+"
+`;
