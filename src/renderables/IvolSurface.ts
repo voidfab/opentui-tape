@@ -4,6 +4,7 @@ import { CANDLE } from "../charsets/index.ts"
 import { heatmapCells, type HeatmapCellsOptions, type HeatmapTheme } from "../cell-math/heatmap.ts"
 import {
   buildIvolSurface,
+  ivolSurfaceIsoCells,
   type IvolReferencePrice,
   type IvolSurface as IvolSurfaceModel,
   type IvolXAxis,
@@ -52,6 +53,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   showExpiryLabels?: boolean
   showYLabels?: boolean
   showLegend?: boolean
+  mode?: "heatmap" | "isometric"
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -72,6 +74,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private showExpiryLabels: boolean
   private showYLabels: boolean
   private showLegend: boolean
+  private mode: "heatmap" | "isometric"
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -92,6 +95,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.showExpiryLabels = options.showExpiryLabels ?? true
     this.showYLabels = options.showYLabels ?? true
     this.showLegend = options.showLegend ?? true
+    this.mode = options.mode ?? "heatmap"
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -127,6 +131,11 @@ export class IvolSurfaceRenderable extends Renderable {
     this.requestRender()
   }
 
+  setMode(mode: "heatmap" | "isometric"): void {
+    this.mode = mode
+    this.requestRender()
+  }
+
   protected override renderSelf(buffer: OptimizedBuffer): void {
     const width = this.width
     const height = this.height
@@ -155,11 +164,10 @@ export class IvolSurfaceRenderable extends Renderable {
       ...(this.min !== null ? { min: this.min } : {}),
       ...(this.max !== null ? { max: this.max } : {}),
     }
-    drawShapeCells(
-      buffer,
-      heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts),
-      CANDLE,
-    )
+    const cells = this.mode === "isometric"
+      ? ivolSurfaceIsoCells(surface, heatRect, this.theme, opts)
+      : heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts)
+    drawShapeCells(buffer, cells, CANDLE)
 
     if (this.showLegend) {
       this.renderLegend(buffer, surface, this.y + height - 1, width)
@@ -233,7 +241,8 @@ export class IvolSurfaceRenderable extends Renderable {
       ? "IV --"
       : `IV ${formatIv(min)}-${formatIv(max)}`
     const side = this.optionType === null ? "all" : this.optionType
-    const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}`
+    const mode = this.mode === "isometric" ? " · iso" : ""
+    const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}${mode}`
     buffer.drawText(fitText(text, width), this.x, row, this.theme.legend, this.theme.bg)
   }
 }

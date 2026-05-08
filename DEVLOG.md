@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV surface isometric projection mode
-2. IV surface demo for synthetic derivative product
-3. Replay UX: interactive recording picker
-4. Depth polish: crossed-book guardrails
-5. Replay UX: richer terminal preview fallbacks
+1. IV surface demo for synthetic derivative product
+2. Replay UX: interactive recording picker
+3. Depth polish: crossed-book guardrails
+4. Replay UX: richer terminal preview fallbacks
+5. OptionChain polish: side-by-side Greek deltas
 
 ## Recent (≤5)
 
+- CP77: IV surface isometric mode adds shape-of-vol view
 - CP76: IV surface heatmap renderable adds product surface chrome
 - CP75: IV surface model supports strike/moneyness/logM/delta
 - CP74: Generic glyph primitives now live in glyphfit
 - CP73: Demo startup no longer trips rebuild-label TDZ
-- CP72: Desk timeframe rebuild history is configurable
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,46 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 77 — IV surface isometric mode
+
+**Trigger**
+
+The design bias is heatmap-first for accuracy, but the terminal derivative
+toolbelt should also include a shape-oriented view of the volatility surface.
+
+**What landed**
+
+- Added `ivolSurfaceIsoCells(...)`, a pure cell-math projection from
+  `(expiry, y-axis, IV)` points into terminal cells.
+- The projection uses a simple isometric transform inspired by termplotter and
+  a per-cell z-buffer so nearer/higher samples win when points collide.
+- `IvolSurfaceChart` now supports `mode: "heatmap" | "isometric"` plus
+  `setMode(...)`.
+- Isometric cells encode IV through both glyph density and the configured
+  palette.
+
+**Hurdles / notes**
+
+- This intentionally renders points, not triangulated mesh faces. Sparse option
+  chains should not imply interpolated liquidity/quotes unless an interpolation
+  option is explicitly requested later.
+- The legend only annotates `iso` in isometric mode to preserve narrow heatmap
+  legends.
+
+**Tests**
+
+- `tests/ivol-surface.test.ts` covers projected cell bounds and explicit
+  codepoint emission.
+- `tests/visual/ivol-surface.visual.test.ts` adds an isometric snapshot.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/ivol-surface.test.ts tests/visual/ivol-surface.visual.test.ts` →
+  clean, 11 pass, 0 fail, 4 snapshots, 48 expect() calls.
 
 ---
 

@@ -1,3 +1,6 @@
+import type { HeatmapTheme } from "./heatmap.ts"
+import type { CellOp, Rect } from "../types.ts"
+import { InvalidRectError } from "../errors.ts"
 import type { OptionExpiry, OptionQuote, OptionType, StrikeOrder } from "./options.ts"
 
 export type IvolYAxis = "strike" | "moneyness" | "logMoneyness" | "delta"
@@ -39,6 +42,14 @@ export interface IvolSurface {
   readonly min: number | null
   readonly max: number | null
 }
+
+export interface IvolSurfaceIsoOptions {
+  readonly min?: number
+  readonly max?: number
+}
+
+const ISO_CHARS = ["·", "▪", "▫", "●", "█"] as const
+const FULL: CellOp["sv"] = [1, 1, 1, 1, 1, 1]
 
 export function buildIvolSurface(
   quotes: ReadonlyArray<OptionQuote>,
@@ -109,6 +120,75 @@ export function buildIvolSurface(
     min: min === Infinity ? null : min,
     max: max === -Infinity ? null : max,
   }
+}
+
+export function* ivolSurfaceIsoCells(
+  surface: IvolSurface,
+  rect: Rect,
+  theme: HeatmapTheme,
+  opts: IvolSurfaceIsoOptions = {},
+): Generator<CellOp, void, undefined> {
+  if (rect.width <= 0 || rect.height <= 0)
+    throw new InvalidRectError(`rect dims must be positive, got ${rect.width}x${rect.height}`)
+  if (surface.columns <= 0 || surface.rows <= 0 || surface.values.length === 0) return
+
+  const bounds = resolveIvolBounds(surface, opts)
+  if (bounds === null) return
+  const [min, max] = bounds
+  const palette = theme.palette.length > 0 ? theme.palette : [theme.bg]
+  const zBuffer = new Array<number>(rect.width * rect.height).fill(-Infinity)
+  const ops = new Array<CellOp | null>(rect.width * rect.height).fill(null)
+
+  for (let row = 0; row < surface.rows; row++) {
+    const ny = surface.rows <= 1 ? 0.5 : row / (surface.rows - 1)
+    for (let col = 0; col < surface.columns; col++) {
+      const value = surface.values[row * surface.columns + col]
+      if (value === undefined || !Number.isFinite(value)) continue
+
+      const nx = surface.columns <= 1 ? 0.5 : col / (surface.columns - 1)
+      const nz = normalize(value, min, max)
+      const [px, py] = projectIso(nx, ny, nz, rect.width, rect.height)
+      const idx = py * rect.width + px
+      const depth = nx + ny + nz
+      if (depth < zBuffer[idx]!) continue
+
+      const charIdx = paletteIndex(nz, ISO_CHARS.length)
+      zBuffer[idx] = depth
+      ops[idx] = {
+        x: rect.x + px,
+        y: rect.y + py,
+        sv: FULL,
+        fg: palette[paletteIndex(nz, palette.length)]!,
+        bg: theme.bg,
+        cp: ISO_CHARS[charIdx]!.codePointAt(0)!,
+      }
+    }
+  }
+
+  for (const op of ops) {
+    if (op !== null) yield op
+  }
+}
+
+function resolveIvolBounds(surface: IvolSurface, opts: IvolSurfaceIsoOptions): [number, number] | null {
+  if (
+    opts.min !== undefined && opts.max !== undefined &&
+    Number.isFinite(opts.min) && Number.isFinite(opts.max) &&
+    opts.max > opts.min
+  ) {
+    return [opts.min, opts.max]
+  }
+  if (surface.min === null || surface.max === null) return null
+  return surface.max > surface.min ? [surface.min, surface.max] : [surface.min, surface.min + 1]
+}
+
+function projectIso(nx: number, ny: number, nz: number, width: number, height: number): [number, number] {
+  const isoX = 0.5 + (nx - ny) * 0.44
+  const isoY = 0.78 - (nx + ny) * 0.22 - nz * 0.34
+  return [
+    clampInt(Math.round(isoX * (width - 1)), 0, width - 1),
+    clampInt(Math.round(isoY * (height - 1)), 0, height - 1),
+  ]
 }
 
 function deriveExpiries(quotes: ReadonlyArray<OptionQuote>, xAxis: IvolXAxis): OptionExpiry[] {
@@ -226,6 +306,16 @@ function roundTo(value: number, precision: number): number {
 
 function roundedKey(value: number, precision: number): string {
   return value.toFixed(precision)
+}
+
+function normalize(value: number, min: number, max: number): number {
+  if (!(max > min)) return 0.5
+  return Math.min(1, Math.max(0, (value - min) / (max - min)))
+}
+
+function paletteIndex(n: number, length: number): number {
+  if (length <= 1) return 0
+  return Math.min(length - 1, Math.max(0, Math.round(n * (length - 1))))
 }
 
 function clampInt(value: number, min: number, max: number): number {

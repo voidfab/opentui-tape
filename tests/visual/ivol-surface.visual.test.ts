@@ -76,4 +76,24 @@ describe("IvolSurface visual", () => {
     })
     expect(frame).toMatchSnapshot()
   })
+
+  test("renders an isometric IV surface mode", async () => {
+    const frame = await renderToFrame(36, 10, (ctx, root) => {
+      const surface = new IvolSurfaceChart(ctx, {
+        width: 36,
+        height: 10,
+        quotes: QUOTES,
+        referencePrice: 100,
+        yAxis: "moneyness",
+        yOrder: "ascending",
+        mode: "isometric",
+        yLabelWidth: 6,
+        min: 0.20,
+        max: 0.70,
+      })
+      root.add(surface)
+      return surface
+    })
+    expect(frame).toMatchSnapshot()
+  })
 })

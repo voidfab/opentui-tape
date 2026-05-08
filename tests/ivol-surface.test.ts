@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { buildIvolSurface, type OptionQuote } from "../src/index.ts"
+import { RGBA } from "@opentui/core"
+import { buildIvolSurface, ivolSurfaceIsoCells, type OptionQuote } from "../src/index.ts"
 
 const QUOTES: OptionQuote[] = [
   { expiry: "2026-01-16", strike: 90, type: "call", iv: 0.34, delta: 0.70 },
@@ -87,5 +88,31 @@ describe("buildIvolSurface", () => {
     expect(surface.values).toEqual([])
     expect(surface.min).toBeNull()
     expect(surface.max).toBeNull()
+  })
+
+  test("isometric cells project finite IV points into the target rect", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const cells = [...ivolSurfaceIsoCells(
+      surface,
+      { x: 10, y: 4, width: 20, height: 8 },
+      {
+        palette: [
+          RGBA.fromValues(0, 0, 1, 1),
+          RGBA.fromValues(1, 0, 0, 1),
+        ],
+        bg: RGBA.fromValues(0, 0, 0, 1),
+      },
+      { min: 0.20, max: 0.40 },
+    )]
+
+    expect(cells.length).toBeGreaterThan(0)
+    expect(cells.length).toBeLessThanOrEqual(4)
+    for (const cell of cells) {
+      expect(cell.x).toBeGreaterThanOrEqual(10)
+      expect(cell.x).toBeLessThan(30)
+      expect(cell.y).toBeGreaterThanOrEqual(4)
+      expect(cell.y).toBeLessThan(12)
+      expect(cell.cp).toBeDefined()
+    }
   })
 })

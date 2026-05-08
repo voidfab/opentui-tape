@@ -28,9 +28,9 @@ export {
   buildOptionChainSurface,
   type OptionExpiry, type OptionMetric, type OptionQuote,
   type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
-  buildIvolSurface,
+  buildIvolSurface, ivolSurfaceIsoCells,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
-  type IvolXAxis, type IvolYAxis,
+  type IvolSurfaceIsoOptions, type IvolXAxis, type IvolYAxis,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────
