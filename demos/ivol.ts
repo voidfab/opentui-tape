@@ -6,20 +6,30 @@
  *   v       cycle heatmap / raster / isometric view
  *   c       cycle raster camera
  *   y       cycle strike / moneyness / log-moneyness / delta axis
- *   s       cycle all / call / put side filter
+ *   o       cycle all / call / put side filter
  *   t       cycle heat palette theme
  *   [ / ]   lower / raise heatmap sensitivity
  *   l       toggle color legend layer
+ *   s       save current frame as PNG into screenshots/
  */
 
 import { TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
-import { IvolSurfaceChart, ivSurfaceGradient, type IvolSurfaceMode } from "../src/index.ts"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import {
+  captureFrame,
+  IvolSurfaceChart,
+  ivSurfaceGradient,
+  renderFrameToPng,
+  type IvolSurfaceMode,
+} from "../src/index.ts"
 import {
   IVOL_BASE_DOMAIN,
   IVOL_RASTER_CAMERAS,
   IVOL_SENSITIVITY,
   IVOL_SIDES,
   IVOL_Y_AXES,
+  formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
   sensitivityDomain,
@@ -100,6 +110,7 @@ let showColorLegend = true
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
+let lastScreenshot: string | null = null
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -117,7 +128,7 @@ function refresh(): void {
   surface.setDomain(domain.min, domain.max)
   surface.setShowColorLegend(showColorLegend)
   title.content = `${formatIvolTitle(yAxis, side, mode, camera)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · c camera · y y-axis · s side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"}`
+  help.content = `q quit · v view · c camera · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 refresh()
@@ -140,7 +151,7 @@ renderer.keyInput.on("keypress", (event) => {
       yAxisIdx = (yAxisIdx + 1) % IVOL_Y_AXES.length
       refresh()
       return
-    case "s":
+    case "o":
       sideIdx = (sideIdx + 1) % IVOL_SIDES.length
       refresh()
       return
@@ -160,5 +171,22 @@ renderer.keyInput.on("keypress", (event) => {
       showColorLegend = !showColorLegend
       refresh()
       return
+    case "s":
+      saveScreenshot()
+      refresh()
+      return
   }
 })
+
+function saveScreenshot(): void {
+  const mode = MODES[modeIdx]!
+  const theme = THEMES[themeIdx]!
+  const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
+  mkdirSync(dir, { recursive: true })
+  const filename = formatIvolScreenshotName(mode, theme.name)
+  const path = join(dir, filename)
+  const frame = captureFrame(renderer.currentRenderBuffer)
+  const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
+  writeFileSync(path, png)
+  lastScreenshot = filename
+}

@@ -96,3 +96,9 @@ export function formatYAxis(yAxis: IvolYAxis): string {
     case "delta": return "delta"
   }
 }
+
+export function formatIvolScreenshotName(mode: IvolSurfaceMode, themeName: string, iso = new Date().toISOString()): string {
+  const safeTheme = themeName.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "theme"
+  const safeTs = iso.replace(/[:.]/g, "-")
+  return `ivol-${mode}-${safeTheme}-${safeTs}.png`
+}

@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: richer product loading; screenshot hotkey ergonomics
+1. Raster IV polish: richer product loading; screenshot review metadata
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP105: IV demo can save review PNGs from the running terminal
 - CP104: IV demo visual test now exercises PNG review output
 - CP103: Full-demo visual test catches raster IV framing regressions
 - CP102: Raster IV surface gets face-lighting depth cues
 - CP101: IV demo uses a denser synthetic term/strike surface
-- CP100: Raster IV frame/labels now follow camera presets
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 105 — IV demo screenshot hotkey
+
+**Trigger**
+
+After adding PNG coverage in tests, the running IV demo still lacked the review
+ergonomics that desk/replay already have: while cycling cameras/themes, there
+was no quick way to save exactly what the terminal is showing.
+
+**What landed**
+
+- Added `s` screenshot capture to `demos/ivol.ts`, saving PNGs under
+  `TAPE_SCREENSHOT_DIR` or `screenshots/`.
+- Moved side cycling from `s` to `o` to keep `s` consistent with the other
+  demos' screenshot meaning.
+- Added stable, shell-friendly IV screenshot filename formatting.
+- Help text now shows the last saved screenshot filename after capture.
+
+**Hurdles / notes**
+
+- This is screenshot capture, not recording packaging. It gives us a lightweight
+  review loop for IV visuals while the product-loading story is still synthetic.
+
+**Tests**
+
+- Added deterministic filename helper coverage.
+- Re-ran IV demo visual coverage to ensure the help/control chrome remains sane.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-demo.test.ts
+  tests/visual/ivol-demo.visual.test.ts` → 7 pass, 0 fail,
+  1 snapshot, 22 expect() calls.
 
 ## 2026-05-08 · Checkpoint 104 — IV demo PNG visual guard
 

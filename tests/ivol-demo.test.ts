@@ -4,6 +4,7 @@ import {
   IVOL_EXPIRIES,
   IVOL_BASE_DOMAIN,
   IVOL_STRIKES,
+  formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
   sensitivityDomain,
@@ -38,6 +39,13 @@ describe("ivol demo helpers", () => {
     expect(formatIvolTitle("logMoneyness", null, "heatmap")).toBe("ivol surface · all · y=ln(K/F) · heatmap")
     expect(formatIvolTitle("moneyness", null, "raster", "front")).toBe("ivol surface · all · y=K/F · raster · cam=front")
     expect(formatIvolTitle("delta", "put", "isometric")).toBe("ivol surface · put · y=delta · isometric")
+  })
+
+  test("screenshot filenames are stable and shell-friendly", () => {
+    expect(formatIvolScreenshotName("raster", "vol-inv", "2026-05-08T12:34:56.789Z"))
+      .toBe("ivol-raster-vol-inv-2026-05-08T12-34-56-789Z.png")
+    expect(formatIvolScreenshotName("heatmap", "weird theme!", "2026-05-08T00:00:00.000Z"))
+      .toBe("ivol-heatmap-weird-theme-2026-05-08T00-00-00-000Z.png")
   })
 
   test("sensitivity narrows the IV domain around the same midpoint", () => {
