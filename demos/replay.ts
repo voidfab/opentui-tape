@@ -7,6 +7,7 @@
  *   bun run demos/replay.ts screenshots/tape-C0FFEE-2026-05-07T...jsonl
  *   bun run demos/replay.ts --latest    # newest session in screenshots/
  *   bun run demos/replay.ts --list      # recent sessions in screenshots/
+ *   bun run demos/replay.ts --list --thumbs
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --force
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --move
@@ -63,6 +64,10 @@ import {
 } from "./replay-files.ts"
 import { ReplayBookCursor } from "./replay-book-cursor.ts"
 import {
+  formatRecordingSessionLine,
+  formatRecordingSessionThumbnail,
+} from "./replay-list.ts"
+import {
   captureFrame, renderFrameToPng,
   aggregateTicksToBars,
   classify,
@@ -97,6 +102,7 @@ interface ReplayArgs {
   readonly pack: boolean
   readonly force: boolean
   readonly move: boolean
+  readonly thumbs: boolean
   readonly outDir: string | null
   readonly speed: number
 }
@@ -109,6 +115,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let pack = false
   let force = false
   let move = false
+  let thumbs = false
   let outDir: string | null = null
   let speed = 1
   for (const arg of argv.slice(2)) {
@@ -118,6 +125,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--pack") { pack = true; continue }
     if (arg === "--force") { force = true; continue }
     if (arg === "--move") { move = true; continue }
+    if (arg === "--thumbs") { thumbs = true; continue }
     if (arg.startsWith("--out=")) { outDir = arg.slice("--out=".length); continue }
     if (arg.startsWith("--speed=")) {
       const n = Number(arg.slice("--speed=".length))
@@ -129,11 +137,11 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, outDir, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, outDir, speed }
 }
 
 const args = parseArgs(process.argv)
@@ -145,11 +153,8 @@ if (args.list) {
     process.exit(2)
   }
   for (const [idx, session] of sessions.slice(0, 10).entries()) {
-    const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
-    const duration = formatSessionDuration(session.createdAt, session.endedAt)
-    const counts = formatSessionCounts(session.tickCount, session.bookCount)
-    const preview = formatSessionPreview(session.previewPath, session.previewWidth, session.previewHeight)
-    process.stdout.write(`${idx + 1}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${preview}\n`)
+    process.stdout.write(`${formatRecordingSessionLine(idx + 1, session)}\n`)
+    if (args.thumbs) process.stdout.write(`${formatRecordingSessionThumbnail(session)}\n`)
   }
   process.exit(0)
 }
@@ -183,35 +188,6 @@ if (replayPath === null) {
     "       Record one from desk.ts with c, or pass a session directory / manifest / tick JSONL path.\n",
   )
   process.exit(2)
-}
-
-function formatSessionCounts(tickCount: number | undefined, bookCount: number | undefined): string {
-  const parts: string[] = []
-  if (tickCount !== undefined) parts.push(`${tickCount} ticks`)
-  if (bookCount !== undefined) parts.push(`${bookCount} books`)
-  return parts.length === 0 ? "" : ` · ${parts.join(" · ")}`
-}
-
-function formatSessionDuration(createdAt: string, endedAt: string | undefined): string {
-  if (endedAt === undefined) return ""
-  const start = Date.parse(createdAt)
-  const end = Date.parse(endedAt)
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return ""
-  const seconds = Math.round((end - start) / 1000)
-  if (seconds < 60) return ` · ${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  const rest = seconds % 60
-  return ` · ${minutes}m${rest.toString().padStart(2, "0")}s`
-}
-
-function formatSessionPreview(
-  previewPath: string | undefined,
-  width: number | undefined,
-  height: number | undefined,
-): string {
-  if (previewPath === undefined) return ""
-  const dims = width === undefined || height === undefined ? "" : ` ${width}x${height}`
-  return ` preview=${previewPath}${dims}`
 }
 
 let replayTarget: ReplayTarget

@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay list polish: render image thumbnails in a picker
-2. OptionChain polish: side-specific legends and palettes
-3. Replay pack polish: manifest notes/tags for review sessions
-4. Demo timeframe control: rebuild candles when interval changes
-5. Record/replay polish: package preview metadata for review flows
+1. OptionChain polish: side-specific legends and palettes
+2. Replay pack polish: manifest notes/tags for review sessions
+3. Demo timeframe control: rebuild candles when interval changes
+4. Record/replay polish: package preview metadata for review flows
+5. Replay UX: interactive recording picker
 
 ## Recent (≤5)
 
+- CP60: Replay `--list --thumbs` prints preview tiles
 - CP59: Replay streams book sidecars with a timestamp cursor
 - CP58: TapeStore compacts timestamp indexes from canonical JSONL
 - CP57: TapeStore supports opt-in stale-lock recovery
 - CP56: Replay `--pack --out=DIR` writes packaged sessions elsewhere
-- CP55: Replay `--pack --move` removes old flat artefacts after copy
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,41 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 60 — Replay list thumbnails
+
+**Trigger**
+
+The recording manifest now captures a preview image when recording stops, but
+`--list` only printed the path. Review sessions need a quick visual hint in
+the terminal without opening every PNG.
+
+**What landed**
+
+- Added `demos/replay-list.ts` for reusable recording-list formatting.
+- `bun run demos/replay.ts --list --thumbs` prints the normal session row
+  plus a compact preview tile.
+- Preview tiles adapt their block shape from stored PNG dimensions and fall
+  back to a stable `preview: none` row when no preview exists.
+
+**Hurdles / notes**
+
+- This is deliberately metadata-backed, not image decoding. It is fast,
+  dependency-free, and enough to distinguish wide/tall/unknown captures in a
+  terminal list. A richer interactive picker remains a future item.
+
+**Tests**
+
+- `tests/replay-list.test.ts` covers compact row formatting, thumbnail tile
+  formatting, and no-preview fallback output.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-list.test.ts tests/replay-files.test.ts` → typecheck clean;
+  19 pass, 0 fail, 40 expect() calls.
 
 ---
 
