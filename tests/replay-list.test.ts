@@ -1,9 +1,19 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { PNG } from "pngjs"
 import {
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
+  renderPngAnsiThumbnail,
 } from "../demos/replay-list.ts"
 import type { RecordingSessionInfo } from "../demos/replay-files.ts"
+
+const tmpRoot = mkdtempSync(join(tmpdir(), "opentui-replay-list-"))
+afterAll(() => {
+  try { rmSync(tmpRoot, { recursive: true, force: true }) } catch { /* ignore */ }
+})
 
 function session(overrides: Partial<RecordingSessionInfo> = {}): RecordingSessionInfo {
   return {
@@ -32,22 +42,49 @@ describe("replay list formatting", () => {
     )
   })
 
-  test("renders a compact wide thumbnail tile when preview metadata exists", () => {
-    expect(formatRecordingSessionThumbnail(session({
-      previewPath: "screenshots/tape-DEMO/preview.png",
+  test("renders a compact ANSI thumbnail when preview PNG exists", () => {
+    const previewPath = join(tmpRoot, "preview.png")
+    writePreviewPng(previewPath)
+
+    const formatted = formatRecordingSessionThumbnail(session({
+      previewPath,
       previewWidth: 960,
       previewHeight: 540,
       notes: "late-session breakout",
-    }))).toBe([
-      "   preview: 960x540 screenshots/tape-DEMO/preview.png",
-      "   ████████",
-      "   ████████",
-      "   ████████",
-      "   note: late-session breakout",
-    ].join("\n"))
+    }))
+
+    expect(formatted).toContain("preview: 960x540")
+    expect(formatted).toContain("\x1b[38;2;")
+    expect(formatted).toContain("▀")
+    expect(formatted).toContain("note: late-session breakout")
   })
 
   test("renders a stable empty preview row when a session has no preview", () => {
     expect(formatRecordingSessionThumbnail(session())).toBe("   preview: none")
   })
+
+  test("can render a PNG directly to ANSI half-block rows", () => {
+    const previewPath = join(tmpRoot, "direct-preview.png")
+    writePreviewPng(previewPath)
+
+    const thumb = renderPngAnsiThumbnail(previewPath, { columns: 2, rows: 1 })
+    expect(thumb).toBe("\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▀\x1b[38;2;0;255;0m\x1b[48;2;255;255;0m▀\x1b[0m")
+  })
 })
+
+function writePreviewPng(path: string): void {
+  const png = new PNG({ width: 2, height: 2 })
+  setPixel(png, 0, 0, 255, 0, 0)
+  setPixel(png, 1, 0, 0, 255, 0)
+  setPixel(png, 0, 1, 0, 0, 255)
+  setPixel(png, 1, 1, 255, 255, 0)
+  writeFileSync(path, PNG.sync.write(png))
+}
+
+function setPixel(png: PNG, x: number, y: number, r: number, g: number, b: number): void {
+  const idx = (y * png.width + x) * 4
+  png.data[idx] = r
+  png.data[idx + 1] = g
+  png.data[idx + 2] = b
+  png.data[idx + 3] = 255
+}

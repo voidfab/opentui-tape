@@ -1,4 +1,6 @@
 import type { RecordingSessionInfo } from "./replay-files.ts"
+import { readFileSync } from "node:fs"
+import { PNG } from "pngjs"
 
 export function formatRecordingSessionLine(index: number, session: RecordingSessionInfo): string {
   const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
@@ -17,17 +19,40 @@ export function formatRecordingSessionThumbnail(session: RecordingSessionInfo): 
   const dims = session.previewWidth === undefined || session.previewHeight === undefined
     ? "unknown"
     : `${session.previewWidth}x${session.previewHeight}`
-  const aspect = thumbnailAspect(session.previewWidth, session.previewHeight)
-  const cells = aspect === "wide"
-    ? ["████████", "████████", "████████"]
-    : aspect === "tall"
-      ? ["████", "████", "████", "████"]
-      : ["██████", "██████", "██████"]
+  const thumbnail = renderPngAnsiThumbnail(session.previewPath) ?? fallbackThumbnail(session.previewWidth, session.previewHeight)
   return [
     `   preview: ${dims} ${session.previewPath}`,
-    ...cells.map(row => `   ${row}`),
+    ...thumbnail.split("\n").map(row => `   ${row}`),
     ...noteLines(session.notes),
   ].join("\n")
+}
+
+export interface AnsiThumbnailOptions {
+  readonly columns?: number
+  readonly rows?: number
+}
+
+export function renderPngAnsiThumbnail(path: string, options: AnsiThumbnailOptions = {}): string | null {
+  let png: PNG
+  try {
+    png = PNG.sync.read(readFileSync(path))
+  } catch {
+    return null
+  }
+
+  const columns = Math.max(1, Math.floor(options.columns ?? 16))
+  const rows = Math.max(1, Math.floor(options.rows ?? 6))
+  const out: string[] = []
+  for (let row = 0; row < rows; row++) {
+    let line = ""
+    for (let col = 0; col < columns; col++) {
+      const top = averageRegion(png, col, row * 2, columns, rows * 2)
+      const bottom = averageRegion(png, col, row * 2 + 1, columns, rows * 2)
+      line += `\x1b[38;2;${top.r};${top.g};${top.b}m\x1b[48;2;${bottom.r};${bottom.g};${bottom.b}m▀`
+    }
+    out.push(`${line}\x1b[0m`)
+  }
+  return out.join("\n")
 }
 
 export function formatSessionCounts(tickCount: number | undefined, bookCount: number | undefined): string {
@@ -68,10 +93,50 @@ function noteLines(notes: string | undefined): string[] {
   return [`   note: ${notes}`]
 }
 
+function fallbackThumbnail(width: number | undefined, height: number | undefined): string {
+  const aspect = thumbnailAspect(width, height)
+  const cells = aspect === "wide"
+    ? ["████████", "████████", "████████"]
+    : aspect === "tall"
+      ? ["████", "████", "████", "████"]
+      : ["██████", "██████", "██████"]
+  return cells.join("\n")
+}
+
 function thumbnailAspect(width: number | undefined, height: number | undefined): "wide" | "tall" | "square" {
   if (width === undefined || height === undefined || height <= 0) return "square"
   const ratio = width / height
   if (ratio >= 1.4) return "wide"
   if (ratio <= 0.75) return "tall"
   return "square"
+}
+
+function averageRegion(
+  png: PNG,
+  col: number,
+  row: number,
+  columns: number,
+  rows: number,
+): { r: number, g: number, b: number } {
+  const x0 = Math.floor((col * png.width) / columns)
+  const x1 = Math.max(x0 + 1, Math.floor(((col + 1) * png.width) / columns))
+  const y0 = Math.floor((row * png.height) / rows)
+  const y1 = Math.max(y0 + 1, Math.floor(((row + 1) * png.height) / rows))
+  let r = 0, g = 0, b = 0, a = 0
+  for (let y = y0; y < Math.min(y1, png.height); y++) {
+    for (let x = x0; x < Math.min(x1, png.width); x++) {
+      const idx = (y * png.width + x) * 4
+      const alpha = png.data[idx + 3]! / 255
+      r += png.data[idx]! * alpha
+      g += png.data[idx + 1]! * alpha
+      b += png.data[idx + 2]! * alpha
+      a += alpha
+    }
+  }
+  const denom = a <= 0 ? 1 : a
+  return {
+    r: Math.round(r / denom),
+    g: Math.round(g / denom),
+    b: Math.round(b / denom),
+  }
 }

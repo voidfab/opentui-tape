@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP65: Replay `--thumbs` renders ANSI PNG thumbnails
 - CP64: Recording manifests persist preview dimensions
 - CP63: Demo interval changes rebuild played/recent candles
 - CP62: Replay manifests carry review notes and tags
 - CP61: Option demo uses side-specific legends and palettes
-- CP60: Replay `--list --thumbs` prints preview tiles
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,41 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 65 — ANSI preview thumbnails
+
+**Trigger**
+
+`--list --thumbs` printed metadata-shaped block placeholders. In real
+terminals that looked like white rectangles, not image previews, and was not
+useful for scanning recordings.
+
+**What landed**
+
+- `--thumbs` now decodes `preview.png` files and renders compact ANSI
+  half-block thumbnails.
+- The thumbnail path works in ordinary terminals without depending on Kitty,
+  iTerm, or other image protocols.
+- Missing/unreadable previews still fall back to the old dimension tile.
+
+**Hurdles / notes**
+
+- This is a colour downsample, not a full inline image. That is intentional:
+  it keeps the output copyable, lightweight, and broadly compatible while
+  still giving a real visual hint.
+
+**Tests**
+
+- `tests/replay-list.test.ts` covers direct PNG-to-ANSI rendering and the
+  list formatter's thumbnail output.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-list.test.ts tests/replay-files.test.ts` → typecheck clean;
+  22 pass, 0 fail, 49 expect() calls.
 
 ---
 
