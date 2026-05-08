@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Replay UX: interactive recording picker
 2. OptionChain polish: metric-specific side detail rows
-3. Replay pack polish: searchable review metadata
-4. Demo polish: expose rebuild window limits in UI
-5. Recording polish: optional review note prompt on stop
+3. Demo polish: expose rebuild window limits in UI
+4. Recording polish: optional review note prompt on stop
+5. Replay picker: select by filtered list index
 
 ## Recent (≤5)
 
+- CP66: Replay list filters by tags and search text
 - CP65: Replay `--thumbs` renders ANSI PNG thumbnails
 - CP64: Recording manifests persist preview dimensions
 - CP63: Demo interval changes rebuild played/recent candles
 - CP62: Replay manifests carry review notes and tags
-- CP61: Option demo uses side-specific legends and palettes
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,39 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 66 — Replay metadata search
+
+**Trigger**
+
+Review notes and tags were stored in manifests, but `--list` still showed a
+flat newest-first list. Once recordings accumulate, reviewers need a cheap
+way to narrow the list by why a session was saved.
+
+**What landed**
+
+- Added `filterRecordingSessions()`.
+- `bun run demos/replay.ts --list --tag=breakout --search=close` filters
+  sessions by tags plus free text.
+- Search text matches session path, symbol, notes, and tags.
+
+**Hurdles / notes**
+
+- `--tag` now has a dual use: with `--pack` it writes tags; with `--list` it
+  filters tags. That keeps the CLI vocabulary small and mirrors how the
+  metadata is used.
+
+**Tests**
+
+- `tests/replay-list.test.ts` covers tag filtering and free-text search.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-list.test.ts tests/replay-files.test.ts` → typecheck clean;
+  23 pass, 0 fail, 52 expect() calls.
 
 ---
 

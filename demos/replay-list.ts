@@ -2,6 +2,23 @@ import type { RecordingSessionInfo } from "./replay-files.ts"
 import { readFileSync } from "node:fs"
 import { PNG } from "pngjs"
 
+export interface RecordingSessionFilter {
+  readonly tags?: readonly string[]
+  readonly query?: string | null
+}
+
+export function filterRecordingSessions(
+  sessions: ReadonlyArray<RecordingSessionInfo>,
+  filter: RecordingSessionFilter,
+): RecordingSessionInfo[] {
+  const tags = normalizeTags(filter.tags ?? [])
+  const query = filter.query?.trim().toLowerCase() ?? ""
+  return sessions.filter(session =>
+    tags.every(tag => session.tags?.includes(tag) === true) &&
+    (query.length === 0 || searchableSessionText(session).includes(query))
+  )
+}
+
 export function formatRecordingSessionLine(index: number, session: RecordingSessionInfo): string {
   const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
   const duration = formatSessionDuration(session.createdAt, session.endedAt)
@@ -86,6 +103,25 @@ export function formatSessionPreview(
 
 function formatSessionTags(tags: readonly string[] | undefined): string {
   return tags === undefined || tags.length === 0 ? "" : ` · #${tags.join(" #")}`
+}
+
+function searchableSessionText(session: RecordingSessionInfo): string {
+  return [
+    session.sessionDir,
+    session.symbol,
+    session.notes,
+    ...(session.tags ?? []),
+  ].filter((value): value is string => value !== undefined).join(" ").toLowerCase()
+}
+
+function normalizeTags(tags: readonly string[]): string[] {
+  const out: string[] = []
+  for (const raw of tags) {
+    const tag = raw.trim()
+    if (tag.length === 0 || out.includes(tag)) continue
+    out.push(tag)
+  }
+  return out
 }
 
 function noteLines(notes: string | undefined): string[] {

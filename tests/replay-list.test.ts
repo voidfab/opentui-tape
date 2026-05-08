@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PNG } from "pngjs"
 import {
+  filterRecordingSessions,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
   renderPngAnsiThumbnail,
@@ -69,6 +70,21 @@ describe("replay list formatting", () => {
 
     const thumb = renderPngAnsiThumbnail(previewPath, { columns: 2, rows: 1 })
     expect(thumb).toBe("\x1b[38;2;255;0;0m\x1b[48;2;0;0;255m▀\x1b[38;2;0;255;0m\x1b[48;2;255;255;0m▀\x1b[0m")
+  })
+
+  test("filters sessions by tags and free-text query", () => {
+    const sessions = [
+      session({ sessionDir: "screenshots/a", symbol: "DEMO", tags: ["breakout"], notes: "watch close" }),
+      session({ sessionDir: "screenshots/b", symbol: "TEST", tags: ["mean-revert"], notes: "slow tape" }),
+      session({ sessionDir: "screenshots/c", symbol: "DEMO", tags: ["breakout", "review"], notes: "opening drive" }),
+    ]
+
+    expect(filterRecordingSessions(sessions, { tags: ["breakout"], query: "drive" }).map(item => item.sessionDir))
+      .toEqual(["screenshots/c"])
+    expect(filterRecordingSessions(sessions, { tags: ["review"] }).map(item => item.sessionDir))
+      .toEqual(["screenshots/c"])
+    expect(filterRecordingSessions(sessions, { query: "test" }).map(item => item.sessionDir))
+      .toEqual(["screenshots/b"])
   })
 })
 

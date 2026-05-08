@@ -8,6 +8,7 @@
  *   bun run demos/replay.ts --latest    # newest session in screenshots/
  *   bun run demos/replay.ts --list      # recent sessions in screenshots/
  *   bun run demos/replay.ts --list --thumbs
+ *   bun run demos/replay.ts --list --tag=breakout --search=close
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --force
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --move
@@ -65,6 +66,7 @@ import {
 } from "./replay-files.ts"
 import { ReplayBookCursor } from "./replay-book-cursor.ts"
 import {
+  filterRecordingSessions,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
 } from "./replay-list.ts"
@@ -105,6 +107,7 @@ interface ReplayArgs {
   readonly move: boolean
   readonly thumbs: boolean
   readonly notes: string | null
+  readonly search: string | null
   readonly tags: readonly string[]
   readonly outDir: string | null
   readonly speed: number
@@ -120,6 +123,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let move = false
   let thumbs = false
   let notes: string | null = null
+  let search: string | null = null
   const tags: string[] = []
   let outDir: string | null = null
   let speed = 1
@@ -133,6 +137,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--thumbs") { thumbs = true; continue }
     if (arg.startsWith("--out=")) { outDir = arg.slice("--out=".length); continue }
     if (arg.startsWith("--note=")) { notes = arg.slice("--note=".length); continue }
+    if (arg.startsWith("--search=")) { search = arg.slice("--search=".length); continue }
     if (arg.startsWith("--tag=")) { tags.push(arg.slice("--tag=".length)); continue }
     if (arg.startsWith("--speed=")) {
       const n = Number(arg.slice("--speed=".length))
@@ -144,17 +149,20 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, notes, tags, outDir, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, notes, search, tags, outDir, speed }
 }
 
 const args = parseArgs(process.argv)
 const recordingRoot = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
 if (args.list) {
-  const sessions = listRecordingSessions(recordingRoot)
+  const sessions = filterRecordingSessions(listRecordingSessions(recordingRoot), {
+    tags: args.tags,
+    query: args.search,
+  })
   if (sessions.length === 0) {
     process.stderr.write(`replay: no recording sessions found under ${recordingRoot}\n`)
     process.exit(2)
