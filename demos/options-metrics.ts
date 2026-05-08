@@ -11,6 +11,14 @@ export const OPTION_HEATMAP_SENSITIVITIES = [0.5, 1, 2] as const
 export const OPTION_HEATMAP_THEMES = ["surface", "side"] as const
 export type OptionHeatmapTheme = typeof OPTION_HEATMAP_THEMES[number]
 
+export interface OptionsDemoArgs {
+  readonly metric: OptionMetric | null
+  readonly heatmapTheme: OptionHeatmapTheme | null
+  readonly sensitivity: number | null
+  readonly expiry: string | null
+  readonly strike: number | null
+}
+
 export interface OptionsScreenshotManifest {
   readonly kind: "options-screenshot"
   readonly version: 1
@@ -41,6 +49,39 @@ export function optionMetricDomain(
   }
 
   return { min: 0, max: Math.max(1, roundUp(surface.max, 1)) }
+}
+
+export function parseOptionsDemoArgs(argv: ReadonlyArray<string>): OptionsDemoArgs {
+  let metric: OptionMetric | null = null
+  let heatmapTheme: OptionHeatmapTheme | null = null
+  let sensitivity: number | null = null
+  let expiry: string | null = null
+  let strike: number | null = null
+  for (const arg of argv) {
+    if (arg.startsWith("--metric=")) {
+      metric = parseOptionChoice(arg.slice("--metric=".length), ["iv", "openInterest", "bid", "ask", "theo"], "metric")
+    } else if (arg.startsWith("--theme=")) {
+      heatmapTheme = parseOptionChoice(arg.slice("--theme=".length), OPTION_HEATMAP_THEMES, "theme")
+    } else if (arg.startsWith("--sens=") || arg.startsWith("--sensitivity=")) {
+      const raw = arg.includes("--sens=") ? arg.slice("--sens=".length) : arg.slice("--sensitivity=".length)
+      const parsed = Number(raw)
+      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`invalid --sensitivity=${raw}`)
+      sensitivity = parsed
+    } else if (arg.startsWith("--expiry=")) {
+      expiry = arg.slice("--expiry=".length)
+    } else if (arg.startsWith("--strike=")) {
+      const raw = arg.slice("--strike=".length)
+      const parsed = Number(raw)
+      if (!Number.isFinite(parsed)) throw new Error(`invalid --strike=${raw}`)
+      strike = parsed
+    }
+  }
+  return { metric, heatmapTheme, sensitivity, expiry, strike }
+}
+
+function parseOptionChoice<const T extends string>(value: string, choices: ReadonlyArray<T>, name: string): T {
+  if ((choices as ReadonlyArray<string>).includes(value)) return value as T
+  throw new Error(`invalid --${name}=${value}; expected ${choices.join("|")}`)
 }
 
 export function formatOptionMetricLegend(metric: OptionMetric, domain: OptionMetricDomain): string {

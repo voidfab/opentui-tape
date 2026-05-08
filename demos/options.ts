@@ -9,6 +9,9 @@
  *   h / l   move expiry selection
  *   k / j   move strike selection
  *   s       save current frame as PNG into screenshots/
+ *
+ * Presets:
+ *   bun run d:options --metric=openInterest --theme=side --sens=2 --expiry=2026-03-20 --strike=95
  */
 
 import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
@@ -32,11 +35,13 @@ import {
   optionMetricTitle,
   optionSideTheme,
   optionsScreenshotManifestPath,
+  parseOptionsDemoArgs,
 } from "./options-metrics.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
 const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
 const METRICS: OptionMetric[] = ["iv", "openInterest", "bid", "ask", "theo"]
+const args = parseOptionsDemoArgs(process.argv.slice(2))
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 const root = renderer.root
@@ -192,6 +197,13 @@ let expiryIdx = 1
 let strikeIdx = 4
 const quotes = commonChainOptions.quotes
 let lastScreenshot: string | null = null
+if (args.metric !== null) metricIdx = METRICS.indexOf(args.metric)
+if (args.heatmapTheme !== null) heatmapThemeIdx = OPTION_HEATMAP_THEMES.indexOf(args.heatmapTheme)
+if (args.sensitivity !== null) sensitivityIdx = nearestIndex(OPTION_HEATMAP_SENSITIVITIES, args.sensitivity)
+if (args.expiry !== null && (EXPIRIES as readonly string[]).includes(args.expiry))
+  expiryIdx = (EXPIRIES as readonly string[]).indexOf(args.expiry)
+if (args.strike !== null && (STRIKES as readonly number[]).includes(args.strike))
+  strikeIdx = (STRIKES as readonly number[]).indexOf(args.strike)
 
 function refresh(): void {
   const metric = METRICS[metricIdx]!
@@ -325,4 +337,17 @@ function saveScreenshot(): void {
     strike: STRIKES[strikeIdx]!,
   }), null, 2)}\n`)
   lastScreenshot = filename
+}
+
+function nearestIndex(values: readonly number[], target: number): number {
+  let best = 0
+  let bestDistance = Infinity
+  for (let i = 0; i < values.length; i++) {
+    const distance = Math.abs(values[i]! - target)
+    if (distance < bestDistance) {
+      best = i
+      bestDistance = distance
+    }
+  }
+  return best
 }

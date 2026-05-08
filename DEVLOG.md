@@ -14,7 +14,7 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Raster IV polish: product fixture metadata; screenshot manifest browser
-2. Options polish: startup metric presets; split-pane visual baseline
+2. Options polish: split-pane visual baseline; keyboard picker UX
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
 5. Demo timeframe control: rebuild candles when interval changes
@@ -24,9 +24,9 @@ hurdles, future ideas, things to keep in mind.
 - CP112: Options demo colour legend uses true-colour swatches
 - CP113: Options demo can save split-pane review PNGs
 - CP114: Options screenshots write adjacent review manifests
+- CP115: Options demo accepts startup metric/theme/selection presets
 - CP111: IV screenshots write adjacent review manifests
 - CP110: IV demo accepts startup view/camera/axis/side presets
-- CP109: SPX fixture has terminal-scale char and PNG visual baselines
 
 ## Pinned tips (≤5)
 
@@ -37,6 +37,35 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 115 — Options startup presets
+
+**Trigger**
+
+The options demo now has review screenshots and manifests, but reproducing a
+specific review state still required manual hotkey navigation.
+
+**What landed**
+
+- `d:options` accepts startup presets:
+  `--metric=iv|openInterest|bid|ask|theo`, `--theme=surface|side`,
+  `--sens=N`, `--expiry=...`, and `--strike=N`.
+- Presets are parsed through testable helpers.
+- Smoke-tested a side-theme open-interest preset.
+
+**Tests**
+
+- Added startup preset parser coverage.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts
+  tests/visual/options-color-legend.visual.test.ts` → 12 pass,
+  0 fail, 1 snapshot, 40 expect() calls.
+- `env -u FORCE_COLOR timeout 2 bun run d:options --metric=openInterest
+  --theme=side --sens=2 --expiry=2026-03-20 --strike=95` → timed out as
+  expected for live demo, no runtime error output beyond Bun's command banner.
 
 ## 2026-05-08 · Checkpoint 114 — Options screenshot manifests
 

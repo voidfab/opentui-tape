@@ -14,6 +14,7 @@ import {
   optionMetricTitle,
   optionSideTheme,
   optionsScreenshotManifestPath,
+  parseOptionsDemoArgs,
 } from "../demos/options-metrics.ts"
 
 const QUOTES: OptionQuote[] = [
@@ -86,6 +87,24 @@ describe("options demo metric domains", () => {
       expiry: "2026-02-20",
       strike: 100,
     })
+  })
+
+  test("parses options demo startup presets", () => {
+    expect(parseOptionsDemoArgs([
+      "--metric=openInterest",
+      "--theme=side",
+      "--sens=2",
+      "--expiry=2026-03-20",
+      "--strike=95",
+    ])).toEqual({
+      metric: "openInterest",
+      heatmapTheme: "side",
+      sensitivity: 2,
+      expiry: "2026-03-20",
+      strike: 95,
+    })
+    expect(parseOptionsDemoArgs(["--sensitivity=0.5"]).sensitivity).toBe(0.5)
+    expect(() => parseOptionsDemoArgs(["--metric=volume"])).toThrow(/metric/)
   })
 
   test("heatmap sensitivity narrows or widens the displayed domain", () => {
