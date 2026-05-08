@@ -9,7 +9,7 @@
  */
 
 import { TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
-import { IvolSurfaceChart } from "../src/index.ts"
+import { IvolSurfaceChart, ivSurfaceGradient } from "../src/index.ts"
 import {
   IVOL_SIDES,
   IVOL_Y_AXES,
@@ -55,6 +55,9 @@ const surface = new IvolSurfaceChart(root.ctx, {
   yLabelWidth: 8,
   min: 0.18,
   max: 0.85,
+  theme: {
+    palette: ivSurfaceGradient(160),
+  },
 })
 root.add(surface)
 

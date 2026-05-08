@@ -1,5 +1,5 @@
 import { RGBA } from "@opentui/core"
-import { buildOptionChainSurface } from "../src/index.ts"
+import { buildOptionChainSurface, ivSurfaceGradient } from "../src/index.ts"
 import type { OptionChainTheme, OptionMetric, OptionQuote } from "../src/index.ts"
 
 export interface OptionMetricDomain {
@@ -42,15 +42,17 @@ export function formatOptionSideMetricLegend(
   return `${optionSideLabel(side)} · ${formatOptionMetricLegend(metric, domain)}`
 }
 
-export function optionSideTheme(side: "call" | "put"): Partial<OptionChainTheme> {
+export function optionSideTheme(side: "call" | "put", metric: OptionMetric = "iv"): Partial<OptionChainTheme> {
   if (side === "call") {
     return {
-      palette: [
-        RGBA.fromValues(0.02, 0.18, 0.16, 1),
-        RGBA.fromValues(0.03, 0.60, 0.50, 1),
-        RGBA.fromValues(0.30, 0.82, 0.31, 1),
-        RGBA.fromValues(0.00, 0.90, 0.46, 1),
-      ],
+      palette: metric === "iv"
+        ? ivSurfaceGradient(160)
+        : [
+          RGBA.fromValues(0.02, 0.18, 0.16, 1),
+          RGBA.fromValues(0.03, 0.60, 0.50, 1),
+          RGBA.fromValues(0.30, 0.82, 0.31, 1),
+          RGBA.fromValues(0.00, 0.90, 0.46, 1),
+        ],
       header: RGBA.fromValues(0.33, 0.88, 0.70, 1),
       strike: RGBA.fromValues(0.58, 0.72, 0.68, 1),
       selection: RGBA.fromValues(0.86, 1.00, 0.75, 1),
@@ -58,12 +60,14 @@ export function optionSideTheme(side: "call" | "put"): Partial<OptionChainTheme>
   }
 
   return {
-    palette: [
-      RGBA.fromValues(0.17, 0.06, 0.24, 1),
-      RGBA.fromValues(0.48, 0.12, 0.62, 1),
-      RGBA.fromValues(0.88, 0.25, 0.98, 1),
-      RGBA.fromValues(0.95, 0.21, 0.27, 1),
-    ],
+    palette: metric === "iv"
+      ? ivSurfaceGradient(160)
+      : [
+        RGBA.fromValues(0.17, 0.06, 0.24, 1),
+        RGBA.fromValues(0.48, 0.12, 0.62, 1),
+        RGBA.fromValues(0.88, 0.25, 0.98, 1),
+        RGBA.fromValues(0.95, 0.21, 0.27, 1),
+      ],
     header: RGBA.fromValues(0.96, 0.46, 0.70, 1),
     strike: RGBA.fromValues(0.72, 0.60, 0.70, 1),
     selection: RGBA.fromValues(1.00, 0.82, 0.90, 1),

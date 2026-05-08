@@ -174,6 +174,8 @@ function refresh(): void {
     chain.setDomain(domain.min, domain.max)
     chain.setSelection(selection)
   }
+  callChain.setTheme(optionSideTheme("call", metric))
+  putChain.setTheme(optionSideTheme("put", metric))
   const callQuote = selectedOptionQuote(quotes, selection, "call")
   const putQuote = selectedOptionQuote(quotes, selection, "put")
   callDetail.content = formatOptionDetail("CALL", callQuote, metric)

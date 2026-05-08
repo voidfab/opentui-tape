@@ -87,6 +87,13 @@ export {
   type CapturedFrame, type CapturedCell, type RenderToPngOptions,
 } from "./screenshot.ts"
 
+export {
+  IV_SURFACE_STOPS,
+  ivSurfaceGradient,
+  rgbaGradient,
+  type RgbStop,
+} from "./palettes.ts"
+
 // ─── Pattern classification ──────────────────────────────────────────────────
 // Also available as a sub-export at `opentui-tape/patterns` for users who
 // want only the classifier without the renderable surface.

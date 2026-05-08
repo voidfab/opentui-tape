@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. Depth polish: crossed-book guardrails
 3. Replay UX: richer terminal preview fallbacks
 4. OptionChain polish: side-by-side Greek deltas
-5. IV surface colorbar / contour overlay
+5. IV surface image/Three renderer spike
 
 ## Recent (≤5)
 
+- CP80: IV demos use dense 24-bit volatility gradient
 - CP79: IV isometric view now renders a dense sampled surface
 - CP78: IV surface demo showcases heatmap/isometric controls
 - CP77: IV surface isometric mode adds shape-of-vol view
 - CP76: IV surface heatmap renderable adds product surface chrome
-- CP75: IV surface model supports strike/moneyness/logM/delta
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,42 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 80 — 24-bit IV gradient
+
+**Trigger**
+
+The IV heatmaps were still reading as four colour buckets. That makes the
+surface look synthetic and hides small vol changes, especially in the options
+demo where the IV metric should feel like a real volatility ramp.
+
+**What landed**
+
+- Added `rgbaGradient(...)` and `ivSurfaceGradient(...)` helpers.
+- Added a shared IV surface ramp from deep violet through blue/cyan/green,
+  yellow/orange, and high-vol red.
+- `demos/ivol.ts` now uses a 160-step true-colour IV palette.
+- `demos/options.ts` now applies the same dense palette for IV mode and keeps
+  the side-specific palettes for open-interest and premium modes.
+
+**Hurdles / notes**
+
+- This fixes colour resolution, not geometry. The current isometric shape still
+  needs the next checkpoint to stop drawing block tiles and move toward the
+  dot/wire plotting style from the reference charting libraries.
+
+**Tests**
+
+- Added `tests/palettes.test.ts` for gradient size, interpolation, and options
+  demo metric-specific palette selection.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/palettes.test.ts tests/ivol-demo.test.ts tests/options-detail.test.ts`
+  → clean, 12 pass, 0 fail, 26 expect() calls.
 
 ---
 
