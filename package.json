@@ -59,9 +59,9 @@
   ],
   "scripts": {
     "build": "bun scripts/build.ts",
-    "prepublishOnly": "bun run build && bun test tests/",
-    "test": "bun test tests/",
-    "test:watch": "bun test --watch tests/",
+    "prepublishOnly": "bun run build && bun test tests/*.test.ts tests/visual/*.test.ts",
+    "test": "bun test tests/*.test.ts tests/visual/*.test.ts",
+    "test:watch": "bun test --watch tests/*.test.ts tests/visual/*.test.ts",
     "typecheck": "tsc --noEmit",
     "bench": "bun bench/index.ts",
     "demo": "bun demos/desk.ts",
@@ -72,13 +72,13 @@
   },
   "peerDependencies": {
     "@opentui/core": ">=0.2.0",
-    "opentui-glyphfit": ">=0.5.0"
+    "opentui-glyphfit": ">=0.6.0"
   },
   "devDependencies": {
     "@opentui/core": "^0.2.2",
     "@types/bun": "latest",
     "@types/pngjs": "^6.0.5",
-    "opentui-glyphfit": "^0.5.0",
+    "opentui-glyphfit": "file:../opentui-glyphfit",
     "pngjs": "^7.0.0",
     "typescript": "^5"
   },

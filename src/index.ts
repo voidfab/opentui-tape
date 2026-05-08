@@ -11,7 +11,7 @@ export { TapeError, InvalidSeriesError, InvalidScaleError, InvalidRectError } fr
 export { drawShapeCells, type DrawTarget } from "./draw.ts"
 
 // ─── Curated charsets ────────────────────────────────────────────────────────
-export { CANDLE, CANDLE_BOX, SPARK, DEPTH } from "./charsets/index.ts"
+export { CANDLE, CANDLE_BOX, SPARK, DEPTH, AXIS } from "./charsets/index.ts"
 
 // ─── Cell-math (pure) ────────────────────────────────────────────────────────
 export {

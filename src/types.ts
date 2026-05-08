@@ -26,6 +26,7 @@ export interface CellOp {
   fg: RGBA
   bg: RGBA
   cp?: number
+  attributes?: number
 }
 
 /** A vertical price scale: prices `min..max` map to rows `top..bottom`. */

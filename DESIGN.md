@@ -185,8 +185,8 @@ derivation needed.
 | `DEPTH`  | `▏▎▍▌▋▊▉█` (left-eighth blocks)  | Horizontal depth/volume bars |
 | `AXIS`   | `─│┌┐└┘├┤┬┴┼` (box-drawing)      | Chart axes, separators, gridlines |
 
-Each is exported from `opentui-glyphfit` (as a follow-up PR, see §10) and
-re-exported from `opentui-tape` for ergonomics.
+Each is exported from `opentui-glyphfit` v0.6.0 and re-exported from
+`opentui-tape` for ergonomics.
 
 ### 4.5 Streaming discipline
 
@@ -387,21 +387,20 @@ import { paletteFromHex, samplePaletteInto } from "opentui-glyphfit"
 
 That's the entire upstream surface. No native code, no FFI, no Zig.
 
-### 6.3 Glyphfit changes required (companion PR)
+### 6.3 Glyphfit companion surface
 
-Tape depends on three additions to glyphfit, contributed as a separate
-v0.6.0 release on that library:
+Tape depends on three additions delivered in glyphfit v0.6.0:
 
-1. **`drawShapeCells(buffer, ops, charset, options?)`** — the new direct
+1. **`drawShapeCells(buffer, ops, charset)`** — the new direct
    path. ~30 lines, reuses `compileCharset` and `findBestCharIn`.
-2. **Curated charset exports** — `CANDLE`, `SPARK`, `DEPTH`, `AXIS`. All
-   subset existing shape data; ~50 lines of declarative table.
-3. **Sub-cell builder helpers** — `svFromVerticalFill(top, bottom)` and
-   `svFromHorizontalFill(left, right)` for common bar/wick math. Tiny,
-   could live in tape, but glyphfit is the right home semantically.
+2. **Curated charset exports** — `CANDLE`, `CANDLE_BOX`, `SPARK`, `DEPTH`,
+   `AXIS`. All subset existing shape data.
+3. **Sub-cell builder helpers** — `verticalFill(top, bottom)`,
+   `horizontalFill(left, right)`, and `verticalWick(top, bottom)` for common
+   bar/wick math.
 
-These are the only blocking dependencies on glyphfit. Tape's first release
-ships against a glyphfit branch and graduates when 0.6.0 lands.
+Tape keeps compatibility re-exports for callers already importing through
+`opentui-tape`, but glyphfit owns the generic implementation.
 
 ---
 
@@ -520,7 +519,7 @@ parallel `tape-store/DESIGN.md` (forthcoming).
 - Package skeleton (`package.json`, `tsconfig.json`, `bun.lock`).
 - `CellOp` and core types in `src/types.ts`.
 - Cell-math: `candleCells`, `sparkCells` (pure functions, no Renderable yet).
-- Companion glyphfit PR: `drawShapeCells` + `CANDLE`/`SPARK` charsets.
+- Glyphfit v0.6.0 companion surface: `drawShapeCells` + chart charsets.
 - `Candle` and `Sparkline` `Renderable` subclasses against the new API.
 - Bench harness mirroring glyphfit's structure.
 - Snapshot tests for cell-math correctness across canonical OHLC fixtures.

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (CP 74 — glyphfit primitive migration)
+- Direct ShapeVector cell drawing, chart charsets, and sub-cell ShapeVector
+  builders now come from `opentui-glyphfit` v0.6.0. Tape keeps compatibility
+  re-exports for existing import paths while the generic implementation lives
+  in glyphfit.
+- `opentui-glyphfit` peer dependency floor raised to `>=0.6.0`.
+- Test scripts now target first-party test globs to avoid Bun discovering
+  vendored `_ref` fixtures.
+
 ### Added (CP 16 — alpha publish setup)
 - New `scripts/build.ts` mirrors `opentui-glyphfit`'s build pipeline:
   ESM-only output via `bun build` with `.ts` import suffixes rewritten

@@ -8,13 +8,13 @@
         "@opentui/core": "^0.2.2",
         "@types/bun": "latest",
         "@types/pngjs": "^6.0.5",
-        "opentui-glyphfit": "^0.5.0",
+        "opentui-glyphfit": "file:../opentui-glyphfit",
         "pngjs": "^7.0.0",
         "typescript": "^5",
       },
       "peerDependencies": {
         "@opentui/core": ">=0.2.0",
-        "opentui-glyphfit": ">=0.5.0",
+        "opentui-glyphfit": ">=0.6.0",
       },
     },
   },
@@ -51,9 +51,11 @@
 
     "get-east-asian-width": ["get-east-asian-width@1.5.0", "", {}, "sha512-CQ+bEO+Tva/qlmw24dCejulK5pMzVnUOFOijVogd3KQs07HnRIgp8TGipvCCRT06xeYEbpbgwaCxglFyiuIcmA=="],
 
+    "jpeg-js": ["jpeg-js@0.4.4", "", {}, "sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg=="],
+
     "marked": ["marked@17.0.1", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-boeBdiS0ghpWcSwoNm/jJBwdpFaMnZWRzjA6SkUMYb40SVaN1x7mmfGKp0jvexGcx+7y2La5zRZsYFZI6Qpypg=="],
 
-    "opentui-glyphfit": ["opentui-glyphfit@0.5.0", "", { "peerDependencies": { "@opentui/core": ">=0.2.0" } }, "sha512-vc87+nc6lVPQROo/nUcnJj7IbTuE3HJWk6TEwF2BKIA03rACY0VFHD742Mo3a/3CClQaybsbJKGXR9dnsg/6sg=="],
+    "opentui-glyphfit": ["opentui-glyphfit@file:../opentui-glyphfit", { "devDependencies": { "@opentui/core": "^0.2.2", "@types/bun": "latest", "jpeg-js": "^0.4.4", "pngjs": "^7.0.0", "typescript": "^5" }, "peerDependencies": { "@opentui/core": ">=0.2.0" } }],
 
     "pngjs": ["pngjs@7.0.0", "", {}, "sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow=="],
 

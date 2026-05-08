@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP74: Generic glyph primitives now live in glyphfit
 - CP73: Demo startup no longer trips rebuild-label TDZ
 - CP72: Desk timeframe rebuild history is configurable
 - CP71: Options demo compares selected call/put metric
 - CP70: Replay can pick a filtered session by list index
-- CP69: Desk recordings pick up review notes/tags from env
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,58 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 74 — Glyphfit primitive migration
+
+**Trigger**
+
+The original design called out a few non-finance primitives that belonged in
+`opentui-glyphfit`: direct ShapeVector cell drawing, chart-oriented charsets,
+and reusable sub-cell ShapeVector builders. They had been implemented inside
+tape long enough to prove the API shape, so this checkpoint moves ownership to
+glyphfit and leaves tape as the finance/domain layer.
+
+**What landed**
+
+- Published the companion surface locally in `opentui-glyphfit` v0.6.0:
+  `drawShapeCells`, `ShapeCellOp`, `CANDLE`, `CANDLE_BOX`, `SPARK`, `DEPTH`,
+  `AXIS`, `verticalFill`, `horizontalFill`, and `verticalWick`.
+- Replaced tape's local implementations with compatibility re-exports from
+  glyphfit so existing `opentui-tape` import paths continue to work.
+- Bumped tape's glyphfit peer floor to `>=0.6.0`; local development links to
+  the sibling `../opentui-glyphfit` checkout.
+- Updated DESIGN to mark the glyphfit companion surface as delivered instead
+  of future/blocking.
+
+**Hurdles / notes**
+
+- `opentui-glyphfit` had pre-existing local `.gitignore` and `tsconfig.json`
+  edits; they were intentionally left out of the checkpoint commit.
+- Glyphfit's bare `bun test` discovered `_ref/chartscii-*` fixtures with
+  missing external deps, so its package scripts now scope the test gate to
+  first-party `tests/*.test.ts`.
+- Tape's bare `bun test tests/` also wandered into `_ref/charting`; package
+  scripts now use explicit first-party test globs.
+- Screenshot rasterization still has some generic-looking code in tape; that
+  remains a future extraction candidate once glyphfit has a clearer raster API.
+
+**Tests**
+
+- Added `tests/glyphfit-interop.test.ts` to assert tape's public charsets,
+  builder helpers, and `drawShapeCells` compatibility export are backed by
+  glyphfit.
+- Glyphfit added first-party tests for chart charsets, sub-cell builders, and
+  explicit-codepoint direct drawing.
+
+**Verification**
+
+- Glyphfit: `bun run typecheck && env -u FORCE_COLOR bun test tests/*.test.ts
+  && bun run build` → clean, 269 pass, 0 fail, build complete.
+- Tape: `bun run typecheck && env -u FORCE_COLOR bun run test && bun run
+  build` → clean, 467 pass, 0 fail, 109 snapshots, 35892 expect() calls;
+  build complete.
 
 ---
 
