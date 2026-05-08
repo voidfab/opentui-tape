@@ -13,11 +13,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay UX: interactive recording picker
-2. Depth polish: crossed-book guardrails
-3. Replay UX: richer terminal preview fallbacks
-4. OptionChain polish: side-by-side Greek deltas
-5. IV surface image/Three renderer spike
+1. Candle transforms: Heikin-Ashi, line bars, range bars
+2. Heatmap controls: theme, sensitivity, color legend layer
+3. IV surface image/Three renderer spike
+4. Replay UX: interactive recording picker
+5. Depth polish: crossed-book guardrails
 
 ## Recent (≤5)
 
@@ -34,6 +34,39 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 82 — Roadmap trim for chart transforms / heatmap controls
+
+**Trigger**
+
+New analysis workflows need to be visible in the queue before more code lands:
+additional candle-derived bar series and better heatmap review controls.
+
+**What landed**
+
+- Trimmed the top `Next` queue to prioritize:
+  - Heikin-Ashi, line-bar, and range-bar calculations.
+  - Heatmap theme, sensitivity, and color legend controls.
+  - The IV pixel/Three renderer spike.
+- Kept replay and depth polish in the top five, while lower-priority option
+  chain polish remains discoverable in earlier detailed notes.
+
+**Hurdles / notes**
+
+- The header stays intentionally short. The detailed record here carries the
+  full wording so the specific requested items do not get lost when the header
+  is trimmed again.
+
+**Tests**
+
+- Documentation-only checkpoint; no code tests required.
+
+**Verification**
+
+- Read-through of `DEVLOG.md` top section confirmed the header remains within
+  the ≤5 item convention.
 
 ---
 
