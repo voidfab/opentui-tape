@@ -13,7 +13,7 @@
  *   s       save current frame as PNG into screenshots/
  *
  * Data:
- *   bun run d:ivol --quotes=quotes.jsonl --spot=5320
+ *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front
  *   bun run d:ivol quotes.json
  */
 
@@ -37,11 +37,12 @@ import {
   formatIvolTitle,
   forwardByExpiry,
   loadIvolQuotesFile,
+  parseIvolDemoArgs,
   sensitivityDomain,
   syntheticIvolQuotes,
 } from "./ivol-surface-demo.ts"
 
-const args = parseArgs(process.argv.slice(2))
+const args = parseIvolDemoArgs(process.argv.slice(2))
 const SPOT = args.spot
 const quotes = args.quotesPath === null ? syntheticIvolQuotes(SPOT) : loadIvolQuotesFile(args.quotesPath)
 const forwards = forwardByExpiry(SPOT)
@@ -118,6 +119,10 @@ const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
 let lastScreenshot: string | null = null
+if (args.yAxis !== null) yAxisIdx = IVOL_Y_AXES.indexOf(args.yAxis)
+if (args.side !== undefined) sideIdx = IVOL_SIDES.indexOf(args.side)
+if (args.mode !== null) modeIdx = MODES.indexOf(args.mode)
+if (args.camera !== null) cameraIdx = IVOL_RASTER_CAMERAS.indexOf(args.camera)
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -196,21 +201,4 @@ function saveScreenshot(): void {
   const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
   writeFileSync(path, png)
   lastScreenshot = filename
-}
-
-function parseArgs(argv: string[]): { quotesPath: string | null, spot: number } {
-  let quotesPath: string | null = null
-  let spot = 100
-  for (const arg of argv) {
-    if (arg.startsWith("--quotes=")) {
-      quotesPath = arg.slice("--quotes=".length)
-    } else if (arg.startsWith("--spot=")) {
-      const parsed = Number(arg.slice("--spot=".length))
-      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`invalid --spot=${arg.slice("--spot=".length)}`)
-      spot = parsed
-    } else if (!arg.startsWith("--") && quotesPath === null) {
-      quotesPath = arg
-    }
-  }
-  return { quotesPath, spot }
 }

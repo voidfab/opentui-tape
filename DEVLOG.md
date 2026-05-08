@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: camera/product presets; product fixture metadata
+1. Raster IV polish: product fixture metadata; saved-shot manifests
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP110: IV demo accepts startup view/camera/axis/side presets
 - CP109: SPX fixture has terminal-scale char and PNG visual baselines
 - CP108: PNG screenshots keep readable bitmap text labels
 - CP107: Checked-in SPX-like IV fixture exercises file loading
 - CP106: IV demo can load OptionQuote JSON/JSONL files
-- CP105: IV demo can save review PNGs from the running terminal
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,41 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 110 — IV demo startup presets
+
+**Trigger**
+
+After screenshots and fixture loading, review still required manual key presses
+to reach a specific camera/axis/side before capturing an image.
+
+**What landed**
+
+- `d:ivol` accepts startup presets:
+  `--mode=heatmap|raster|isometric`, `--camera=balanced|front|steep`,
+  `--y-axis=logMoneyness|moneyness|strike|delta`, and
+  `--side=all|call|put`.
+- Existing file/spot args are parsed through the same helper.
+- Added validation tests for preset parsing and bad modes.
+
+**Hurdles / notes**
+
+- This makes reproducible review commands possible, e.g.
+  `bun run d:ivol demos/fixtures/ivol-demo-spx.jsonl --spot=5200
+  --mode=raster --camera=front --y-axis=moneyness --side=put`.
+
+**Tests**
+
+- Added `demo args support quote file and startup view presets`.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-demo.test.ts
+  tests/visual/ivol-demo.visual.test.ts` → 13 pass, 0 fail,
+  2 snapshots, 39 expect() calls.
+- Smoke-ran the SPX fixture with startup presets; timed out as expected for the
+  live demo with no runtime error beyond Bun's command banner.
 
 ## 2026-05-08 · Checkpoint 109 — SPX fixture visual baselines
 

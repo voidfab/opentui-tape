@@ -22,11 +22,56 @@ export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
 export const IVOL_RASTER_CAMERAS: IvolRasterCamera[] = ["balanced", "front", "steep"]
 export const IVOL_BASE_DOMAIN = { min: 0.18, max: 0.85 } as const
 
+export interface IvolDemoArgs {
+  readonly quotesPath: string | null
+  readonly spot: number
+  readonly mode: IvolSurfaceMode | null
+  readonly camera: IvolRasterCamera | null
+  readonly yAxis: IvolYAxis | null
+  readonly side: OptionType | null | undefined
+}
+
+export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
+  let quotesPath: string | null = null
+  let spot = 100
+  let mode: IvolSurfaceMode | null = null
+  let camera: IvolRasterCamera | null = null
+  let yAxis: IvolYAxis | null = null
+  let side: OptionType | null | undefined
+  for (const arg of argv) {
+    if (arg.startsWith("--quotes=")) {
+      quotesPath = arg.slice("--quotes=".length)
+    } else if (arg.startsWith("--spot=")) {
+      const raw = arg.slice("--spot=".length)
+      const parsed = Number(raw)
+      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`invalid --spot=${raw}`)
+      spot = parsed
+    } else if (arg.startsWith("--mode=")) {
+      mode = parseChoice(arg.slice("--mode=".length), ["raster", "heatmap", "isometric"], "mode")
+    } else if (arg.startsWith("--camera=")) {
+      camera = parseChoice(arg.slice("--camera=".length), IVOL_RASTER_CAMERAS, "camera")
+    } else if (arg.startsWith("--y-axis=")) {
+      yAxis = parseChoice(arg.slice("--y-axis=".length), IVOL_Y_AXES, "y-axis")
+    } else if (arg.startsWith("--side=")) {
+      const raw = arg.slice("--side=".length)
+      side = raw === "all" ? null : parseChoice(raw, ["call", "put"], "side")
+    } else if (!arg.startsWith("--") && quotesPath === null) {
+      quotesPath = arg
+    }
+  }
+  return { quotesPath, spot, mode, camera, yAxis, side }
+}
+
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {
   const sens = Number.isFinite(sensitivity) && sensitivity > 0 ? sensitivity : 1
   const mid = (domain.min + domain.max) / 2
   const half = (domain.max - domain.min) / (2 * sens)
   return { min: mid - half, max: mid + half }
+}
+
+function parseChoice<const T extends string>(value: string, choices: ReadonlyArray<T>, name: string): T {
+  if ((choices as ReadonlyArray<string>).includes(value)) return value as T
+  throw new Error(`invalid --${name}=${value}; expected ${choices.join("|")}`)
 }
 
 export function syntheticIvolQuotes(spot = 100): OptionQuote[] {

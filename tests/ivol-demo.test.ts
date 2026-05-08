@@ -8,6 +8,7 @@ import {
   formatIvolTitle,
   forwardByExpiry,
   loadIvolQuotesFile,
+  parseIvolDemoArgs,
   parseIvolQuotesText,
   sensitivityDomain,
   syntheticIvolQuotes,
@@ -48,6 +49,26 @@ describe("ivol demo helpers", () => {
       .toBe("ivol-raster-vol-inv-2026-05-08T12-34-56-789Z.png")
     expect(formatIvolScreenshotName("heatmap", "weird theme!", "2026-05-08T00:00:00.000Z"))
       .toBe("ivol-heatmap-weird-theme-2026-05-08T00-00-00-000Z.png")
+  })
+
+  test("demo args support quote file and startup view presets", () => {
+    expect(parseIvolDemoArgs([
+      "demos/fixtures/ivol-demo-spx.jsonl",
+      "--spot=5200",
+      "--mode=raster",
+      "--camera=front",
+      "--y-axis=moneyness",
+      "--side=put",
+    ])).toEqual({
+      quotesPath: "demos/fixtures/ivol-demo-spx.jsonl",
+      spot: 5200,
+      mode: "raster",
+      camera: "front",
+      yAxis: "moneyness",
+      side: "put",
+    })
+    expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
+    expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
   })
 
   test("can parse IV quotes from JSONL", () => {
