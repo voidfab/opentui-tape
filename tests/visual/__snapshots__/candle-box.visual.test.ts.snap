@@ -58,15 +58,15 @@ exports[`Candle visual — box style body↔wick boundary uses ╽/╿ smooth-jo
 "
 `;
 
-exports[`Candle visual — OHLC bar style bar style renders open-left and close-right ticks 1`] = `
+exports[`Candle visual — OHLC bar style bar style renders one-column open and close ticks 1`] = `
 "
           
-        │─
-  │──│  │ 
-  │  │  │ 
-  │  │  │ 
-  │  │  │ 
- ─│  │──│ 
+         ├
+       ├┤│
+       │││
+       │││
+       │││
+       ┤├┤
           
 "
 `;

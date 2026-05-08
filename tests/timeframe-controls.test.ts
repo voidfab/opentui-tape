@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test"
 import {
   buildDemoBars,
-  formatDemoCandleBarMode,
+  candleStyleForDemoChartMode,
+  formatDemoChartMode,
   formatRebuildWindow,
+  isLineDemoChartMode,
   parseRebuildTickLimit,
   rebuildDemoTimeframe,
 } from "../demos/timeframe-controls.ts"
@@ -44,7 +46,13 @@ describe("demo timeframe controls", () => {
       { symbol: "T", ts: 750, price: 106 },
     ]
 
-    expect(buildDemoBars(ticks, 1000, { mode: "time" })).toEqual([
+    expect(buildDemoBars(ticks, 1000, { mode: "candles" })).toEqual([
+      { ts: 0, open: 100, high: 106, low: 100, close: 106 },
+    ])
+    expect(buildDemoBars(ticks, 1000, { mode: "box" })).toEqual([
+      { ts: 0, open: 100, high: 106, low: 100, close: 106 },
+    ])
+    expect(buildDemoBars(ticks, 1000, { mode: "ohlc" })).toEqual([
       { ts: 0, open: 100, high: 106, low: 100, close: 106 },
     ])
     expect(buildDemoBars(ticks, 1000, { mode: "heikin-ashi" })).toEqual([
@@ -59,11 +67,23 @@ describe("demo timeframe controls", () => {
     ])
   })
 
-  test("formats demo candle mode badges", () => {
-    expect(formatDemoCandleBarMode("time")).toBe("time")
-    expect(formatDemoCandleBarMode("heikin-ashi")).toBe("HA")
-    expect(formatDemoCandleBarMode("line")).toBe("line")
-    expect(formatDemoCandleBarMode("range", 0.5)).toBe("range=0.5")
+  test("formats demo chart mode badges", () => {
+    expect(formatDemoChartMode("candles")).toBe("candles")
+    expect(formatDemoChartMode("box")).toBe("box")
+    expect(formatDemoChartMode("ohlc")).toBe("OHLC")
+    expect(formatDemoChartMode("heikin-ashi")).toBe("HA")
+    expect(formatDemoChartMode("line")).toBe("line")
+    expect(formatDemoChartMode("range", 0.5)).toBe("range=0.5")
+  })
+
+  test("maps demo chart modes to render styles", () => {
+    expect(candleStyleForDemoChartMode("candles")).toBe("block")
+    expect(candleStyleForDemoChartMode("box")).toBe("box")
+    expect(candleStyleForDemoChartMode("ohlc")).toBe("bar")
+    expect(candleStyleForDemoChartMode("range")).toBe("bar")
+    expect(candleStyleForDemoChartMode("heikin-ashi")).toBe("block")
+    expect(isLineDemoChartMode("line")).toBe(true)
+    expect(isLineDemoChartMode("box")).toBe(false)
   })
 
   test("formats bounded and unbounded rebuild windows for demo labels", () => {

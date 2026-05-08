@@ -61,7 +61,9 @@ const CP_WICK_OVER_BODY  = 0x257d // ╽  wick top, body bottom
 const CP_WICK_FULL       = 0x2502 // │
 const CP_WICK_HALF_BOT   = 0x2577 // ╷
 const CP_WICK_HALF_TOP   = 0x2575 // ╵
-const CP_OHLC_TICK       = 0x2500 // ─
+const CP_OHLC_OPEN       = 0x2524 // ┤
+const CP_OHLC_CLOSE      = 0x251c // ├
+const CP_OHLC_DOJI       = 0x253c // ┼
 
 /** Visual style for `candleCells`. Default is `"block"`. */
 export type CandleStyle = "block" | "box" | "bar" | "range"
@@ -111,10 +113,9 @@ export function* candleCells(
   }
 
   // Right-anchor: most recent bar at the rightmost column, older bars scroll left.
-  // OHLC bar-chart style needs three cells per bar: open tick, high-low stem,
-  // close tick.
-  const barWidth = isBar ? 3 : 1
-  const visible = Math.min(bars.length, Math.floor(rect.width / barWidth))
+  // OHLC bar-chart style is intentionally one cell wide so interval/timeframe
+  // controls, rather than glyph width, own horizontal density.
+  const visible = Math.min(bars.length, rect.width)
   const startBar = bars.length - visible
   const wickFg = theme.wick ?? theme.bull
 
@@ -123,7 +124,7 @@ export function* candleCells(
     if (bar === undefined) continue
     if (!isFiniteBar(bar)) continue
 
-    const colX = rect.x + (rect.width - visible * barWidth) + i * barWidth
+    const colX = rect.x + (rect.width - visible) + i
     const fg = candleColor(bar, theme)
 
     // Actual body edges in cell-row coordinates. The body's TOP-row is
@@ -286,8 +287,6 @@ function* ohlcBarCells(
   scratch: CellOp,
 ): Generator<CellOp, void, undefined> {
   const fg = candleColor(bar, theme)
-  const stemX = colX + 1
-  const rightTickX = colX + 2
   const highRow = clampRow(Math.floor(priceToRow(bar.high, scale, rect.height)), rect.height)
   const lowRow = clampRow(Math.floor(priceToRow(bar.low, scale, rect.height)), rect.height)
   const openRow = clampRow(Math.floor(priceToRow(bar.open, scale, rect.height)), rect.height)
@@ -295,32 +294,21 @@ function* ohlcBarCells(
 
   for (let row = highRow; row <= lowRow; row++) {
     delete scratch.cp
-    scratch.cp = CP_WICK_FULL
+    scratch.cp = ohlcBarCodepoint(row === openRow, row === closeRow)
     scratch.sv = [...WICK_SV] as ShapeVector
-    scratch.x = stemX
+    scratch.x = colX
     scratch.y = rect.y + row
     scratch.fg = fg
     scratch.bg = theme.bg
     yield scratch
   }
+}
 
-  delete scratch.cp
-  scratch.cp = CP_OHLC_TICK
-  scratch.sv = [...THIN_BODY_SV] as ShapeVector
-  scratch.x = colX
-  scratch.y = rect.y + openRow
-  scratch.fg = fg
-  scratch.bg = theme.bg
-  yield scratch
-
-  delete scratch.cp
-  scratch.cp = CP_OHLC_TICK
-  scratch.sv = [...THIN_BODY_SV] as ShapeVector
-  scratch.x = rightTickX
-  scratch.y = rect.y + closeRow
-  scratch.fg = fg
-  scratch.bg = theme.bg
-  yield scratch
+function ohlcBarCodepoint(isOpen: boolean, isClose: boolean): number {
+  if (isOpen && isClose) return CP_OHLC_DOJI
+  if (isOpen) return CP_OHLC_OPEN
+  if (isClose) return CP_OHLC_CLOSE
+  return CP_WICK_FULL
 }
 
 function clampRow(row: number, height: number): number {

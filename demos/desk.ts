@@ -16,13 +16,13 @@
  *   │      ├─────────────────────────────────┤   newest at top       │
  *   │      │ x-axis time labels (HH:MM)      │   8 rows × 30 wide    │
  *   ├──────┴─────────────────────────────────┴───────────────────────┤
- *   │ q quit · t theme · b box · i interval · r reset · p pause · s  │
+ *   │ q quit · t theme · m mode · i interval · r reset · p pause · s │
  *   └────────────────────────────────────────────────────────────────┘
  *
  * Hotkeys:
  *   q              quit
  *   t              cycle theme (default → bloomberg → phosphor)
- *   b              toggle candle style (block ↔ box)
+ *   m              cycle chart mode (candles / box / OHLC / HA / line / range)
  *   n              cycle PRNG seed → next deterministic stream
  *   i              cycle bar interval (250 / 500 / 1000 ms)
  *   [ / ]          lower / raise target TPS
@@ -66,10 +66,12 @@ import {
   writeRecordingManifest,
 } from "./replay-files.ts"
 import {
-  DEMO_CANDLE_BAR_MODES,
+  DEMO_CHART_MODES,
   DEMO_RANGE_SIZES,
-  formatDemoCandleBarMode,
+  candleStyleForDemoChartMode,
+  formatDemoChartMode,
   formatRebuildWindow,
+  isLineDemoChartMode,
   parseRebuildTickLimit,
   rebuildDemoTimeframe,
 } from "./timeframe-controls.ts"
@@ -108,7 +110,7 @@ import {
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, OHLC, CandleStyle, PatternMatch, OrderBookSnapshot,
+  Tick, OHLC, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
 
 const INTERVALS_MS = [250, 500, 1000] as const
@@ -148,13 +150,12 @@ let intervalIdx = 1
 let seedIdx = 0
 let depthMaxOverride: number | null = null
 let paused = false
-let candleStyle: CandleStyle = "block"
 let lastPattern: PatternMatch | null = null
 let tickIntervalIdx = 2 // 50 ms = 20 target TPS
 let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
-let barModeIdx = 0
+let chartModeIdx = 0
 let rangeSizeIdx = 0
 
 // Recording state. Hoisted alongside the mode flags so refreshLabels
@@ -190,7 +191,6 @@ function refreshLabels(): void {
   const t = DESK_THEMES[themeIdx]!
   const interval = INTERVALS_MS[intervalIdx]!
   const maxLabel = depthMaxOverride === null ? "auto" : depthMaxOverride.toString()
-  const styleBadge = candleStyle === "box" ? " · box" : ""
   const stateBadge = paused ? " · PAUSED" : ""
   const recBadge = recorder !== null ? " · ● REC" : ""
   const patternTag = lastPattern ? ` · ${formatPatternTag(lastPattern)}` : ""
@@ -200,8 +200,8 @@ function refreshLabels(): void {
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   const rebuildWindow = formatRebuildWindow(recentTicks.length, REBUILD_TICK_LIMIT)
-  const barMode = formatDemoCandleBarMode(DEMO_CANDLE_BAR_MODES[barModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
-  title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars/${barMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const chartMode = formatDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
+  title.content = `tape · DEMO · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -212,7 +212,7 @@ function refreshLabels(): void {
   } else {
     title.fg = t.title
   }
-  help.content = "q quit · t theme · b box · m mode · n seed · i interval · [] tps · f fps · d depth · g group · r reset · c rec · +/- maxSize · p pause · s save"
+  help.content = "q quit · t theme · m mode · n seed · i interval · [] tps · f fps · d depth · g group · r reset · c rec · +/- maxSize · p pause · s save"
   help.fg = t.help
 }
 
@@ -253,7 +253,7 @@ function rememberTick(tick: Tick): void {
 }
 
 function syncDerivedBars(lastPrice: number | null): void {
-  const isLine = DEMO_CANDLE_BAR_MODES[barModeIdx] === "line"
+  const isLine = isLineDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!)
   const liveScale = isLine ? lineChart.getScale() : candle.getScale()
   if (liveScale !== null) {
     yAxis.setScale(liveScale)
@@ -265,7 +265,7 @@ function syncDerivedBars(lastPrice: number | null): void {
 }
 
 function syncCandleVisualStyle(): void {
-  candle.setStyle(DEMO_CANDLE_BAR_MODES[barModeIdx] === "range" ? "bar" : candleStyle)
+  candle.setStyle(candleStyleForDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!))
 }
 
 function rebuildDisplayedBars(lastPrice: number | null): void {
@@ -274,11 +274,11 @@ function rebuildDisplayedBars(lastPrice: number | null): void {
   xAxis.setBarInterval(interval)
 
   const rebuilt = rebuildDemoTimeframe(recentTicks, interval, t, {
-    mode: DEMO_CANDLE_BAR_MODES[barModeIdx]!,
+    mode: DEMO_CHART_MODES[chartModeIdx]!,
     rangeSize: DEMO_RANGE_SIZES[rangeSizeIdx]!,
   })
   displayedBars = rebuilt.bars
-  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+  if (isLineDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!)) {
     lineChart.visible = true
     candle.setBars([])
     lineChart.setData(rebuilt.bars.map(bar => bar.close))
@@ -291,7 +291,7 @@ function rebuildDisplayedBars(lastPrice: number | null): void {
   currentBar = rebuilt.currentBar
 
   const finalized = rebuilt.finalizedBars
-  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+  if (isLineDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!)) {
     annotation.setBars([])
     lastPattern = null
   } else if (finalized.length >= 1) {
@@ -613,11 +613,11 @@ renderer.keyInput.on("keypress", (event) => {
       return
 
     case "m":
-      if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "range") {
+      if (DEMO_CHART_MODES[chartModeIdx] === "range") {
         rangeSizeIdx = (rangeSizeIdx + 1) % DEMO_RANGE_SIZES.length
-        if (rangeSizeIdx === 0) barModeIdx = 0
+        if (rangeSizeIdx === 0) chartModeIdx = 0
       } else {
-        barModeIdx = (barModeIdx + 1) % DEMO_CANDLE_BAR_MODES.length
+        chartModeIdx = (chartModeIdx + 1) % DEMO_CHART_MODES.length
       }
       rebuildDisplayedBars(lastTradePrice)
       return
@@ -634,12 +634,6 @@ renderer.keyInput.on("keypress", (event) => {
       seedIdx = (seedIdx + 1) % SEED_TABLE.length
       rebuildStream()
       resetPanels()
-      refreshLabels()
-      return
-
-    case "b":
-      candleStyle = candleStyle === "block" ? "box" : "block"
-      syncCandleVisualStyle()
       refreshLabels()
       return
 

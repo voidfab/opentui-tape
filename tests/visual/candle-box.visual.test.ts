@@ -88,7 +88,7 @@ describe("Candle visual — box style", () => {
 })
 
 describe("Candle visual — OHLC bar style", () => {
-  test("bar style renders open-left and close-right ticks", async () => {
+  test("bar style renders one-column open and close ticks", async () => {
     const bars: OHLC[] = [
       { ts: 0, open: 99.4, high: 100.3, low: 99.4, close: 100.3 },
       { ts: 1, open: 100.3, high: 100.3, low: 99.5, close: 99.5 },

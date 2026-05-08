@@ -4,10 +4,10 @@ import {
   heikinAshiBars,
   lineBars,
 } from "../src/index.ts"
-import type { OHLC, Tick } from "../src/index.ts"
+import type { CandleStyle, OHLC, Tick } from "../src/index.ts"
 
-export const DEMO_CANDLE_BAR_MODES = ["time", "heikin-ashi", "line", "range"] as const
-export type DemoCandleBarMode = typeof DEMO_CANDLE_BAR_MODES[number]
+export const DEMO_CHART_MODES = ["candles", "box", "ohlc", "heikin-ashi", "line", "range"] as const
+export type DemoChartMode = typeof DEMO_CHART_MODES[number]
 
 export const DEMO_RANGE_SIZES = [0.25, 0.5, 1] as const
 
@@ -19,7 +19,7 @@ export interface DemoTimeframeRebuild {
 }
 
 export interface DemoBarBuildOptions {
-  readonly mode?: DemoCandleBarMode
+  readonly mode?: DemoChartMode
   readonly rangeSize?: number
 }
 
@@ -44,7 +44,7 @@ export function buildDemoBars(
   intervalMs: number,
   options: DemoBarBuildOptions = {},
 ): OHLC[] {
-  const mode = options.mode ?? "time"
+  const mode = options.mode ?? "candles"
   if (mode === "range") {
     return aggregateTicksToRangeBars(ticks, {
       rangeSize: options.rangeSize ?? DEMO_RANGE_SIZES[0]!,
@@ -53,19 +53,41 @@ export function buildDemoBars(
 
   const bars = aggregateTicksToBars(ticks, { barIntervalMs: intervalMs })
   switch (mode) {
-    case "time": return bars
+    case "candles":
+    case "box":
+    case "ohlc":
+      return bars
     case "heikin-ashi": return heikinAshiBars(bars)
     case "line": return lineBars(bars)
   }
 }
 
-export function formatDemoCandleBarMode(mode: DemoCandleBarMode, rangeSize: number = DEMO_RANGE_SIZES[0]!): string {
+export function formatDemoChartMode(mode: DemoChartMode, rangeSize: number = DEMO_RANGE_SIZES[0]!): string {
   switch (mode) {
-    case "time": return "time"
+    case "candles": return "candles"
+    case "box": return "box"
+    case "ohlc": return "OHLC"
     case "heikin-ashi": return "HA"
     case "line": return "line"
     case "range": return `range=${formatRangeSize(rangeSize)}`
   }
+}
+
+export function candleStyleForDemoChartMode(mode: DemoChartMode): CandleStyle {
+  switch (mode) {
+    case "box": return "box"
+    case "ohlc":
+    case "range":
+      return "bar"
+    case "candles":
+    case "heikin-ashi":
+    case "line":
+      return "block"
+  }
+}
+
+export function isLineDemoChartMode(mode: DemoChartMode): boolean {
+  return mode === "line"
 }
 
 export function formatRebuildWindow(used: number, max: number | null): string {

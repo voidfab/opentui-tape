@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP91: Chart mode is unified; OHLC bars are one-column dense glyphs
 - CP90: Range mode now displays as OHLC open/stem/close bars
 - CP89: Range brick style was superseded by CP90 OHLC bars
 - CP88: Hidden line overlay no longer blanks candle/range/HA modes
 - CP87: Line mode is a braille line layer, not doji dash candles
-- CP86: IV surface adds OpenTUI supersampled raster renderer
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,56 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 91 — Unified chart mode + dense OHLC bars
+
+**Trigger**
+
+The one-key `b box` + `m mode` split was starting to leak implementation
+details into the demo UX. The user also called out that CP90's three-cell OHLC
+bars were too wide: interval/timeframe controls should own density, not glyph
+width.
+
+**What landed**
+
+- Replaced the demo's separate box toggle with one chart-mode cycle:
+  `candles → box → OHLC → HA → line → range`.
+- Moved mode-to-style mapping into `demos/timeframe-controls.ts` so desk and
+  replay use the same chart-mode source of truth.
+- Changed `style: "bar"` / compatibility `style: "range"` from three-cell OHLC
+  bars to one-column OHLC glyphs:
+  - `┤` = open tick on the left
+  - `├` = close tick on the right
+  - `┼` = open and close on the same row
+  - `│` = high-low stem
+- Updated desk/replay title and help copy to show `m mode` as the only chart
+  presentation control.
+
+**Hurdles / notes**
+
+- This keeps library concepts separate internally: aggregation/transform
+  remains distinct from render style, but the demos expose the user-facing
+  model as one chart mode.
+- The CP90 three-cell design was faithful to the visual reference in isolation,
+  but wrong for a scrolling terminal chart where horizontal history matters.
+
+**Tests**
+
+- Added/updated `candleCells` coverage for one-column OHLC open/close/doji
+  codepoints.
+- Updated the Candle visual snapshot for dense OHLC bars.
+- Extended timeframe-control tests for chart-mode formatting and mode-to-style
+  mapping.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/candle-cells-box.test.ts
+  tests/visual/candle-box.visual.test.ts tests/timeframe-controls.test.ts -u`
+  → 20 pass, 0 fail, 5 snapshots, 75 expect() calls.
+- Smoke: `timeout 2 bun run demos/desk.ts` and
+  `timeout 2 bun run demos/replay.ts /tmp/tape-replay-smoke.jsonl --speed=4`
+  both reached timeout with empty `TAPE_ERROR_LOG` and stderr.
 
 ## 2026-05-08 · Checkpoint 90 — OHLC bar-style range display
 

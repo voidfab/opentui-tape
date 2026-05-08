@@ -27,7 +27,7 @@
  * Hotkeys:
  *   q              quit
  *   t              cycle theme
- *   b              toggle candle style (block ↔ box)
+ *   m              cycle chart mode (candles / box / OHLC / HA / line / range)
  *   p              pause / resume
  *   < / >          slower / faster (halves / doubles speed)
  *   f              cycle FPS warning threshold
@@ -73,9 +73,11 @@ import {
   pickRecordingSession,
 } from "./replay-list.ts"
 import {
-  DEMO_CANDLE_BAR_MODES,
+  DEMO_CHART_MODES,
   DEMO_RANGE_SIZES,
-  formatDemoCandleBarMode,
+  candleStyleForDemoChartMode,
+  formatDemoChartMode,
+  isLineDemoChartMode,
   rebuildDemoTimeframe,
 } from "./timeframe-controls.ts"
 import {
@@ -86,7 +88,7 @@ import {
   type SyntheticBookEvolver,
 } from "../src/index.ts"
 import type {
-  Tick, OHLC, CandleStyle, PatternMatch, OrderBookSnapshot,
+  Tick, OHLC, PatternMatch, OrderBookSnapshot,
 } from "../src/index.ts"
 
 const REPLAY_INTERVALS_MS = [250, BAR_INTERVAL_MS, 1000] as const
@@ -295,7 +297,6 @@ if (replayTarget.bookPath !== undefined && existsSync(replayTarget.bookPath)) {
 
 let themeIdx = 0
 let paused = false
-let candleStyle: CandleStyle = "block"
 let speed = args.fast ? Infinity : args.speed
 let cursor = 0 // index into ticks[]
 let lastPattern: PatternMatch | null = null
@@ -303,7 +304,7 @@ let fpsWarnIdx = 1 // 30 FPS
 let depthViewModeIdx = 0
 let depthPriceGroupIdx = 0
 let intervalIdx = 1
-let barModeIdx = 0
+let chartModeIdx = 0
 let rangeSizeIdx = 0
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
@@ -341,7 +342,6 @@ function applyTheme(): void {
 
 function refreshLabels(): void {
   const t = REPLAY_THEMES[themeIdx]!
-  const styleBadge = candleStyle === "box" ? " · box" : ""
   const stateBadge = paused ? " · PAUSED" : ""
   const speedBadge = speed === Infinity ? " · MAX" : ` · ${speed}x`
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
@@ -353,13 +353,13 @@ function refreshLabels(): void {
   const interval = REPLAY_INTERVALS_MS[intervalIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
-  const barMode = formatDemoCandleBarMode(DEMO_CANDLE_BAR_MODES[barModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
+  const chartMode = formatDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
   title.content =
-    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${styleBadge}${speedBadge} · ${interval}ms bars/${barMode} · rebuild=${rebuild} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
+    `tape · REPLAY · ${fileTag} · ${progress}${bookBadge}${speedBadge} · ${interval}ms/${chartMode} · rebuild=${rebuild} · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup}${stateBadge}${patternTag}`
   if (lastPattern && lastPattern.bullish === true) title.fg = t.candle.bull
   else if (lastPattern && lastPattern.bullish === false) title.fg = t.candle.bear
   else title.fg = t.title
-  help.content = "q quit · t theme · b box · m mode · i interval · p pause · < > speed · f fps · d depth · g group · r restart · s save"
+  help.content = "q quit · t theme · m mode · i interval · p pause · < > speed · f fps · d depth · g group · r restart · s save"
   help.fg = t.help
 }
 
@@ -398,7 +398,7 @@ function bucketOf(ts: number): number {
 }
 
 function syncDerivedBars(lastPrice: number | null): void {
-  const isLine = DEMO_CANDLE_BAR_MODES[barModeIdx] === "line"
+  const isLine = isLineDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!)
   const liveScale = isLine ? lineChart.getScale() : candle.getScale()
   if (liveScale !== null) {
     yAxis.setScale(liveScale)
@@ -410,7 +410,7 @@ function syncDerivedBars(lastPrice: number | null): void {
 }
 
 function syncCandleVisualStyle(): void {
-  candle.setStyle(DEMO_CANDLE_BAR_MODES[barModeIdx] === "range" ? "bar" : candleStyle)
+  candle.setStyle(candleStyleForDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!))
 }
 
 function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: number | null): void {
@@ -419,11 +419,11 @@ function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: numbe
   xAxis.setBarInterval(interval)
 
   const rebuilt = rebuildDemoTimeframe(sourceTicks, interval, ticks[0]!.ts, {
-    mode: DEMO_CANDLE_BAR_MODES[barModeIdx]!,
+    mode: DEMO_CHART_MODES[chartModeIdx]!,
     rangeSize: DEMO_RANGE_SIZES[rangeSizeIdx]!,
   })
   displayedBars = rebuilt.bars
-  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+  if (isLineDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!)) {
     lineChart.visible = true
     candle.setBars([])
     lineChart.setData(rebuilt.bars.map(bar => bar.close))
@@ -436,7 +436,7 @@ function rebuildDisplayedBars(sourceTicks: ReadonlyArray<Tick>, lastPrice: numbe
   currentBar = rebuilt.currentBar
 
   const finalized = rebuilt.finalizedBars
-  if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "line") {
+  if (isLineDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!)) {
     annotation.setBars([])
     lastPattern = null
   } else if (finalized.length >= 1) {
@@ -569,21 +569,16 @@ renderer.keyInput.on("keypress", (event) => {
       themeIdx = (themeIdx + 1) % REPLAY_THEMES.length
       applyTheme()
       return
-    case "b":
-      candleStyle = candleStyle === "block" ? "box" : "block"
-      syncCandleVisualStyle()
-      refreshLabels()
-      return
     case "i":
       intervalIdx = cyclePresetIndex(REPLAY_INTERVALS_MS.length, intervalIdx)
       rebuildDisplayedBars(ticks.slice(0, cursor), lastTradePrice)
       return
     case "m":
-      if (DEMO_CANDLE_BAR_MODES[barModeIdx] === "range") {
+      if (DEMO_CHART_MODES[chartModeIdx] === "range") {
         rangeSizeIdx = (rangeSizeIdx + 1) % DEMO_RANGE_SIZES.length
-        if (rangeSizeIdx === 0) barModeIdx = 0
+        if (rangeSizeIdx === 0) chartModeIdx = 0
       } else {
-        barModeIdx = (barModeIdx + 1) % DEMO_CANDLE_BAR_MODES.length
+        chartModeIdx = (chartModeIdx + 1) % DEMO_CHART_MODES.length
       }
       rebuildDisplayedBars(ticks.slice(0, cursor), lastTradePrice)
       return

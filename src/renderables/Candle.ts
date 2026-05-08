@@ -21,7 +21,8 @@ export interface CandleOptions extends RenderableOptions<CandleRenderable> {
    * (`█▀▄│`) — strong contrast, heavier visual weight. `"box"` uses
    * heavy/light box-drawing characters (`┃╻╹╽╿│╷╵`) for a lighter,
    * more line-like presentation matching `cli-candlestick-chart` and
-   * `py-candlestick-chart`.
+   * `py-candlestick-chart`. `"bar"` uses one-column OHLC stems with
+   * left/right ticks (`┤│├┼`).
    */
   style?: CandleStyle
 }

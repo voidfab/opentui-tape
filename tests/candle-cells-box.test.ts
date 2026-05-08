@@ -37,7 +37,9 @@ const CP = {
   WICK_FULL:     0x2502, // │
   WICK_HALF_BOT: 0x2577, // ╷
   WICK_HALF_TOP: 0x2575, // ╵
-  OHLC_TICK:     0x2500, // ─
+  OHLC_OPEN:     0x2524, // ┤
+  OHLC_CLOSE:    0x251c, // ├
+  OHLC_DOJI:     0x253c, // ┼
 }
 
 describe("candleCells — block style (default) does not emit cp", () => {
@@ -114,14 +116,21 @@ describe("candleCells — box style emits explicit codepoints", () => {
 })
 
 describe("candleCells — OHLC bar style", () => {
-  test("bar style paints a vertical stem with open-left and close-right ticks", () => {
+  test("bar style paints one-column OHLC stems with open and close ticks", () => {
     const bar: OHLC = { ts: 0, open: 99.6, high: 100.6, low: 99.4, close: 100.2 }
-    const ops = collectWithCp(candleCells([bar], SCALE, { ...RECT, width: 6 }, THEME, { style: "bar" }))
+    const ops = collectWithCp(candleCells([bar], SCALE, RECT, THEME, { style: "bar" }))
     expect(ops.length).toBeGreaterThan(1)
     expect(ops.every(op => op.cp !== undefined)).toBe(true)
     expect(ops.map(op => op.cp)).toContain(CP.WICK_FULL)
-    expect(ops.map(op => op.cp)).toContain(CP.OHLC_TICK)
+    expect(ops.map(op => op.cp)).toContain(CP.OHLC_OPEN)
+    expect(ops.map(op => op.cp)).toContain(CP.OHLC_CLOSE)
     expect(ops.map(op => op.cp)).not.toContain(CP.BODY_FULL)
-    expect(new Set(ops.map(op => op.x)).size).toBeGreaterThanOrEqual(3)
+    expect(new Set(ops.map(op => op.x)).size).toBe(1)
+  })
+
+  test("bar style combines same-row open and close as an OHLC doji", () => {
+    const bar: OHLC = { ts: 0, open: 100, high: 100.6, low: 99.4, close: 100 }
+    const ops = collectWithCp(candleCells([bar], SCALE, RECT, THEME, { style: "bar" }))
+    expect(ops.map(op => op.cp)).toContain(CP.OHLC_DOJI)
   })
 })
