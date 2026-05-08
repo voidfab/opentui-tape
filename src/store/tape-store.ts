@@ -244,6 +244,27 @@ export class TapeStore {
   }
 
   /**
+   * Rewrites the timestamp-index sidecar from the canonical JSONL tape.
+   * Useful after importer bugs, interrupted appends, or manual edits leave
+   * duplicate/invalid/stale index rows behind.
+   */
+  async compactTsIndex(): Promise<{ entries: number, path: string | null, bytesBefore: number, bytesAfter: number }> {
+    this.assertOpen()
+    if (this.tsIndexPath === null) return { entries: 0, path: null, bytesBefore: 0, bytesAfter: 0 }
+    await this.flush()
+
+    const bytesBefore = await currentFileSize(this.tsIndexPath)
+    const { entries, data } = await buildTsIndexFromFile(this.path)
+    await writeFile(this.tsIndexPath, data)
+    return {
+      entries,
+      path: this.tsIndexPath,
+      bytesBefore,
+      bytesAfter: Buffer.byteLength(data),
+    }
+  }
+
+  /**
    * Trim the on-disk file to the last `maxCount` ticks. If `maxCount`
    * is omitted, falls back to the value passed to `open()`. Atomic-ish:
    * writes a temp file, then renames. A crash mid-trim leaves the

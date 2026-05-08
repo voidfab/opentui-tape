@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. tape-store polish: timestamp-index compaction
-2. Replay seek: stream book snapshots instead of full sidecar load
-3. Replay list polish: render image thumbnails in a picker
-4. OptionChain polish: side-specific legends and palettes
-5. Replay pack polish: manifest notes/tags for review sessions
+1. Replay seek: stream book snapshots instead of full sidecar load
+2. Replay list polish: render image thumbnails in a picker
+3. OptionChain polish: side-specific legends and palettes
+4. Replay pack polish: manifest notes/tags for review sessions
+5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP58: TapeStore compacts timestamp indexes from canonical JSONL
 - CP57: TapeStore supports opt-in stale-lock recovery
 - CP56: Replay `--pack --out=DIR` writes packaged sessions elsewhere
 - CP55: Replay `--pack --move` removes old flat artefacts after copy
 - CP54: Option demo shows metric-specific domains and legends
-- CP53: Live price marker uses dark text on the coloured tag
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,45 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 58 — Timestamp-index compaction
+
+**Trigger**
+
+The `.tsidx` sidecar accelerates timestamp seeks, but interrupted writes or
+manual edits can leave duplicate, invalid, or stale rows. Rebuilding worked
+for missing sidecars; compaction makes cleanup explicit for dirty sidecars.
+
+**What landed**
+
+- Added `TapeStore.compactTsIndex()`.
+- Compaction flushes pending ticks, rewrites `.tsidx` from the canonical
+  JSONL tape, and reports before/after byte counts.
+- The method is a no-op shape when timestamp indexing is disabled.
+
+**Hurdles / notes**
+
+- `rebuildTsIndex()` remains as the plain recovery API. `compactTsIndex()`
+  returns byte counts because reviewers/debuggers need to see whether a
+  bloated sidecar actually shrank.
+
+**Tests**
+
+- `tests/tape-store.test.ts` covers duplicate/stale/invalid index rows,
+  byte shrinkage, and continued seek-backed iteration after compaction.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/tape-store.test.ts` → typecheck clean; 30 pass, 0 fail,
+  66 expect() calls.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 443 pass, 0 fail, 109 snapshots,
+  35 826 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

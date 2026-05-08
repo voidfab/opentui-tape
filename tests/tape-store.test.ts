@@ -344,6 +344,33 @@ describe("TapeStore — count / iter / fileSize", () => {
     expect(subset.map(t => t.ts)).toEqual([4, 5])
     await store.close()
   })
+
+  test("compactTsIndex rewrites duplicate and stale index rows", async () => {
+    const path = tmpPath("compact-ts-index")
+    const store = await TapeStore.open(path, {
+      flushThreshold: 10_000,
+      flushIntervalMs: 0,
+    })
+    for (let ts = 0; ts < 5; ts++) store.write({ symbol: "X", ts, price: 100 })
+    await store.flush()
+
+    const indexPath = store.getTsIndexPath()!
+    const compactBefore = readFileSync(indexPath, "utf8")
+    writeFileSync(indexPath, compactBefore + "{\"ts\":999,\"offset\":0}\nnot-json\n")
+    expect(readFileSync(indexPath, "utf8").trim().split("\n").length).toBe(7)
+
+    const result = await store.compactTsIndex()
+    expect(result.entries).toBe(5)
+    expect(result.bytesAfter).toBeLessThan(result.bytesBefore)
+    const compacted = readFileSync(indexPath, "utf8").trim().split("\n")
+    expect(compacted.length).toBe(5)
+    expect(JSON.parse(compacted.at(-1)!).ts).toBe(4)
+
+    const subset: Tick[] = []
+    for await (const tick of store.iter({ fromTs: 3 })) subset.push(tick)
+    expect(subset.map(t => t.ts)).toEqual([3, 4])
+    await store.close()
+  })
 })
 
 describe("TapeStore — trim", () => {
