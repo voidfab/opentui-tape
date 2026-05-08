@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP95: Options demo can toggle heatmap palette theme
 - CP94: Options demo adds split-pane heatmap sensitivity controls
 - CP93: OrderBook normalizes depth sides before quote/render access
 - CP92: Replay supports an interactive `--pick` recording selector
 - CP91: Chart mode is unified; OHLC bars are one-column dense glyphs
-- CP90: Range mode now displays as OHLC open/stem/close bars
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 95 — Options heatmap theme control
+
+**Trigger**
+
+After sensitivity, the next heatmap parameter was theme control. The options
+split panes needed a fast way to compare a shared IV-style surface palette
+against side-coloured call/put palettes.
+
+**What landed**
+
+- Added options heatmap theme presets: `surface` and `side`.
+- `v` toggles the active heatmap theme in `demos/options.ts`.
+- `surface` preserves the shared IV gradient for IV views.
+- `side` forces distinct call/put palettes, including IV, for side-first
+  comparison.
+- Title and legend show the active theme.
+
+**Hurdles / notes**
+
+- Non-IV metrics already used side palettes; the new `side` theme mainly gives
+  IV the same call/put visual separation when desired.
+- The formal colour legend layer remains in the queue as a separate checkpoint.
+
+**Tests**
+
+- Extended option metric tests for shared surface palette vs side palettes and
+  theme label formatting.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts` → 6 pass,
+  0 fail, 25 expect() calls.
 
 ## 2026-05-08 · Checkpoint 94 — Options heatmap sensitivity controls
 

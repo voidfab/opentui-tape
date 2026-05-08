@@ -3,6 +3,7 @@ import type { OptionQuote } from "../src/index.ts"
 import {
   adjustOptionMetricDomain,
   formatOptionHeatmapSensitivity,
+  formatOptionHeatmapTheme,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
   optionMetricDomain,
@@ -49,17 +50,24 @@ describe("options demo metric domains", () => {
     expect(formatOptionHeatmapSensitivity(0.5)).toBe("sens 0.5x")
   })
 
-  test("IV uses a shared vol palette while non-IV metrics keep side palettes", () => {
+  test("heatmap theme controls shared surface versus side palettes", () => {
     const callIv = optionSideTheme("call", "iv")
     const putIv = optionSideTheme("put", "iv")
+    const callSideIv = optionSideTheme("call", "iv", "side")
+    const putSideIv = optionSideTheme("put", "iv", "side")
     const callOi = optionSideTheme("call", "openInterest")
     const putOi = optionSideTheme("put", "openInterest")
 
     expect(callIv.palette?.length).toBe(160)
     expect(putIv.palette?.length).toBe(160)
     expect(callIv.palette).toEqual(putIv.palette)
+    expect(callSideIv.palette?.length).toBe(4)
+    expect(putSideIv.palette?.length).toBe(4)
+    expect(callSideIv.palette).not.toEqual(putSideIv.palette)
     expect(callOi.palette?.length).toBe(4)
     expect(putOi.palette?.length).toBe(4)
     expect(callOi.palette).not.toEqual(putOi.palette)
+    expect(formatOptionHeatmapTheme("surface")).toBe("theme surface")
+    expect(formatOptionHeatmapTheme("side")).toBe("theme side")
   })
 })

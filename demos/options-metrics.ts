@@ -8,6 +8,8 @@ export interface OptionMetricDomain {
 }
 
 export const OPTION_HEATMAP_SENSITIVITIES = [0.5, 1, 2] as const
+export const OPTION_HEATMAP_THEMES = ["surface", "side"] as const
+export type OptionHeatmapTheme = typeof OPTION_HEATMAP_THEMES[number]
 
 export function optionMetricDomain(
   quotes: ReadonlyArray<OptionQuote>,
@@ -62,10 +64,15 @@ export function formatOptionSideMetricLegend(
   return `${optionSideLabel(side)} · ${formatOptionMetricLegend(metric, domain)}`
 }
 
-export function optionSideTheme(side: "call" | "put", metric: OptionMetric = "iv"): Partial<OptionChainTheme> {
+export function optionSideTheme(
+  side: "call" | "put",
+  metric: OptionMetric = "iv",
+  heatmapTheme: OptionHeatmapTheme = "surface",
+): Partial<OptionChainTheme> {
+  const useSurfacePalette = heatmapTheme === "surface" && metric === "iv"
   if (side === "call") {
     return {
-      palette: metric === "iv"
+      palette: useSurfacePalette
         ? ivSurfaceGradient(160)
         : [
           RGBA.fromValues(0.02, 0.18, 0.16, 1),
@@ -80,7 +87,7 @@ export function optionSideTheme(side: "call" | "put", metric: OptionMetric = "iv
   }
 
   return {
-    palette: metric === "iv"
+    palette: useSurfacePalette
       ? ivSurfaceGradient(160)
       : [
         RGBA.fromValues(0.17, 0.06, 0.24, 1),
@@ -92,6 +99,10 @@ export function optionSideTheme(side: "call" | "put", metric: OptionMetric = "iv
     strike: RGBA.fromValues(0.72, 0.60, 0.70, 1),
     selection: RGBA.fromValues(1.00, 0.82, 0.90, 1),
   }
+}
+
+export function formatOptionHeatmapTheme(theme: OptionHeatmapTheme): string {
+  return theme === "surface" ? "theme surface" : "theme side"
 }
 
 export function optionMetricTitle(metric: OptionMetric): string {
