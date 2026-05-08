@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: occlusion refinement; richer product loading
+1. Raster IV polish: richer product loading; PNG/screenshot review loop
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP103: Full-demo visual test catches raster IV framing regressions
 - CP102: Raster IV surface gets face-lighting depth cues
 - CP101: IV demo uses a denser synthetic term/strike surface
 - CP100: Raster IV frame/labels now follow camera presets
 - CP99: Raster IV surface gets camera presets and demo control
-- CP98: Raster IV surface fills mesh triangles instead of wire-only strokes
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,43 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 103 — Full-demo raster IV visual guard
+
+**Trigger**
+
+The running `d:ivol` raster view looked bad in a real terminal even though the
+component snapshots and pixel tests passed. The gap was test scope: we were not
+capturing the default full-demo layout with title, subtitle, legend, footer,
+and terminal-scale raster geometry.
+
+**What landed**
+
+- Added a terminal-scale `ivol-demo` visual snapshot for the default raster
+  composition.
+- Re-tuned raster camera presets so the default surface sits inside the view
+  instead of riding the bottom edge under the legend/footer.
+- Repositioned raster axis labels to match the tighter camera framing.
+
+**Hurdles / notes**
+
+- The answer to “are we doing visual testing?” was: partially, and too narrowly.
+  Small renderable snapshots missed full-demo composition failures.
+- Character snapshots still cannot fully represent 24-bit colour perception.
+  We should add a PNG/screenshot review loop for raster-heavy demos.
+
+**Tests**
+
+- Added `tests/visual/ivol-demo.visual.test.ts`.
+- Regenerated IV surface/demo visual snapshots.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/ivol-demo.test.ts tests/visual/ivol-surface.visual.test.ts
+  tests/visual/ivol-demo.visual.test.ts -u` → 21 pass, 0 fail,
+  7 snapshots, 152 expect() calls.
 
 ## 2026-05-08 · Checkpoint 102 — Raster IV face lighting
 

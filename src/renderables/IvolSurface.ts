@@ -412,21 +412,21 @@ function rasterLabelPoints(
   switch (camera) {
     case "front":
       return {
-        iv: rectPoint(rect, 0.12, 0.12),
-        skew: rectPoint(rect, 0.38, 0.14),
-        term: rectPoint(rect, 0.80, 0.74),
+        iv: rectPoint(rect, 0.14, 0.12),
+        skew: rectPoint(rect, 0.40, 0.22),
+        term: rectPoint(rect, 0.72, 0.42),
       }
     case "steep":
       return {
-        iv: rectPoint(rect, 0.10, 0.18),
-        skew: rectPoint(rect, 0.42, 0.22),
-        term: rectPoint(rect, 0.76, 0.86),
+        iv: rectPoint(rect, 0.12, 0.16),
+        skew: rectPoint(rect, 0.42, 0.24),
+        term: rectPoint(rect, 0.70, 0.48),
       }
     case "balanced":
       return {
-        iv: rectPoint(rect, 0.12, 0.14),
-        skew: rectPoint(rect, 0.43, 0.18),
-        term: rectPoint(rect, 0.78, 0.80),
+        iv: rectPoint(rect, 0.16, 0.16),
+        skew: rectPoint(rect, 0.43, 0.24),
+        term: rectPoint(rect, 0.70, 0.46),
       }
   }
 }
