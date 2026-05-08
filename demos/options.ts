@@ -12,7 +12,13 @@ import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui
 import { OptionChain } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
-import { formatOptionMetricLegend, optionMetricDomain, optionMetricTitle } from "./options-metrics.ts"
+import {
+  formatOptionMetricLegend,
+  formatOptionSideMetricLegend,
+  optionMetricDomain,
+  optionMetricTitle,
+  optionSideTheme,
+} from "./options-metrics.ts"
 
 const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
 const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
@@ -113,6 +119,7 @@ const callChain = new OptionChain(root.ctx, {
   flexGrow: 1,
   ...commonChainOptions,
   optionType: "call",
+  theme: { ...commonChainOptions.theme, ...optionSideTheme("call") },
 })
 callColumn.add(callChain)
 
@@ -131,6 +138,7 @@ const putChain = new OptionChain(root.ctx, {
   flexGrow: 1,
   ...commonChainOptions,
   optionType: "put",
+  theme: { ...commonChainOptions.theme, ...optionSideTheme("put") },
 })
 putColumn.add(putChain)
 
@@ -159,6 +167,8 @@ function refresh(): void {
   }
   callDetail.content = formatOptionDetail("CALL", selectedOptionQuote(quotes, selection, "call"))
   putDetail.content = formatOptionDetail("PUT ", selectedOptionQuote(quotes, selection, "put"))
+  callTitle.content = formatOptionSideMetricLegend("call", metric, domain)
+  putTitle.content = formatOptionSideMetricLegend("put", metric, domain)
   legend.content = formatOptionMetricLegend(metric, domain)
   title.content =
     `options · split calls / puts · ${optionMetricTitle(metric)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`

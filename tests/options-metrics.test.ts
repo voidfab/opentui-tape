@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import type { OptionQuote } from "../src/index.ts"
-import { formatOptionMetricLegend, optionMetricDomain, optionMetricTitle } from "../demos/options-metrics.ts"
+import {
+  formatOptionMetricLegend,
+  formatOptionSideMetricLegend,
+  optionMetricDomain,
+  optionMetricTitle,
+  optionSideTheme,
+} from "../demos/options-metrics.ts"
 
 const QUOTES: OptionQuote[] = [
   { expiry: "2026-01-16", strike: 100, type: "call", iv: 0.234, openInterest: 1040, bid: 1.20, ask: 1.35, theo: 1.28 },
@@ -23,5 +29,18 @@ describe("options demo metric domains", () => {
   test("metric titles match demo copy", () => {
     expect(optionMetricTitle("iv")).toBe("IV surface")
     expect(optionMetricTitle("theo")).toBe("theoretical premium")
+  })
+
+  test("side legends include contract side and active metric domain", () => {
+    expect(formatOptionSideMetricLegend("call", "iv", { min: 0.2, max: 0.65 })).toBe("CALLS · IV 20%-65%")
+    expect(formatOptionSideMetricLegend("put", "openInterest", { min: 0, max: 2200 })).toBe("PUTS · OI 0-2200")
+  })
+
+  test("call and put panes use distinct side palettes", () => {
+    const call = optionSideTheme("call")
+    const put = optionSideTheme("put")
+    expect(call.palette?.length).toBe(4)
+    expect(put.palette?.length).toBe(4)
+    expect(call.palette).not.toEqual(put.palette)
   })
 })

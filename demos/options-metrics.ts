@@ -1,5 +1,6 @@
+import { RGBA } from "@opentui/core"
 import { buildOptionChainSurface } from "../src/index.ts"
-import type { OptionMetric, OptionQuote } from "../src/index.ts"
+import type { OptionChainTheme, OptionMetric, OptionQuote } from "../src/index.ts"
 
 export interface OptionMetricDomain {
   readonly min: number
@@ -33,6 +34,42 @@ export function formatOptionMetricLegend(metric: OptionMetric, domain: OptionMet
   return `${label} $${domain.min.toFixed(2)}-$${domain.max.toFixed(2)}`
 }
 
+export function formatOptionSideMetricLegend(
+  side: "call" | "put",
+  metric: OptionMetric,
+  domain: OptionMetricDomain,
+): string {
+  return `${optionSideLabel(side)} · ${formatOptionMetricLegend(metric, domain)}`
+}
+
+export function optionSideTheme(side: "call" | "put"): Partial<OptionChainTheme> {
+  if (side === "call") {
+    return {
+      palette: [
+        RGBA.fromValues(0.02, 0.18, 0.16, 1),
+        RGBA.fromValues(0.03, 0.60, 0.50, 1),
+        RGBA.fromValues(0.30, 0.82, 0.31, 1),
+        RGBA.fromValues(0.00, 0.90, 0.46, 1),
+      ],
+      header: RGBA.fromValues(0.33, 0.88, 0.70, 1),
+      strike: RGBA.fromValues(0.58, 0.72, 0.68, 1),
+      selection: RGBA.fromValues(0.86, 1.00, 0.75, 1),
+    }
+  }
+
+  return {
+    palette: [
+      RGBA.fromValues(0.17, 0.06, 0.24, 1),
+      RGBA.fromValues(0.48, 0.12, 0.62, 1),
+      RGBA.fromValues(0.88, 0.25, 0.98, 1),
+      RGBA.fromValues(0.95, 0.21, 0.27, 1),
+    ],
+    header: RGBA.fromValues(0.96, 0.46, 0.70, 1),
+    strike: RGBA.fromValues(0.72, 0.60, 0.70, 1),
+    selection: RGBA.fromValues(1.00, 0.82, 0.90, 1),
+  }
+}
+
 export function optionMetricTitle(metric: OptionMetric): string {
   switch (metric) {
     case "iv": return "IV surface"
@@ -57,6 +94,10 @@ function metricLabel(metric: OptionMetric): string {
     case "ask": return "ASK"
     case "theo": return "THEO"
   }
+}
+
+function optionSideLabel(side: "call" | "put"): string {
+  return side === "call" ? "CALLS" : "PUTS"
 }
 
 function formatPercent(value: number): string {

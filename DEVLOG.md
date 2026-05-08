@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. OptionChain polish: side-specific legends and palettes
-2. Replay pack polish: manifest notes/tags for review sessions
-3. Demo timeframe control: rebuild candles when interval changes
-4. Record/replay polish: package preview metadata for review flows
-5. Replay UX: interactive recording picker
+1. Replay pack polish: manifest notes/tags for review sessions
+2. Demo timeframe control: rebuild candles when interval changes
+3. Record/replay polish: package preview metadata for review flows
+4. Replay UX: interactive recording picker
+5. OptionChain polish: metric-specific side detail rows
 
 ## Recent (≤5)
 
+- CP61: Option demo uses side-specific legends and palettes
 - CP60: Replay `--list --thumbs` prints preview tiles
 - CP59: Replay streams book sidecars with a timestamp cursor
 - CP58: TapeStore compacts timestamp indexes from canonical JSONL
 - CP57: TapeStore supports opt-in stale-lock recovery
-- CP56: Replay `--pack --out=DIR` writes packaged sessions elsewhere
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,41 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 61 — Option side legends
+
+**Trigger**
+
+The split calls/puts option demo was functionally useful, but both panes used
+the same colour ramp and the shared metric legend. That made the panes feel
+duplicative instead of side-aware.
+
+**What landed**
+
+- Added `formatOptionSideMetricLegend()` for pane-local labels like
+  `CALLS · IV 20%-65%`.
+- Added `optionSideTheme()` with distinct call and put heat palettes.
+- Wired the options demo so each pane uses its own side palette while sharing
+  the metric domain.
+
+**Hurdles / notes**
+
+- This remains demo-layer polish. The core `OptionChain` still receives a
+  plain `theme`, which keeps the renderable side-agnostic and reusable for
+  aggregate or custom strategy surfaces.
+
+**Tests**
+
+- `tests/options-metrics.test.ts` covers side legend copy and distinct
+  side palettes.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/options-metrics.test.ts tests/visual/option-chain.visual.test.ts` →
+  typecheck clean; 10 pass, 0 fail, 5 snapshots, 17 expect() calls.
 
 ---
 
