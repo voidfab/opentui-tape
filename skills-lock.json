@@ -5,6 +5,12 @@
       "source": "curl.md",
       "sourceType": "well-known",
       "computedHash": "c9361c2cf1e330dd951291ebbc5630d3165cdbf2c5411b8b1601bb5b151757f7"
+    },
+    "webgpu-threejs-tsl": {
+      "source": "dgreenheck/webgpu-claude-skill",
+      "sourceType": "github",
+      "skillPath": "skills/webgpu-threejs-tsl/SKILL.md",
+      "computedHash": "7170c3168c86fb5202fae1669701a73ee3efa1d410a5a654bf15ecf11ada71d7"
     }
   }
 }

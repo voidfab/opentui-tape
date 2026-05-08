@@ -3,6 +3,7 @@ dist
 .DS_Store
 *.log
 screenshots/*
+.lethe/*
 
 # Global ignore (`_*/` in ~/.config/git/ignore) masks our snapshot dirs.
 # Visual regression baselines must live in version control.
