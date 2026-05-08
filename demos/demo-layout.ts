@@ -119,6 +119,15 @@ export const PRO_THEME: ThemeBundle = {
 export const DESK_THEMES = [DEFAULT_THEME, BLOOMBERG_THEME, PHOSPHOR_THEME, PRO_THEME] as const
 export const REPLAY_THEMES = [DEFAULT_THEME, PHOSPHOR_THEME, PRO_THEME] as const
 
+export function livePriceLineThemeFor(theme: ThemeBundle): LivePriceLineTheme {
+  return {
+    line: theme.candle.bull,
+    label: theme.candle.bg,
+    labelBg: theme.candle.bull,
+    bg: theme.candle.bg,
+  }
+}
+
 export interface DemoLayoutOptions {
   readonly symbol: string
   readonly barIntervalMs?: number
@@ -365,13 +374,7 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
 export function applyDemoTheme(layout: DemoLayout, theme: ThemeBundle): void {
   layout.candle.setTheme(theme.candle)
   layout.volume.setTheme(theme.candle)
-  const livePriceTheme: Partial<LivePriceLineTheme> = {
-    line: theme.candle.bull,
-    label: RGBA.fromValues(1, 1, 1, 1),
-    labelBg: theme.candle.bull,
-    bg: theme.candle.bg,
-  }
-  layout.livePriceLine.setTheme(livePriceTheme)
+  layout.livePriceLine.setTheme(livePriceLineThemeFor(theme))
 
   const bookTheme: Partial<OrderBookTheme> = {
     bidFg: theme.depth.bidFg,

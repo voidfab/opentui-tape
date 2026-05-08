@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test"
 import {
   BAR_INTERVAL_MS,
   DESK_THEMES,
+  PRO_THEME,
   REPLAY_THEMES,
   TRADE_TAPE_HEIGHT,
   VOLUME_HEIGHT,
   Y_AXIS_WIDTH,
   formatPatternTag,
+  livePriceLineThemeFor,
 } from "../demos/demo-layout.ts"
 
 describe("demo-layout shared constants", () => {
@@ -28,6 +30,15 @@ describe("demo-layout shared constants", () => {
     expect(pro?.candle.bear).toEqual(expect.objectContaining({ r: 242 / 255, g: 54 / 255, b: 69 / 255 }))
     expect(pro?.candle.bg).toEqual(expect.objectContaining({ r: 54 / 255, g: 58 / 255, b: 69 / 255 }))
     expect(pro?.title).toEqual(expect.objectContaining({ r: 1, g: 1, b: 1 }))
+  })
+
+  test("live price marker uses dark text on the coloured tag", () => {
+    expect(livePriceLineThemeFor(PRO_THEME)).toEqual(expect.objectContaining({
+      line: PRO_THEME.candle.bull,
+      label: PRO_THEME.candle.bg,
+      labelBg: PRO_THEME.candle.bull,
+      bg: PRO_THEME.candle.bg,
+    }))
   })
 })
 

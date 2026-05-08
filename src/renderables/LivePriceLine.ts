@@ -13,7 +13,7 @@ export interface LivePriceLineTheme {
 export function defaultLivePriceLineTheme(): LivePriceLineTheme {
   return {
     line: RGBA.fromValues(0.35, 0.85, 0.78, 1),
-    label: RGBA.fromValues(1, 1, 1, 1),
+    label: RGBA.fromValues(0, 0, 0, 1),
     labelBg: RGBA.fromValues(0.25, 0.65, 0.58, 1),
     bg: RGBA.fromValues(0, 0, 0, 1),
   }

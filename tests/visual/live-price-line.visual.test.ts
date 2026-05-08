@@ -1,8 +1,14 @@
 import { describe, expect, test } from "bun:test"
-import { LivePriceLine } from "../../src/index.ts"
+import { LivePriceLine, defaultLivePriceLineTheme } from "../../src/index.ts"
 import { renderToFrame } from "./helpers.ts"
 
 describe("LivePriceLine visual", () => {
+  test("default label uses dark text on the coloured tag", () => {
+    const theme = defaultLivePriceLineTheme()
+    expect([...theme.label.buffer]).toEqual([0, 0, 0, 255])
+    expect([...theme.labelBg.buffer]).toEqual([64, 166, 148, 255])
+  })
+
   test("in-range price draws a dotted guide and right label", async () => {
     const frame = await renderToFrame(24, 5, (ctx, root) => {
       const line = new LivePriceLine(ctx, {

@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP53: Live price marker uses dark text on the coloured tag
 - CP52: Replay `--pack` requires `--force` before overwriting
 - CP51: Replay `--pack` packages flat recordings
 - CP50: OptionChain premium heat metrics
 - CP49: Option quotes carry bid/ask/theo detail fields
-- CP48: Replay list shows preview PNG dimensions
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,47 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 53 — Live price contrast
+
+**Trigger**
+
+The live price overlay tag used white text over the bull/green marker
+colour. On the new `pro` palette and the existing light-green defaults,
+that made the current price hard to read.
+
+**What landed**
+
+- `defaultLivePriceLineTheme()` now uses black label text on the coloured
+  marker background.
+- Shared demo theme wiring now derives the label foreground from the chart
+  background and keeps the marker background on the bull colour.
+- Added `livePriceLineThemeFor()` so demo contrast mapping is testable
+  without needing to inspect private renderable state.
+
+**Hurdles / notes**
+
+- Character snapshots do not capture foreground/background colours, so this
+  needed explicit theme assertions instead of only visual snapshots.
+
+**Tests**
+
+- `tests/demo-layout.test.ts` covers the demo live-price theme mapping.
+- `tests/visual/live-price-line.visual.test.ts` covers default label colour
+  bytes alongside the existing geometry snapshots.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/demo-layout.test.ts tests/visual/live-price-line.visual.test.ts` →
+  typecheck clean; 10 pass, 0 fail, 4 snapshots, 21 expect() calls.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 435 pass, 0 fail, 109 snapshots,
+  35 800 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 
