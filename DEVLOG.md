@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Candle transforms: Heikin-Ashi, line bars, range bars
-2. Heatmap controls: theme, sensitivity, color legend layer
-3. IV surface image/Three renderer spike
+1. Heatmap controls: theme, sensitivity, color legend layer
+2. IV surface image/Three renderer spike
+3. Demo wiring for Heikin-Ashi / line / range bars
 4. Replay UX: interactive recording picker
 5. Depth polish: crossed-book guardrails
 
 ## Recent (≤5)
 
+- CP83: Added Heikin-Ashi, line, and range-bar calculations
 - CP81: IV isometric surface uses dot-sampled wire plotting
 - CP80: IV demos use dense 24-bit volatility gradient
 - CP79: IV isometric view now renders a dense sampled surface
 - CP78: IV surface demo showcases heatmap/isometric controls
-- CP77: IV surface isometric mode adds shape-of-vol view
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,43 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 83 — Candle bar calculations
+
+**Trigger**
+
+Requested additional candle-derived calculations for market review:
+Heikin-Ashi, line chart bars, and range bars.
+
+**What landed**
+
+- Added `heikinAshiBars(...)`.
+- Added `lineBars(...)` with `close`, `hl2`, `hlc3`, and `ohlc4` source modes.
+- Added `aggregateTicksToRangeBars(...)` for tick-derived price-range bars.
+- Exported the helpers and option types from the cell-math barrel and root
+  package export.
+
+**Hurdles / notes**
+
+- These are pure transforms, not demo hotkeys yet. Demo wiring remains in the
+  top queue so we can expose them in the dashboard once the API shape is
+  settled.
+- Range bars currently close when the active bar's high-low span reaches
+  `rangeSize`; overshoot is preserved in the closed OHLC rather than clipped
+  to an exact synthetic close.
+
+**Tests**
+
+- Added `tests/bar-transforms.test.ts` covering Heikin-Ashi recurrence, line
+  value modes, range-bar completion, partial bars, and invalid input handling.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/bar-transforms.test.ts tests/tick-aggregation.test.ts` → clean,
+  11 pass, 0 fail, 16 expect() calls.
 
 ---
 

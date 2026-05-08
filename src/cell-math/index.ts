@@ -1,4 +1,8 @@
 export { candleCells, type CandleStyle, type CandleCellsOptions } from "./candle.ts"
+export {
+  heikinAshiBars, lineBars, aggregateTicksToRangeBars,
+  type LineBarsOptions, type LineBarValue, type RangeBarsOptions,
+} from "./bar-transforms.ts"
 export { sparkCells } from "./spark.ts"
 export {
   horizontalBarCells, depthLadderCells, transformDepthLevels,

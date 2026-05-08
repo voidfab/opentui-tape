@@ -16,6 +16,8 @@ export { CANDLE, CANDLE_BOX, SPARK, DEPTH, AXIS } from "./charsets/index.ts"
 // ─── Cell-math (pure) ────────────────────────────────────────────────────────
 export {
   candleCells, type CandleStyle, type CandleCellsOptions,
+  heikinAshiBars, lineBars, aggregateTicksToRangeBars,
+  type LineBarsOptions, type LineBarValue, type RangeBarsOptions,
   sparkCells,
   horizontalBarCells, depthLadderCells, transformDepthLevels,
   type DepthTheme, type DepthViewMode, type DepthTransformOptions,
