@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay UX: interactive recording picker
-2. Depth polish: crossed-book guardrails
-3. Replay UX: richer terminal preview fallbacks
-4. OptionChain polish: side-by-side Greek deltas
-5. Demo polish: expose rebuild memory pressure
+1. IV surface heatmap renderable + labels
+2. IV surface isometric projection mode
+3. IV surface demo for synthetic derivative product
+4. Replay UX: interactive recording picker
+5. Depth polish: crossed-book guardrails
 
 ## Recent (≤5)
 
+- CP75: IV surface model supports strike/moneyness/logM/delta
 - CP74: Generic glyph primitives now live in glyphfit
 - CP73: Demo startup no longer trips rebuild-label TDZ
 - CP72: Desk timeframe rebuild history is configurable
 - CP71: Options demo compares selected call/put metric
-- CP70: Replay can pick a filtered session by list index
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,47 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 75 — IV surface model
+
+**Trigger**
+
+We are broadening the options work from a chain heatmap into a derivative
+market-analysis toolbelt. The first missing primitive is a product-level IV
+surface that can view volatility by expiry against strike, moneyness,
+log-moneyness, or delta.
+
+**What landed**
+
+- Added `buildIvolSurface(...)`, a pure projection helper for
+  `OptionQuote[] -> expiry x y-axis IV grid`.
+- Supports `yAxis: "strike" | "moneyness" | "logMoneyness" | "delta"`.
+- Supports product reference prices as a constant, expiry-keyed record/map, or
+  callback, so forward-by-expiry surfaces can be represented.
+- Exports `IvolSurface`, `IvolSurfaceOptions`, `IvolYAxis`, `IvolXAxis`, and
+  `IvolReferencePrice` through the cell-math barrel and package root.
+
+**Hurdles / notes**
+
+- The model intentionally preserves sparse cells as `NaN`, matching the
+  existing Heatmap/OptionChain behavior. Interpolation should be an explicit
+  later option, not hidden in the base projection.
+- `delta` surfaces naturally become sparse when only one side has greeks for
+  a given expiry; tests assert the NaN cell rather than collapsing columns.
+
+**Tests**
+
+- Added `tests/ivol-surface.test.ts` for side filtering, duplicate averaging,
+  strike/moneyness/log-moneyness/delta axes, expiry-specific forwards, and
+  invalid reference handling.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/ivol-surface.test.ts tests/options-surface.test.ts` → clean, 11 pass,
+  0 fail, 52 expect() calls.
 
 ---
 

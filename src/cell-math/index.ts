@@ -15,3 +15,8 @@ export {
   type OptionExpiry, type OptionMetric, type OptionQuote,
   type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
 } from "./options.ts"
+export {
+  buildIvolSurface,
+  type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
+  type IvolXAxis, type IvolYAxis,
+} from "./ivol-surface.ts"
