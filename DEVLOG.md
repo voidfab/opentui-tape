@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP92: Replay supports an interactive `--pick` recording selector
 - CP91: Chart mode is unified; OHLC bars are one-column dense glyphs
 - CP90: Range mode now displays as OHLC open/stem/close bars
 - CP89: Range brick style was superseded by CP90 OHLC bars
 - CP88: Hidden line overlay no longer blanks candle/range/HA modes
-- CP87: Line mode is a braille line layer, not doji dash candles
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,41 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 92 — Interactive replay picker
+
+**Trigger**
+
+The replay UX queue still had the interactive recording picker. We already had
+`--list` and `--pick=N`, but choosing a recent recording still required a
+manual list-then-command loop.
+
+**What landed**
+
+- `bun run demos/replay.ts --pick` now lists matching sessions and prompts for
+  a recording number.
+- Existing filters work with the picker: `--tag`, `--search`, and `--thumbs`
+  all apply before selection.
+- `--pick=N` remains the non-interactive fast path.
+- Added a small parser helper for picker input so invalid selections stay
+  deterministic and testable.
+
+**Hurdles / notes**
+
+- The prompt intentionally runs before OpenTUI renderer creation so a bad pick
+  exits as normal shell text, not as a raw-terminal UI failure.
+- This is still a simple numbered picker; keyboard navigation inside a TUI
+  list can come later if the list grows beyond the current 10-row preview.
+
+**Tests**
+
+- Extended replay-list coverage for interactive picker input parsing.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/replay-list.test.ts` → 7 pass, 0 fail,
+  20 expect() calls.
 
 ## 2026-05-08 · Checkpoint 91 — Unified chart mode + dense OHLC bars
 

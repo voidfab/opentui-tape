@@ -9,6 +9,7 @@
  *   bun run demos/replay.ts --list      # recent sessions in screenshots/
  *   bun run demos/replay.ts --list --thumbs
  *   bun run demos/replay.ts --list --tag=breakout --search=close
+ *   bun run demos/replay.ts --pick      # interactive recording picker
  *   bun run demos/replay.ts --pick=2 --tag=breakout
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl
  *   bun run demos/replay.ts --pack screenshots/tape-OLD.jsonl --force
@@ -42,6 +43,8 @@ import {
 } from "@opentui/core"
 import { writeFileSync, mkdirSync, existsSync, appendFileSync } from "node:fs"
 import { basename, join } from "node:path"
+import { createInterface } from "node:readline/promises"
+import { stdin as input, stdout as output } from "node:process"
 import { FPS_WARN_PRESETS, cyclePresetIndex } from "./perf-controls.ts"
 import {
   BAR_INTERVAL_MS,
@@ -70,6 +73,7 @@ import {
   filterRecordingSessions,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
+  parseRecordingPickInput,
   pickRecordingSession,
 } from "./replay-list.ts"
 import {
@@ -115,7 +119,7 @@ interface ReplayArgs {
   readonly force: boolean
   readonly move: boolean
   readonly thumbs: boolean
-  readonly pick: number | null
+  readonly pick: number | "interactive" | null
   readonly notes: string | null
   readonly search: string | null
   readonly tags: readonly string[]
@@ -132,7 +136,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let force = false
   let move = false
   let thumbs = false
-  let pick: number | null = null
+  let pick: number | "interactive" | null = null
   let notes: string | null = null
   let search: string | null = null
   const tags: string[] = []
@@ -146,6 +150,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--force") { force = true; continue }
     if (arg === "--move") { move = true; continue }
     if (arg === "--thumbs") { thumbs = true; continue }
+    if (arg === "--pick") { pick = "interactive"; continue }
     if (arg.startsWith("--pick=")) {
       const n = Number(arg.slice("--pick=".length))
       if (Number.isInteger(n) && n > 0) pick = n
@@ -165,7 +170,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list && pick === null) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pick=N | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pick[=N] | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
     )
     process.exit(2)
   }
@@ -214,7 +219,7 @@ if (args.pack) {
 const replayPath = args.latest
   ? findLatestRecordingSession(recordingRoot)
   : args.pick !== null
-    ? pickReplayPath(recordingRoot, args.pick, args.tags, args.search)
+    ? await pickReplayPath(recordingRoot, args.pick, args.tags, args.search, args.thumbs)
     : args.path
 
 if (replayPath === null) {
@@ -238,13 +243,33 @@ if (!existsSync(replayTarget.tickPath)) {
   process.exit(2)
 }
 
-function pickReplayPath(
+async function pickReplayPath(
   rootDir: string,
-  index: number,
+  index: number | "interactive",
   tags: readonly string[],
   query: string | null,
-): string | null {
+  thumbs: boolean,
+): Promise<string | null> {
   const sessions = filterRecordingSessions(listRecordingSessions(rootDir), { tags, query })
+  if (index === "interactive") {
+    if (sessions.length === 0) {
+      process.stderr.write(`replay: no recording sessions found under ${rootDir}\n`)
+      process.exit(2)
+    }
+    for (const [idx, session] of sessions.slice(0, 10).entries()) {
+      process.stdout.write(`${formatRecordingSessionLine(idx + 1, session)}\n`)
+      if (thumbs) process.stdout.write(`${formatRecordingSessionThumbnail(session)}\n`)
+    }
+    const rl = createInterface({ input, output })
+    const answer = await rl.question("pick recording number: ")
+    rl.close()
+    const parsed = parseRecordingPickInput(answer)
+    if (parsed === null) {
+      process.stderr.write(`replay: invalid recording selection: ${answer.trim()}\n`)
+      process.exit(2)
+    }
+    index = parsed
+  }
   const picked = pickRecordingSession(sessions, index)
   if (picked === null) {
     process.stderr.write(

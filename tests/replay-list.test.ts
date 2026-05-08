@@ -7,6 +7,7 @@ import {
   filterRecordingSessions,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
+  parseRecordingPickInput,
   pickRecordingSession,
   renderPngAnsiThumbnail,
 } from "../demos/replay-list.ts"
@@ -99,6 +100,14 @@ describe("replay list formatting", () => {
     expect(pickRecordingSession(sessions, 0)).toBeNull()
     expect(pickRecordingSession(sessions, 3)).toBeNull()
     expect(pickRecordingSession(sessions, 1.5)).toBeNull()
+  })
+
+  test("parses interactive picker input as a one-based index", () => {
+    expect(parseRecordingPickInput("2\n")).toBe(2)
+    expect(parseRecordingPickInput(" 10 ")).toBe(10)
+    expect(parseRecordingPickInput("0")).toBeNull()
+    expect(parseRecordingPickInput("1.5")).toBeNull()
+    expect(parseRecordingPickInput("nope")).toBeNull()
   })
 })
 

@@ -27,6 +27,11 @@ export function pickRecordingSession(
   return sessions[index - 1] ?? null
 }
 
+export function parseRecordingPickInput(input: string): number | null {
+  const parsed = Number(input.trim())
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+}
+
 export function formatRecordingSessionLine(index: number, session: RecordingSessionInfo): string {
   const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
   const duration = formatSessionDuration(session.createdAt, session.endedAt)
