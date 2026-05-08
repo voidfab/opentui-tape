@@ -69,6 +69,10 @@ export {
   type OptionChainSelection, type OptionChainSelectionSummary,
 } from "./renderables/OptionChain.ts"
 export {
+  IvolSurfaceChart, IvolSurfaceRenderable, type IvolSurfaceChartOptions,
+  type IvolSurfaceTheme, defaultIvolSurfaceTheme,
+} from "./renderables/IvolSurface.ts"
+export {
   InfoBar, InfoBarRenderable, type InfoBarOptions,
   type InfoBarTheme, defaultInfoBarTheme,
   type InfoBarSummary, summarizeBars,

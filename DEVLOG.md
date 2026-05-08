@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV surface heatmap renderable + labels
-2. IV surface isometric projection mode
-3. IV surface demo for synthetic derivative product
-4. Replay UX: interactive recording picker
-5. Depth polish: crossed-book guardrails
+1. IV surface isometric projection mode
+2. IV surface demo for synthetic derivative product
+3. Replay UX: interactive recording picker
+4. Depth polish: crossed-book guardrails
+5. Replay UX: richer terminal preview fallbacks
 
 ## Recent (≤5)
 
+- CP76: IV surface heatmap renderable adds product surface chrome
 - CP75: IV surface model supports strike/moneyness/logM/delta
 - CP74: Generic glyph primitives now live in glyphfit
 - CP73: Demo startup no longer trips rebuild-label TDZ
 - CP72: Desk timeframe rebuild history is configurable
-- CP71: Options demo compares selected call/put metric
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,43 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 76 — IV surface heatmap renderable
+
+**Trigger**
+
+CP75 produced the product-level IV grid, but reviewers need a terminal surface
+that reads as an actual derivative-market view rather than a raw matrix.
+
+**What landed**
+
+- Added `IvolSurfaceRenderable` / `IvolSurfaceChart`.
+- Renders top-down IV heatmaps from `buildIvolSurface(...)`.
+- Supports y-axis modes from CP75, side filtering, explicit domains, and
+  product reference prices.
+- Adds compact expiry headers, y-axis labels, and an IV/domain legend.
+- Root exports now expose the renderable, options, theme, and default theme.
+
+**Hurdles / notes**
+
+- The y-label pass de-duplicates repeated source rows when a sparse surface is
+  scaled taller than its data. The heat itself still expands by nearest-neighbor
+  sampling, which keeps cell geometry stable and matches the generic Heatmap.
+- The value name is `IvolSurfaceChart` so it does not collide with the pure
+  `IvolSurface` model type.
+
+**Tests**
+
+- Added `tests/visual/ivol-surface.visual.test.ts` snapshots for log-moneyness
+  with chrome, raw strike without chrome, and put-delta focus mode.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/ivol-surface.test.ts tests/visual/ivol-surface.visual.test.ts` →
+  clean, 9 pass, 0 fail, 3 snapshots, 25 expect() calls.
 
 ---
 

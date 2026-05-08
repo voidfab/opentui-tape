@@ -1,0 +1,35 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`IvolSurface visual renders a log-moneyness IV heat surface with labels 1`] = `
+"
+         01/16    02/20    03/20  
+  -0.22 ▓▓▓▓▓▓▓▓▓█████████████████
+        ▓▓▓▓▓▓▓▓▓█████████████████
+  -0.10 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓
+   0.00 ░░░░░░░░░▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+   0.10 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓
+   0.18 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+IV 20%-70% · all · y=ln(K/F)      
+"
+`;
+
+exports[`IvolSurface visual can render raw strike without chrome 1`] = `
+"
+▓▓▓▓▓▓▓▓▓▓▓▓
+▒▒▒▒▒▒▒▒▓▓▓▓
+░░░░▒▒▒▒▒▒▒▒
+▒▒▒▒▒▒▒▒▓▓▓▓
+▓▓▓▓████████
+"
+`;
+
+exports[`IvolSurface visual can focus a put delta surface 1`] = `
+"
+       01/16  02/20  03/20  
+-0.82 ▓▓▓▓▓▓▓▓              
+-0.78         ███████       
+-0.62 ▒▒▒▒▒▒▒▒              
+-0.58         ▒▒▒▒▒▒▒       
+IV 20%-70% · put · y=delta  
+"
+`;
