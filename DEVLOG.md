@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: denser demo mesh; lighting/occlusion refinement
+1. Raster IV polish: lighting/occlusion refinement
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP101: IV demo uses a denser synthetic term/strike surface
 - CP100: Raster IV frame/labels now follow camera presets
 - CP99: Raster IV surface gets camera presets and demo control
 - CP98: Raster IV surface fills mesh triangles instead of wire-only strokes
 - CP97: Devlog queue refreshed after the options/replay/depth batch
-- CP96: Options demo adds a compact colour legend layer
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,38 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 101 — Denser IV demo surface
+
+**Trigger**
+
+After raster fill and labels, the synthetic demo data itself became the most
+visible source of chunky geometry: 5 expiries × 9 strikes does not give the
+renderer enough structure to resemble a real volatility surface.
+
+**What landed**
+
+- Expanded the IV demo grid to 8 expiries × 18 strikes.
+- Smoothed the synthetic smile/skew formula so the denser lattice has a more
+  continuous term/wing profile.
+- Added helper-test coverage that asserts the demo grid remains dense.
+
+**Hurdles / notes**
+
+- This improves the showcase without changing the core `IvolSurface` data
+  model. Real product ingestion can still supply arbitrary expiries/strikes.
+- The next renderer-side improvement should be lighting/occlusion so the
+  continuous surface reads with more depth.
+
+**Tests**
+
+- Extended `tests/ivol-demo.test.ts` for minimum synthetic grid density.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-demo.test.ts
+  tests/ivol-surface.test.ts` → 13 pass, 0 fail, 140 expect() calls.
 
 ## 2026-05-08 · Checkpoint 100 — Raster IV frame and labels
 

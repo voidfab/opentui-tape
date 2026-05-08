@@ -1,7 +1,20 @@
 import type { IvolRasterCamera, IvolSurfaceMode, IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
 
-export const IVOL_EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19", "2026-09-18"] as const
-export const IVOL_STRIKES = [70, 80, 90, 95, 100, 105, 110, 120, 130] as const
+export const IVOL_EXPIRIES = [
+  "2026-01-16",
+  "2026-02-20",
+  "2026-03-20",
+  "2026-04-17",
+  "2026-06-19",
+  "2026-09-18",
+  "2026-12-18",
+  "2027-03-19",
+] as const
+export const IVOL_STRIKES = [
+  55, 60, 65, 70, 75, 80, 85, 90, 95,
+  100,
+  105, 110, 115, 120, 125, 130, 140, 150,
+] as const
 export const IVOL_Y_AXES: IvolYAxis[] = ["logMoneyness", "moneyness", "strike", "delta"]
 export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
 export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
@@ -23,10 +36,11 @@ export function syntheticIvolQuotes(spot = 100): OptionQuote[] {
 
     for (const strike of IVOL_STRIKES) {
       const logM = Math.log(strike / forward)
-      const smile = Math.abs(logM) * 0.85
-      const putSkew = Math.max(0, -logM) * 0.65
-      const callWing = Math.max(0, logM) * 0.35
-      const base = 0.20 + term * 0.10 + smile + putSkew + callWing
+      const smile = Math.abs(logM) ** 1.35 * 0.95
+      const putSkew = Math.max(0, -logM) ** 1.15 * 0.72
+      const callWing = Math.max(0, logM) ** 1.20 * 0.40
+      const termLift = 0.08 * Math.sqrt(term)
+      const base = 0.20 + termLift + smile + putSkew + callWing
 
       for (const type of ["call", "put"] as const) {
         const sideBump = type === "put" ? Math.max(0, -logM) * 0.10 : Math.max(0, logM) * 0.06

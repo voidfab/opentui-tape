@@ -14,6 +14,8 @@ describe("ivol demo helpers", () => {
   test("syntheticIvolQuotes creates call and put quotes for every grid point", () => {
     const quotes = syntheticIvolQuotes()
     expect(quotes).toHaveLength(IVOL_EXPIRIES.length * IVOL_STRIKES.length * 2)
+    expect(IVOL_EXPIRIES.length).toBeGreaterThanOrEqual(8)
+    expect(IVOL_STRIKES.length).toBeGreaterThanOrEqual(18)
     expect(quotes.every(quote => Number.isFinite(quote.iv))).toBe(true)
   })
 
