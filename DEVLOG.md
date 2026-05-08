@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: richer product loading; PNG/screenshot review loop
+1. Raster IV polish: richer product loading; screenshot hotkey ergonomics
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP104: IV demo visual test now exercises PNG review output
 - CP103: Full-demo visual test catches raster IV framing regressions
 - CP102: Raster IV surface gets face-lighting depth cues
 - CP101: IV demo uses a denser synthetic term/strike surface
 - CP100: Raster IV frame/labels now follow camera presets
-- CP99: Raster IV surface gets camera presets and demo control
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 104 — IV demo PNG visual guard
+
+**Trigger**
+
+CP103 added a terminal-scale character snapshot, but raster-heavy IV views are
+primarily about colour and shape. Character snapshots are still a partial proxy
+for what humans inspect in Ghostty/iTerm/etc.
+
+**What landed**
+
+- Extended the `ivol-demo` visual test to render the default raster composition
+  through `captureFrame(...)` and `renderFrameToPng(...)`.
+- Added a PNG decode assertion for expected dimensions and meaningful opaque
+  colour variation.
+- Refactored the test setup so character and PNG checks share the same default
+  demo composition.
+
+**Hurdles / notes**
+
+- This still does not replace a real screenshot/gut-check of the running demo,
+  but it covers the PNG review path and catches blank/monochrome render output.
+- Next ergonomic step is wiring an `s` hotkey into `d:ivol` so screenshots are
+  easy to capture while cycling cameras/themes.
+
+**Tests**
+
+- Added `default raster demo can be reviewed as a color PNG`.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/visual/ivol-demo.visual.test.ts` →
+  2 pass, 0 fail, 1 snapshot, 8 expect() calls.
 
 ## 2026-05-08 · Checkpoint 103 — Full-demo raster IV visual guard
 
