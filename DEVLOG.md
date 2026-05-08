@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: screenshot review metadata; real surface fixtures
+1. Raster IV polish: screenshot review metadata; fixture visual baselines
 2. Options legend polish: true-colour swatches instead of text ramp
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP107: Checked-in SPX-like IV fixture exercises file loading
 - CP106: IV demo can load OptionQuote JSON/JSONL files
 - CP105: IV demo can save review PNGs from the running terminal
 - CP104: IV demo visual test now exercises PNG review output
 - CP103: Full-demo visual test catches raster IV framing regressions
-- CP102: Raster IV surface gets face-lighting depth cues
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,41 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 107 — SPX-like IV fixture
+
+**Trigger**
+
+CP106 added quote-file loading, but the repo still lacked a concrete fixture
+that stakeholders and tests could use immediately.
+
+**What landed**
+
+- Added `demos/fixtures/ivol-demo-spx.jsonl`, a small SPX-like term/strike IV
+  surface fixture.
+- Added fixture-load test coverage that builds a moneyness surface from the
+  file.
+- Smoke-ran `d:ivol` against the fixture and `--spot=5200`.
+
+**Hurdles / notes**
+
+- The fixture is illustrative, not market data. It is intentionally small and
+  reviewable by eye.
+- A future fixture visual baseline should render this file specifically rather
+  than only the synthetic DEMO product.
+
+**Tests**
+
+- Added `checked-in SPX fixture loads into a surface`.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-demo.test.ts` → 8 pass,
+  0 fail, 22 expect() calls.
+- `env -u FORCE_COLOR timeout 2 bun run d:ivol
+  demos/fixtures/ivol-demo-spx.jsonl --spot=5200` → timed out as expected for
+  live demo, no runtime error output beyond Bun's command banner.
 
 ## 2026-05-08 · Checkpoint 106 — IV quote file loading
 

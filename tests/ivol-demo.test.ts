@@ -7,6 +7,7 @@ import {
   formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
+  loadIvolQuotesFile,
   parseIvolQuotesText,
   sensitivityDomain,
   syntheticIvolQuotes,
@@ -68,6 +69,21 @@ describe("ivol demo helpers", () => {
     expect(quotes.map(quote => quote.expiry)).toEqual([30, 60])
     expect(() => parseIvolQuotesText(JSON.stringify([{ expiry: "2026", strike: 100, type: "straddle", iv: 0.2 }])))
       .toThrow(/type/)
+  })
+
+  test("checked-in SPX fixture loads into a surface", () => {
+    const quotes = loadIvolQuotesFile(new URL("../demos/fixtures/ivol-demo-spx.jsonl", import.meta.url).pathname)
+    const surface = buildIvolSurface(quotes, {
+      yAxis: "moneyness",
+      referencePrice: 5200,
+      yOrder: "ascending",
+      yPrecision: 2,
+    })
+
+    expect(quotes).toHaveLength(20)
+    expect(surface.columns).toBe(4)
+    expect(surface.rows).toBeGreaterThanOrEqual(5)
+    expect(surface.max).toBeGreaterThan(surface.min!)
   })
 
   test("sensitivity narrows the IV domain around the same midpoint", () => {
