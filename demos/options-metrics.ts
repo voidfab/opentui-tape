@@ -137,6 +137,11 @@ export function formatOptionHeatmapTheme(theme: OptionHeatmapTheme): string {
   return theme === "surface" ? "theme surface" : "theme side"
 }
 
+export function formatOptionsScreenshotName(metric: OptionMetric, theme: OptionHeatmapTheme, iso = new Date().toISOString()): string {
+  const safeTs = iso.replace(/[:.]/g, "-")
+  return `options-${metric}-${theme}-${safeTs}.png`
+}
+
 export function optionMetricTitle(metric: OptionMetric): string {
   switch (metric) {
     case "iv": return "IV surface"

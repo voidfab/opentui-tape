@@ -8,10 +8,13 @@
  *   [ / ]   lower / raise heatmap sensitivity
  *   h / l   move expiry selection
  *   k / j   move strike selection
+ *   s       save current frame as PNG into screenshots/
  */
 
 import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
-import { OptionChain } from "../src/index.ts"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { captureFrame, OptionChain, renderFrameToPng } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 import { OptionColorLegendRenderable } from "./options-color-legend.ts"
@@ -22,6 +25,7 @@ import {
   formatOptionHeatmapSensitivity,
   formatOptionHeatmapTheme,
   formatOptionMetricLegend,
+  formatOptionsScreenshotName,
   formatOptionSideMetricLegend,
   optionMetricDomain,
   optionMetricTitle,
@@ -86,7 +90,7 @@ const help = new TextRenderable(root.ctx, {
   id: "help",
   width: "100%",
   height: 1,
-  content: "q quit · m metric · v theme · [] sensitivity · h/l expiry · k/j strike",
+  content: "",
   fg: RGBA.fromValues(0.50, 0.50, 0.50, 1),
 })
 root.add(help)
@@ -185,6 +189,7 @@ let heatmapThemeIdx = 0
 let expiryIdx = 1
 let strikeIdx = 4
 const quotes = commonChainOptions.quotes
+let lastScreenshot: string | null = null
 
 function refresh(): void {
   const metric = METRICS[metricIdx]!
@@ -211,6 +216,7 @@ function refresh(): void {
   colorLegend.setLegend(metric, domain, heatmapTheme)
   title.content =
     `options · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
+  help.content = `q quit · m metric · v theme · [] sensitivity · h/l expiry · k/j strike · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
@@ -288,5 +294,22 @@ renderer.keyInput.on("keypress", (event) => {
       strikeIdx = Math.min(STRIKES.length - 1, strikeIdx + 1)
       refresh()
       return
+    case "s":
+      saveScreenshot()
+      refresh()
+      return
   }
 })
+
+function saveScreenshot(): void {
+  const metric = METRICS[metricIdx]!
+  const heatmapTheme = OPTION_HEATMAP_THEMES[heatmapThemeIdx]!
+  const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
+  mkdirSync(dir, { recursive: true })
+  const filename = formatOptionsScreenshotName(metric, heatmapTheme)
+  const path = join(dir, filename)
+  const frame = captureFrame(renderer.currentRenderBuffer)
+  const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
+  writeFileSync(path, png)
+  lastScreenshot = filename
+}

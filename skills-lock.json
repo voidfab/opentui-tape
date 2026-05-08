@@ -6,6 +6,12 @@
       "sourceType": "well-known",
       "computedHash": "c9361c2cf1e330dd951291ebbc5630d3165cdbf2c5411b8b1601bb5b151757f7"
     },
+    "fallow": {
+      "source": "fallow-rs/fallow-skills",
+      "sourceType": "github",
+      "skillPath": "fallow/skills/fallow/SKILL.md",
+      "computedHash": "74c15710ba0c2ab0be47764f3e12581091acae678d3c40eaaf1f6dbcd5551944"
+    },
     "webgpu-threejs-tsl": {
       "source": "dgreenheck/webgpu-claude-skill",
       "sourceType": "github",

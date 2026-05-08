@@ -14,7 +14,7 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Raster IV polish: product fixture metadata; screenshot manifest browser
-2. Options legend polish: screenshot/PNG review for split panes
+2. Options polish: screenshot manifests; startup metric presets
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
 5. Demo timeframe control: rebuild candles when interval changes
@@ -22,10 +22,10 @@ hurdles, future ideas, things to keep in mind.
 ## Recent (≤5)
 
 - CP112: Options demo colour legend uses true-colour swatches
+- CP113: Options demo can save split-pane review PNGs
 - CP111: IV screenshots write adjacent review manifests
 - CP110: IV demo accepts startup view/camera/axis/side presets
 - CP109: SPX fixture has terminal-scale char and PNG visual baselines
-- CP108: PNG screenshots keep readable bitmap text labels
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,33 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 113 — Options screenshot hotkey
+
+**Trigger**
+
+After CP112 made the options legend truly coloured, the split-pane options demo
+needed the same quick PNG review path as the trading and IV demos.
+
+**What landed**
+
+- Added `s` screenshot capture to `demos/options.ts`.
+- Screenshot filenames include active metric and heatmap theme.
+- Help text reports the most recent saved screenshot filename.
+
+**Tests**
+
+- Added deterministic options screenshot filename coverage.
+- Re-ran options legend visual coverage.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts
+  tests/visual/options-color-legend.visual.test.ts` → 10 pass,
+  0 fail, 1 snapshot, 35 expect() calls.
+- `env -u FORCE_COLOR timeout 2 bun run d:options` → timed out as expected
+  for live demo, no runtime error output beyond Bun's command banner.
 
 ## 2026-05-08 · Checkpoint 112 — Options true-colour legend
 

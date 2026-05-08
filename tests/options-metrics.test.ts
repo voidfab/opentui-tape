@@ -7,6 +7,7 @@ import {
   formatOptionHeatmapTheme,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
+  formatOptionsScreenshotName,
   optionLegendPalette,
   optionMetricDomain,
   optionMetricTitle,
@@ -54,6 +55,11 @@ describe("options demo metric domains", () => {
     expect(optionLegendPalette("iv", "surface", 12)).toHaveLength(12)
     expect(optionLegendPalette("openInterest", "surface", 4)).toHaveLength(4)
     expect(optionLegendPalette("iv", "side", 4)).not.toEqual(optionLegendPalette("iv", "surface", 4))
+  })
+
+  test("formats stable options screenshot names", () => {
+    expect(formatOptionsScreenshotName("openInterest", "side", "2026-05-08T12:34:56.789Z"))
+      .toBe("options-openInterest-side-2026-05-08T12-34-56-789Z.png")
   })
 
   test("heatmap sensitivity narrows or widens the displayed domain", () => {
