@@ -7,6 +7,7 @@ import {
   formatOptionHeatmapTheme,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
+  optionLegendPalette,
   optionMetricDomain,
   optionMetricTitle,
   optionSideTheme,
@@ -47,6 +48,12 @@ describe("options demo metric domains", () => {
       .toBe("0 ▁▅█ 2200")
     expect(formatOptionColorLegend("ask", { min: 0, max: 9 }, 2))
       .toBe("$0.00 ▁█ $9.00")
+  })
+
+  test("derives true-colour legend palettes from active metric theme", () => {
+    expect(optionLegendPalette("iv", "surface", 12)).toHaveLength(12)
+    expect(optionLegendPalette("openInterest", "surface", 4)).toHaveLength(4)
+    expect(optionLegendPalette("iv", "side", 4)).not.toEqual(optionLegendPalette("iv", "surface", 4))
   })
 
   test("heatmap sensitivity narrows or widens the displayed domain", () => {

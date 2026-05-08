@@ -14,13 +14,13 @@ import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui
 import { OptionChain } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
+import { OptionColorLegendRenderable } from "./options-color-legend.ts"
 import {
   OPTION_HEATMAP_SENSITIVITIES,
   OPTION_HEATMAP_THEMES,
   adjustOptionMetricDomain,
   formatOptionHeatmapSensitivity,
   formatOptionHeatmapTheme,
-  formatOptionColorLegend,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
   optionMetricDomain,
@@ -54,11 +54,13 @@ const legend = new TextRenderable(root.ctx, {
 })
 root.add(legend)
 
-const colorLegend = new TextRenderable(root.ctx, {
+const colorLegend = new OptionColorLegendRenderable(root.ctx, {
   id: "colorLegend",
   width: "100%",
   height: 1,
-  content: "",
+  metric: "iv",
+  domain: { min: 0, max: 1 },
+  heatmapTheme: "surface",
   fg: RGBA.fromValues(0.62, 0.68, 0.74, 1),
 })
 root.add(colorLegend)
@@ -206,7 +208,7 @@ function refresh(): void {
   callTitle.content = formatOptionSideMetricLegend("call", metric, domain)
   putTitle.content = formatOptionSideMetricLegend("put", metric, domain)
   legend.content = `${formatOptionMetricLegend(metric, domain)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)}`
-  colorLegend.content = formatOptionColorLegend(metric, domain)
+  colorLegend.setLegend(metric, domain, heatmapTheme)
   title.content =
     `options · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
 }

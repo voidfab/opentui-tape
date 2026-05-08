@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Raster IV polish: product fixture metadata; screenshot manifest browser
-2. Options legend polish: true-colour swatches instead of text ramp
+2. Options legend polish: screenshot/PNG review for split panes
 3. Replay UX: keyboard-navigable picker list
 4. tape-store v1: lockfile coordination; ts-indexed seek
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP112: Options demo colour legend uses true-colour swatches
 - CP111: IV screenshots write adjacent review manifests
 - CP110: IV demo accepts startup view/camera/axis/side presets
 - CP109: SPX fixture has terminal-scale char and PNG visual baselines
 - CP108: PNG screenshots keep readable bitmap text labels
-- CP107: Checked-in SPX-like IV fixture exercises file loading
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 112 — Options true-colour legend
+
+**Trigger**
+
+The options demo legend still used a single-colour glyph ramp, which made it
+less useful now that the heatmaps themselves support true-colour palettes.
+
+**What landed**
+
+- Added `OptionColorLegendRenderable` for per-cell coloured legend swatches.
+- Wired the options demo to update the legend with the active metric domain and
+  heatmap theme.
+- Added reusable palette sampling for option legend swatches.
+
+**Tests**
+
+- Added palette derivation coverage.
+- Added visual snapshot coverage for the coloured legend row.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts
+  tests/visual/options-color-legend.visual.test.ts -u` → 9 pass,
+  0 fail, 1 snapshot, 34 expect() calls.
 
 ## 2026-05-08 · Checkpoint 111 — IV screenshot manifests
 

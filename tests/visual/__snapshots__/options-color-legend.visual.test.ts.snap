@@ -1,0 +1,7 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`OptionColorLegend visual renders min label, true-colour swatches, and max label 1`] = `
+"
+20% ████████ 65%            
+"
+`;

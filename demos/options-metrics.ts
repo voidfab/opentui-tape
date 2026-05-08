@@ -50,7 +50,24 @@ export function formatOptionColorLegend(
     const idx = Math.round((i / (count - 1)) * (ramp.length - 1))
     swatches += ramp[idx]
   }
-  return `${formatMetricValue(metric, domain.min)} ${swatches} ${formatMetricValue(metric, domain.max)}`
+  return `${formatOptionMetricValue(metric, domain.min)} ${swatches} ${formatOptionMetricValue(metric, domain.max)}`
+}
+
+export function optionLegendPalette(
+  metric: OptionMetric,
+  heatmapTheme: OptionHeatmapTheme = "surface",
+  steps = 16,
+): RGBA[] {
+  const theme = optionSideTheme("call", metric, heatmapTheme)
+  const palette = theme.palette ?? ivSurfaceGradient(160)
+  const count = Math.max(2, Math.floor(steps))
+  if (palette.length === count) return [...palette]
+  const out: RGBA[] = []
+  for (let i = 0; i < count; i++) {
+    const idx = Math.round((i / (count - 1)) * (palette.length - 1))
+    out.push(palette[idx]!)
+  }
+  return out
 }
 
 export function adjustOptionMetricDomain(
@@ -146,7 +163,7 @@ function metricLabel(metric: OptionMetric): string {
   }
 }
 
-function formatMetricValue(metric: OptionMetric, value: number): string {
+export function formatOptionMetricValue(metric: OptionMetric, value: number): string {
   if (metric === "iv") return formatPercent(value)
   if (metric === "openInterest") return value.toFixed(0)
   return `$${value.toFixed(2)}`
