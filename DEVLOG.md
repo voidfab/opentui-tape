@@ -105,12 +105,19 @@ demo where the IV metric should feel like a real volatility ramp.
 
 - Added `tests/palettes.test.ts` for gradient size, interpolation, and options
   demo metric-specific palette selection.
+- Updated the existing options metric test so IV now expects a shared product
+  volatility ramp while non-IV metrics keep distinct call/put palettes.
 
 **Verification**
 
 - Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
   tests/palettes.test.ts tests/ivol-demo.test.ts tests/options-detail.test.ts`
   → clean, 12 pass, 0 fail, 26 expect() calls.
+- Full gate after CP80/CP81: `bun run typecheck && env -u FORCE_COLOR
+  bun run test && bun run build` → clean, 484 pass, 0 fail, 113 snapshots,
+  36 038 expect() calls, build complete.
+- Smoke: `timeout 3 bun run d:ivol` and `timeout 3 bun run d:options`
+  both reached timeout with empty `TAPE_ERROR_LOG`.
 
 ---
 

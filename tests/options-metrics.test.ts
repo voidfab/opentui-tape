@@ -36,11 +36,17 @@ describe("options demo metric domains", () => {
     expect(formatOptionSideMetricLegend("put", "openInterest", { min: 0, max: 2200 })).toBe("PUTS · OI 0-2200")
   })
 
-  test("call and put panes use distinct side palettes", () => {
-    const call = optionSideTheme("call")
-    const put = optionSideTheme("put")
-    expect(call.palette?.length).toBe(4)
-    expect(put.palette?.length).toBe(4)
-    expect(call.palette).not.toEqual(put.palette)
+  test("IV uses a shared vol palette while non-IV metrics keep side palettes", () => {
+    const callIv = optionSideTheme("call", "iv")
+    const putIv = optionSideTheme("put", "iv")
+    const callOi = optionSideTheme("call", "openInterest")
+    const putOi = optionSideTheme("put", "openInterest")
+
+    expect(callIv.palette?.length).toBe(160)
+    expect(putIv.palette?.length).toBe(160)
+    expect(callIv.palette).toEqual(putIv.palette)
+    expect(callOi.palette?.length).toBe(4)
+    expect(putOi.palette?.length).toBe(4)
+    expect(callOi.palette).not.toEqual(putOi.palette)
   })
 })
