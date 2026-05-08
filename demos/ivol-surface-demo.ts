@@ -1,0 +1,72 @@
+import type { IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
+
+export const IVOL_EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19", "2026-09-18"] as const
+export const IVOL_STRIKES = [70, 80, 90, 95, 100, 105, 110, 120, 130] as const
+export const IVOL_Y_AXES: IvolYAxis[] = ["logMoneyness", "moneyness", "strike", "delta"]
+export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
+
+export function syntheticIvolQuotes(spot = 100): OptionQuote[] {
+  const out: OptionQuote[] = []
+  for (let expiryIdx = 0; expiryIdx < IVOL_EXPIRIES.length; expiryIdx++) {
+    const term = expiryIdx / Math.max(1, IVOL_EXPIRIES.length - 1)
+    const forward = spot * (1 + term * 0.04)
+
+    for (const strike of IVOL_STRIKES) {
+      const logM = Math.log(strike / forward)
+      const smile = Math.abs(logM) * 0.85
+      const putSkew = Math.max(0, -logM) * 0.65
+      const callWing = Math.max(0, logM) * 0.35
+      const base = 0.20 + term * 0.10 + smile + putSkew + callWing
+
+      for (const type of ["call", "put"] as const) {
+        const sideBump = type === "put" ? Math.max(0, -logM) * 0.10 : Math.max(0, logM) * 0.06
+        const iv = base + sideBump
+        const intrinsic = type === "call" ? Math.max(0, forward - strike) : Math.max(0, strike - forward)
+        const deltaBase = 0.5 - logM * 1.2
+        out.push({
+          expiry: IVOL_EXPIRIES[expiryIdx]!,
+          strike,
+          type,
+          iv,
+          openInterest: Math.round(300 + (1 - Math.min(1, Math.abs(logM) * 3)) * 900 + term * 250),
+          bid: Math.max(0.01, intrinsic + iv * 2.5 - 0.08),
+          ask: intrinsic + iv * 2.5 + 0.08,
+          theo: intrinsic + iv * 2.5,
+          delta: type === "call"
+            ? Math.max(0.03, Math.min(0.97, deltaBase))
+            : -Math.max(0.03, Math.min(0.97, 1 - deltaBase)),
+          gamma: 0.02 + (1 - Math.min(1, Math.abs(logM) * 4)) * 0.08,
+          theta: -0.01 - term * 0.05 - Math.abs(logM) * 0.04,
+          vega: 0.10 + term * 0.20 + (1 - Math.min(1, Math.abs(logM) * 2)) * 0.15,
+        })
+      }
+    }
+  }
+  return out
+}
+
+export function forwardByExpiry(spot = 100): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (let i = 0; i < IVOL_EXPIRIES.length; i++) {
+    const term = i / Math.max(1, IVOL_EXPIRIES.length - 1)
+    out[`string:${IVOL_EXPIRIES[i]}`] = spot * (1 + term * 0.04)
+  }
+  return out
+}
+
+export function formatIvolTitle(
+  yAxis: IvolYAxis,
+  side: OptionType | null,
+  mode: "heatmap" | "isometric",
+): string {
+  return `ivol surface · ${side ?? "all"} · y=${formatYAxis(yAxis)} · ${mode}`
+}
+
+export function formatYAxis(yAxis: IvolYAxis): string {
+  switch (yAxis) {
+    case "strike": return "strike"
+    case "moneyness": return "K/F"
+    case "logMoneyness": return "ln(K/F)"
+    case "delta": return "delta"
+  }
+}

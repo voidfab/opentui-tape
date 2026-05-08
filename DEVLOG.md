@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV surface demo for synthetic derivative product
-2. Replay UX: interactive recording picker
-3. Depth polish: crossed-book guardrails
-4. Replay UX: richer terminal preview fallbacks
-5. OptionChain polish: side-by-side Greek deltas
+1. Replay UX: interactive recording picker
+2. Depth polish: crossed-book guardrails
+3. Replay UX: richer terminal preview fallbacks
+4. OptionChain polish: side-by-side Greek deltas
+5. IV surface interpolation / contour overlay
 
 ## Recent (≤5)
 
+- CP78: IV surface demo showcases heatmap/isometric controls
 - CP77: IV surface isometric mode adds shape-of-vol view
 - CP76: IV surface heatmap renderable adds product surface chrome
 - CP75: IV surface model supports strike/moneyness/logM/delta
 - CP74: Generic glyph primitives now live in glyphfit
-- CP73: Demo startup no longer trips rebuild-label TDZ
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 78 — IV surface demo
+
+**Trigger**
+
+The new surface renderable needed a reviewable OpenTUI entry point so the
+terminal toolbelt can be exercised interactively.
+
+**What landed**
+
+- Added `demos/ivol.ts`.
+- Added `demos/ivol-surface-demo.ts` with deterministic synthetic option
+  quotes, expiry-specific forwards, and title formatting helpers.
+- New package script: `bun run d:ivol`.
+- Demo hotkeys:
+  - `v` toggles heatmap / isometric.
+  - `y` cycles log-moneyness / moneyness / strike / delta.
+  - `s` cycles all / call / put.
+  - `q` quits.
+
+**Hurdles / notes**
+
+- The synthetic surface has put-wing skew, term structure, and call-wing lift
+  so both heatmap and isometric modes have visible shape without external data.
+- The demo keeps the reference price as expiry-specific forwards, not a single
+  spot, because forward-adjusted moneyness is the more useful default for vol
+  review.
+
+**Tests**
+
+- Added `tests/ivol-demo.test.ts` for synthetic quote grid size, finite IVs,
+  moneyness surface sanity, and title copy.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/ivol-demo.test.ts tests/ivol-surface.test.ts
+  tests/visual/ivol-surface.visual.test.ts` → clean, 14 pass, 0 fail,
+  4 snapshots, 55 expect() calls.
+- Smoke: `timeout 3 bun run d:ivol` reached timeout with empty
+  `TAPE_ERROR_LOG`; stderr only contained Bun's script banner.
 
 ---
 
