@@ -6,21 +6,40 @@
  *   v       toggle heatmap / isometric view
  *   y       cycle strike / moneyness / log-moneyness / delta axis
  *   s       cycle all / call / put side filter
+ *   t       cycle heat palette theme
+ *   [ / ]   lower / raise heatmap sensitivity
+ *   l       toggle color legend layer
  */
 
 import { TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { IvolSurfaceChart, ivSurfaceGradient } from "../src/index.ts"
 import {
+  IVOL_BASE_DOMAIN,
+  IVOL_SENSITIVITY,
   IVOL_SIDES,
   IVOL_Y_AXES,
   formatIvolTitle,
   forwardByExpiry,
+  sensitivityDomain,
   syntheticIvolQuotes,
 } from "./ivol-surface-demo.ts"
 
 const SPOT = 100
 const quotes = syntheticIvolQuotes(SPOT)
 const forwards = forwardByExpiry(SPOT)
+const THEMES = [
+  { name: "vol", palette: ivSurfaceGradient(160) },
+  { name: "vol-inv", palette: [...ivSurfaceGradient(160)].reverse() },
+  {
+    name: "ice",
+    palette: [
+      RGBA.fromValues(0.02, 0.04, 0.12, 1),
+      RGBA.fromValues(0.05, 0.25, 0.65, 1),
+      RGBA.fromValues(0.00, 0.75, 0.95, 1),
+      RGBA.fromValues(0.88, 1.00, 1.00, 1),
+    ],
+  },
+] as const
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 const root = renderer.root
@@ -53,10 +72,11 @@ const surface = new IvolSurfaceChart(root.ctx, {
   yAxis: "logMoneyness",
   yOrder: "ascending",
   yLabelWidth: 8,
-  min: 0.18,
-  max: 0.85,
+  min: IVOL_BASE_DOMAIN.min,
+  max: IVOL_BASE_DOMAIN.max,
+  showColorLegend: true,
   theme: {
-    palette: ivSurfaceGradient(160),
+    palette: THEMES[0].palette,
   },
 })
 root.add(surface)
@@ -65,22 +85,32 @@ const help = new TextRenderable(root.ctx, {
   id: "help",
   width: "100%",
   height: 1,
-  content: "q quit · v view · y y-axis · s side",
+  content: "",
   fg: RGBA.fromValues(0.50, 0.50, 0.50, 1),
 })
 root.add(help)
 
 let yAxisIdx = 0
 let sideIdx = 0
+let themeIdx = 0
+let sensitivityIdx = 0
+let showColorLegend = true
 let mode: "heatmap" | "isometric" = "heatmap"
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
   const side = IVOL_SIDES[sideIdx]!
+  const theme = THEMES[themeIdx]!
+  const sensitivity = IVOL_SENSITIVITY[sensitivityIdx]!
+  const domain = sensitivityDomain(sensitivity)
   surface.setYAxis(yAxis)
   surface.setOptionType(side)
   surface.setMode(mode)
-  title.content = formatIvolTitle(yAxis, side, mode)
+  surface.setTheme({ palette: theme.palette })
+  surface.setDomain(domain.min, domain.max)
+  surface.setShowColorLegend(showColorLegend)
+  title.content = `${formatIvolTitle(yAxis, side, mode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
+  help.content = `q quit · v view · y y-axis · s side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"}`
 }
 
 refresh()
@@ -101,6 +131,22 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "s":
       sideIdx = (sideIdx + 1) % IVOL_SIDES.length
+      refresh()
+      return
+    case "t":
+      themeIdx = (themeIdx + 1) % THEMES.length
+      refresh()
+      return
+    case "[":
+      sensitivityIdx = Math.max(0, sensitivityIdx - 1)
+      refresh()
+      return
+    case "]":
+      sensitivityIdx = Math.min(IVOL_SENSITIVITY.length - 1, sensitivityIdx + 1)
+      refresh()
+      return
+    case "l":
+      showColorLegend = !showColorLegend
       refresh()
       return
   }

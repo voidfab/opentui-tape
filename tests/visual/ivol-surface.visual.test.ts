@@ -96,4 +96,22 @@ describe("IvolSurface visual", () => {
     })
     expect(frame).toMatchSnapshot()
   })
+
+  test("can render a color legend layer", async () => {
+    const frame = await renderToFrame(38, 8, (ctx, root) => {
+      const surface = new IvolSurfaceChart(ctx, {
+        width: 38,
+        height: 8,
+        quotes: QUOTES,
+        referencePrice: 100,
+        yAxis: "logMoneyness",
+        min: 0.20,
+        max: 0.70,
+        showColorLegend: true,
+      })
+      root.add(surface)
+      return surface
+    })
+    expect(frame).toMatchSnapshot()
+  })
 })

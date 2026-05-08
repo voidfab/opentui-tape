@@ -4,6 +4,15 @@ export const IVOL_EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06
 export const IVOL_STRIKES = [70, 80, 90, 95, 100, 105, 110, 120, 130] as const
 export const IVOL_Y_AXES: IvolYAxis[] = ["logMoneyness", "moneyness", "strike", "delta"]
 export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
+export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
+export const IVOL_BASE_DOMAIN = { min: 0.18, max: 0.85 } as const
+
+export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {
+  const sens = Number.isFinite(sensitivity) && sensitivity > 0 ? sensitivity : 1
+  const mid = (domain.min + domain.max) / 2
+  const half = (domain.max - domain.min) / (2 * sens)
+  return { min: mid - half, max: mid + half }
+}
 
 export function syntheticIvolQuotes(spot = 100): OptionQuote[] {
   const out: OptionQuote[] = []

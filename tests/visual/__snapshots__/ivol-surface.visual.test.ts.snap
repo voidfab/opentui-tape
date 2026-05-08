@@ -48,3 +48,16 @@ exports[`IvolSurface visual renders an isometric IV surface mode 1`] = `
 IV 20%-70% · all · y=K/F · iso      
 "
 `;
+
+exports[`IvolSurface visual can render a color legend layer 1`] = `
+"
+         01/16   02/20   03/20        
+  -0.22 ▓▓▓▓▓▓▓▓█████████████████ 70% 
+        ▓▓▓▓▓▓▓▓█████████████████     
+  -0.10 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓█     
+   0.00 ░░░░░░░░▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒█     
+   0.10 ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▓▓▓▓▓▓▓▓█     
+   0.18 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓█ 20% 
+IV 20%-70% · all · y=ln(K/F)          
+"
+`;

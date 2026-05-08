@@ -53,6 +53,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   showExpiryLabels?: boolean
   showYLabels?: boolean
   showLegend?: boolean
+  showColorLegend?: boolean
   mode?: "heatmap" | "isometric"
   theme?: Partial<IvolSurfaceTheme>
 }
@@ -74,6 +75,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private showExpiryLabels: boolean
   private showYLabels: boolean
   private showLegend: boolean
+  private showColorLegend: boolean
   private mode: "heatmap" | "isometric"
   private theme: IvolSurfaceTheme
 
@@ -95,6 +97,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.showExpiryLabels = options.showExpiryLabels ?? true
     this.showYLabels = options.showYLabels ?? true
     this.showLegend = options.showLegend ?? true
+    this.showColorLegend = options.showColorLegend ?? false
     this.mode = options.mode ?? "heatmap"
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
@@ -136,6 +139,13 @@ export class IvolSurfaceRenderable extends Renderable {
     this.requestRender()
   }
 
+  setShowColorLegend(show: boolean): void {
+    if (show !== this.showColorLegend) {
+      this.showColorLegend = show
+      this.requestRender()
+    }
+  }
+
   protected override renderSelf(buffer: OptimizedBuffer): void {
     const width = this.width
     const height = this.height
@@ -150,11 +160,18 @@ export class IvolSurfaceRenderable extends Renderable {
     const headerHeight = !isIso && this.showExpiryLabels ? 1 : 0
     const legendHeight = this.showLegend ? 1 : 0
     const labelWidth = isIso ? 0 : this.visibleYLabelWidth(width)
-    const heatRect = {
+    const availableRect = {
       x: this.x + labelWidth,
       y: this.y + headerHeight,
       width: width - labelWidth,
       height: height - headerHeight - legendHeight,
+    }
+    if (availableRect.width <= 0 || availableRect.height <= 0) return
+
+    const colorLegendWidth = this.visibleColorLegendWidth(availableRect.width)
+    const heatRect = {
+      ...availableRect,
+      width: availableRect.width - colorLegendWidth,
     }
     if (heatRect.width <= 0 || heatRect.height <= 0) return
 
@@ -174,6 +191,9 @@ export class IvolSurfaceRenderable extends Renderable {
       : heatmapCells(surface.values, surface.columns, surface.rows, heatRect, this.theme, opts)
     drawShapeCells(buffer, cells, CANDLE)
     if (isIso) this.renderIsoFrame(buffer, heatRect)
+    if (colorLegendWidth > 0) {
+      this.renderColorLegend(buffer, surface, heatRect.x + heatRect.width, heatRect.y, colorLegendWidth, heatRect.height)
+    }
 
     if (this.showLegend) {
       this.renderLegend(buffer, surface, this.y + height - 1, width)
@@ -196,6 +216,11 @@ export class IvolSurfaceRenderable extends Renderable {
   private visibleYLabelWidth(totalWidth: number): number {
     if (!this.showYLabels || this.yLabelWidth <= 0) return 0
     return Math.min(this.yLabelWidth + 1, Math.max(0, totalWidth - 1))
+  }
+
+  private visibleColorLegendWidth(totalWidth: number): number {
+    if (!this.showColorLegend || totalWidth < 12) return 0
+    return Math.min(6, Math.max(3, totalWidth - 1))
   }
 
   private renderExpiryLabels(
@@ -250,6 +275,32 @@ export class IvolSurfaceRenderable extends Renderable {
     const mode = this.mode === "isometric" ? " · iso" : ""
     const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}${mode}`
     buffer.drawText(fitText(text, width), this.x, row, this.theme.legend, this.theme.bg)
+  }
+
+  private renderColorLegend(
+    buffer: OptimizedBuffer,
+    surface: IvolSurfaceModel,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): void {
+    if (width <= 0 || height <= 0) return
+    const palette = this.theme.palette.length > 0 ? this.theme.palette : [this.theme.bg]
+    const min = this.min ?? surface.min
+    const max = this.max ?? surface.max
+
+    for (let row = 0; row < height; row++) {
+      const n = height <= 1 ? 1 : 1 - row / (height - 1)
+      const fg = palette[paletteIndex(n, palette.length)]!
+      buffer.drawText("█", x, y + row, fg, this.theme.bg)
+    }
+
+    if (width < 4 || min === null || max === null) return
+    buffer.drawText(fitText(formatIv(max), width - 2), x + 2, y, this.theme.legend, this.theme.bg)
+    if (height > 1) {
+      buffer.drawText(fitText(formatIv(min), width - 2), x + 2, y + height - 1, this.theme.legend, this.theme.bg)
+    }
   }
 
   private renderIsoFrame(
@@ -351,6 +402,11 @@ function validInt(value: number | undefined): value is number {
 
 function clampInt(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)))
+}
+
+function paletteIndex(n: number, length: number): number {
+  if (length <= 1) return 0
+  return Math.min(length - 1, Math.max(0, Math.round(n * (length - 1))))
 }
 
 function fitText(text: string, width: number): string {

@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test"
 import { buildIvolSurface } from "../src/index.ts"
 import {
   IVOL_EXPIRIES,
+  IVOL_BASE_DOMAIN,
   IVOL_STRIKES,
   formatIvolTitle,
   forwardByExpiry,
+  sensitivityDomain,
   syntheticIvolQuotes,
 } from "../demos/ivol-surface-demo.ts"
 
@@ -33,5 +35,14 @@ describe("ivol demo helpers", () => {
   test("title reflects active controls", () => {
     expect(formatIvolTitle("logMoneyness", null, "heatmap")).toBe("ivol surface · all · y=ln(K/F) · heatmap")
     expect(formatIvolTitle("delta", "put", "isometric")).toBe("ivol surface · put · y=delta · isometric")
+  })
+
+  test("sensitivity narrows the IV domain around the same midpoint", () => {
+    const baseMid = (IVOL_BASE_DOMAIN.min + IVOL_BASE_DOMAIN.max) / 2
+    const focused = sensitivityDomain(2)
+    const focusedMid = (focused.min + focused.max) / 2
+
+    expect(focusedMid).toBe(baseMid)
+    expect(focused.max - focused.min).toBeCloseTo((IVOL_BASE_DOMAIN.max - IVOL_BASE_DOMAIN.min) / 2)
   })
 })

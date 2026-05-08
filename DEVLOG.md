@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Heatmap controls: theme, sensitivity, color legend layer
-2. IV surface image/Three renderer spike
-3. Demo wiring for Heikin-Ashi / line / range bars
-4. Replay UX: interactive recording picker
-5. Depth polish: crossed-book guardrails
+1. IV surface image/Three renderer spike
+2. Demo wiring for Heikin-Ashi / line / range bars
+3. Replay UX: interactive recording picker
+4. Depth polish: crossed-book guardrails
+5. Heatmap controls for options split panes
 
 ## Recent (≤5)
 
+- CP84: IV heatmap controls add theme, sensitivity, color legend
 - CP83: Added Heikin-Ashi, line, and range-bar calculations
 - CP81: IV isometric surface uses dot-sampled wire plotting
 - CP80: IV demos use dense 24-bit volatility gradient
 - CP79: IV isometric view now renders a dense sampled surface
-- CP78: IV surface demo showcases heatmap/isometric controls
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,49 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 84 — IV heatmap controls
+
+**Trigger**
+
+Requested heatmap parameters and controls: theme, sensitivity, and a color
+legend layer.
+
+**What landed**
+
+- Added `showColorLegend` / `setShowColorLegend(...)` to
+  `IvolSurfaceChart`.
+- The color legend reserves a narrow right-side layer, renders the active
+  palette vertically, and labels the current IV min/max domain.
+- `demos/ivol.ts` now has:
+  - `t` to cycle heat themes.
+  - `[` / `]` to lower / raise sensitivity by narrowing the IV domain.
+  - `l` to toggle the color legend layer.
+- Added `sensitivityDomain(...)`, `IVOL_SENSITIVITY`, and
+  `IVOL_BASE_DOMAIN` helpers for deterministic demo controls.
+
+**Hurdles / notes**
+
+- Sensitivity is expressed as domain zoom around the same midpoint. That keeps
+  colors comparable while still making small vol changes easier to inspect.
+- This checkpoint wires the controls into the IV surface demo first. The
+  options split-pane heatmaps remain in the queue because their controls need
+  side-by-side ergonomics rather than a simple single-chart hotkey row.
+
+**Tests**
+
+- Added a visual snapshot for the color legend layer.
+- Added a deterministic sensitivity-domain unit test.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/ivol-demo.test.ts tests/visual/ivol-surface.visual.test.ts -u` →
+  clean, 9 pass, 0 fail, 5 snapshots, 14 expect() calls.
+- Smoke: `timeout 3 bun run d:ivol` reached timeout with empty
+  `TAPE_ERROR_LOG`; stderr only contained Bun's script banner.
 
 ---
 
