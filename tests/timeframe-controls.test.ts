@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { formatRebuildWindow, rebuildDemoTimeframe } from "../demos/timeframe-controls.ts"
+import { formatRebuildWindow, parseRebuildTickLimit, rebuildDemoTimeframe } from "../demos/timeframe-controls.ts"
 import type { Tick } from "../src/index.ts"
 
 describe("demo timeframe controls", () => {
@@ -34,5 +34,16 @@ describe("demo timeframe controls", () => {
     expect(formatRebuildWindow(37, 20_000)).toBe("37/20000")
     expect(formatRebuildWindow(37, null)).toBe("37/all")
     expect(formatRebuildWindow(-1, -5)).toBe("0/0")
+  })
+
+  test("parses the live rebuild tick limit from env-style values", () => {
+    expect(parseRebuildTickLimit(undefined, 20_000)).toBe(20_000)
+    expect(parseRebuildTickLimit("5000", 20_000)).toBe(5000)
+    expect(parseRebuildTickLimit("5000.9", 20_000)).toBe(5000)
+    expect(parseRebuildTickLimit("all", 20_000)).toBeNull()
+    expect(parseRebuildTickLimit("unbounded", 20_000)).toBeNull()
+    expect(parseRebuildTickLimit("0", 20_000)).toBe(20_000)
+    expect(parseRebuildTickLimit("nope", 20_000)).toBe(20_000)
+    expect(parseRebuildTickLimit("", 0)).toBe(1)
   })
 })

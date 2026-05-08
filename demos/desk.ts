@@ -65,7 +65,7 @@ import {
   recordingReviewMetadataFromEnv,
   writeRecordingManifest,
 } from "./replay-files.ts"
-import { formatRebuildWindow, rebuildDemoTimeframe } from "./timeframe-controls.ts"
+import { formatRebuildWindow, parseRebuildTickLimit, rebuildDemoTimeframe } from "./timeframe-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -105,7 +105,7 @@ import type {
 } from "../src/index.ts"
 
 const INTERVALS_MS = [250, 500, 1000] as const
-const MAX_REBUILD_TICKS = 20_000
+const REBUILD_TICK_LIMIT = parseRebuildTickLimit(process.env["TAPE_REBUILD_TICKS"], 20_000)
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -180,7 +180,7 @@ function refreshLabels(): void {
   const fpsWarn = FPS_WARN_PRESETS[fpsWarnIdx]!
   const depthMode = formatDepthViewMode(DEPTH_VIEW_MODES[depthViewModeIdx]!)
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
-  const rebuildWindow = formatRebuildWindow(recentTicks.length, MAX_REBUILD_TICKS)
+  const rebuildWindow = formatRebuildWindow(recentTicks.length, REBUILD_TICK_LIMIT)
   title.content = `tape · DEMO · ${t.name}${styleBadge}${seedTag} · ${interval}ms bars · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
@@ -232,8 +232,8 @@ function bucketOf(ts: number): number {
 
 function rememberTick(tick: Tick): void {
   recentTicks.push(tick)
-  if (recentTicks.length > MAX_REBUILD_TICKS) {
-    recentTicks = recentTicks.slice(recentTicks.length - MAX_REBUILD_TICKS)
+  if (REBUILD_TICK_LIMIT !== null && recentTicks.length > REBUILD_TICK_LIMIT) {
+    recentTicks = recentTicks.slice(recentTicks.length - REBUILD_TICK_LIMIT)
   }
 }
 

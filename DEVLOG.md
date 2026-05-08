@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Replay UX: interactive recording picker
-2. Demo polish: configurable rebuild history size
-3. Depth polish: crossed-book guardrails
-4. Replay UX: richer terminal preview fallbacks
-5. OptionChain polish: side-by-side Greek deltas
+2. Depth polish: crossed-book guardrails
+3. Replay UX: richer terminal preview fallbacks
+4. OptionChain polish: side-by-side Greek deltas
+5. Demo polish: expose rebuild memory pressure
 
 ## Recent (≤5)
 
+- CP72: Desk timeframe rebuild history is configurable
 - CP71: Options demo compares selected call/put metric
 - CP70: Replay can pick a filtered session by list index
 - CP69: Desk recordings pick up review notes/tags from env
 - CP68: Demo titles expose timeframe rebuild scope
-- CP67: Option detail rows focus the active metric
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,41 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-08 · Checkpoint 72 — Configurable rebuild history
+
+**Trigger**
+
+The desk demo discloses its timeframe rebuild window, but the limit was still
+hard-coded to 20k ticks. Heavier demos should be able to trade memory for
+longer interval rebuilds.
+
+**What landed**
+
+- Added `parseRebuildTickLimit()`.
+- `desk.ts` reads `TAPE_REBUILD_TICKS`; numeric values set the live rebuild
+  history cap, and `all` / `unbounded` disables trimming.
+- The title's `rebuild=<used>/<limit>` label now naturally shows `all` for
+  unbounded live history.
+
+**Hurdles / notes**
+
+- Invalid or non-positive values fall back to the default 20k in the demo.
+  The parser keeps the fallback at least 1 so a bad default cannot disable
+  history by accident.
+
+**Tests**
+
+- `tests/timeframe-controls.test.ts` covers numeric, unbounded, invalid, and
+  fallback values.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/timeframe-controls.test.ts tests/tick-aggregation.test.ts` →
+  typecheck clean; 8 pass, 0 fail, 20 expect() calls.
 
 ---
 
