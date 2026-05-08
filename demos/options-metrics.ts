@@ -38,6 +38,21 @@ export function formatOptionMetricLegend(metric: OptionMetric, domain: OptionMet
   return `${label} $${domain.min.toFixed(2)}-$${domain.max.toFixed(2)}`
 }
 
+export function formatOptionColorLegend(
+  metric: OptionMetric,
+  domain: OptionMetricDomain,
+  steps: number = 12,
+): string {
+  const count = Math.max(2, Math.floor(steps))
+  const ramp = "▁▂▃▄▅▆▇█"
+  let swatches = ""
+  for (let i = 0; i < count; i++) {
+    const idx = Math.round((i / (count - 1)) * (ramp.length - 1))
+    swatches += ramp[idx]
+  }
+  return `${formatMetricValue(metric, domain.min)} ${swatches} ${formatMetricValue(metric, domain.max)}`
+}
+
 export function adjustOptionMetricDomain(
   domain: OptionMetricDomain,
   sensitivity: number,
@@ -129,6 +144,12 @@ function metricLabel(metric: OptionMetric): string {
     case "ask": return "ASK"
     case "theo": return "THEO"
   }
+}
+
+function formatMetricValue(metric: OptionMetric, value: number): string {
+  if (metric === "iv") return formatPercent(value)
+  if (metric === "openInterest") return value.toFixed(0)
+  return `$${value.toFixed(2)}`
 }
 
 function optionSideLabel(side: "call" | "put"): string {

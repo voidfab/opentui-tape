@@ -20,6 +20,7 @@ import {
   adjustOptionMetricDomain,
   formatOptionHeatmapSensitivity,
   formatOptionHeatmapTheme,
+  formatOptionColorLegend,
   formatOptionMetricLegend,
   formatOptionSideMetricLegend,
   optionMetricDomain,
@@ -52,6 +53,15 @@ const legend = new TextRenderable(root.ctx, {
   fg: RGBA.fromValues(0.58, 0.62, 0.70, 1),
 })
 root.add(legend)
+
+const colorLegend = new TextRenderable(root.ctx, {
+  id: "colorLegend",
+  width: "100%",
+  height: 1,
+  content: "",
+  fg: RGBA.fromValues(0.62, 0.68, 0.74, 1),
+})
+root.add(colorLegend)
 
 const comparison = new TextRenderable(root.ctx, {
   id: "comparison",
@@ -196,6 +206,7 @@ function refresh(): void {
   callTitle.content = formatOptionSideMetricLegend("call", metric, domain)
   putTitle.content = formatOptionSideMetricLegend("put", metric, domain)
   legend.content = `${formatOptionMetricLegend(metric, domain)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)}`
+  colorLegend.content = formatOptionColorLegend(metric, domain)
   title.content =
     `options · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
 }

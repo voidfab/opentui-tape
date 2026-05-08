@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP96: Options demo adds a compact colour legend layer
 - CP95: Options demo can toggle heatmap palette theme
 - CP94: Options demo adds split-pane heatmap sensitivity controls
 - CP93: OrderBook normalizes depth sides before quote/render access
 - CP92: Replay supports an interactive `--pick` recording selector
-- CP91: Chart mode is unified; OHLC bars are one-column dense glyphs
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 96 — Options colour legend layer
+
+**Trigger**
+
+The heatmap parameter list included a colour legend layer. After sensitivity
+and theme controls, the options demo needed an always-visible hint for the
+active domain.
+
+**What landed**
+
+- Added a compact colour-ramp legend row to `demos/options.ts`.
+- Added `formatOptionColorLegend(...)` for IV, OI, and premium metrics.
+- The legend tracks the post-sensitivity domain, so the displayed min/max match
+  the actual heatmap colour mapping.
+
+**Hurdles / notes**
+
+- This checkpoint uses a compact glyph ramp (`▁▂▃▄▅▆▇█`) in a text row. A
+  future richer legend can draw per-swatch true-colour cells, but this gives
+  immediate context without another renderable.
+
+**Tests**
+
+- Added option metric tests for IV, OI, and premium colour legend labels.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/options-metrics.test.ts` → 7 pass,
+  0 fail, 28 expect() calls.
 
 ## 2026-05-08 · Checkpoint 95 — Options heatmap theme control
 

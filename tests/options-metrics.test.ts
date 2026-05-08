@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { OptionQuote } from "../src/index.ts"
 import {
   adjustOptionMetricDomain,
+  formatOptionColorLegend,
   formatOptionHeatmapSensitivity,
   formatOptionHeatmapTheme,
   formatOptionMetricLegend,
@@ -37,6 +38,15 @@ describe("options demo metric domains", () => {
   test("side legends include contract side and active metric domain", () => {
     expect(formatOptionSideMetricLegend("call", "iv", { min: 0.2, max: 0.65 })).toBe("CALLS · IV 20%-65%")
     expect(formatOptionSideMetricLegend("put", "openInterest", { min: 0, max: 2200 })).toBe("PUTS · OI 0-2200")
+  })
+
+  test("formats compact colour legend labels for metric domains", () => {
+    expect(formatOptionColorLegend("iv", { min: 0.2, max: 0.65 }, 4))
+      .toBe("20% ▁▃▆█ 65%")
+    expect(formatOptionColorLegend("openInterest", { min: 0, max: 2200 }, 3))
+      .toBe("0 ▁▅█ 2200")
+    expect(formatOptionColorLegend("ask", { min: 0, max: 9 }, 2))
+      .toBe("$0.00 ▁█ $9.00")
   })
 
   test("heatmap sensitivity narrows or widens the displayed domain", () => {
