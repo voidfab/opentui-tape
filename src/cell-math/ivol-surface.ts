@@ -53,7 +53,10 @@ export interface IvolSurfaceIsoOptions {
 export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
   readonly pixelWidth: number
   readonly pixelHeight: number
+  readonly camera?: IvolRasterCamera
 }
+
+export type IvolRasterCamera = "balanced" | "front" | "steep"
 
 const ISO_CHARS = [".", ".", "·", "•", "•"] as const
 const FULL: CellOp["sv"] = [1, 1, 1, 1, 1, 1]
@@ -222,7 +225,7 @@ export function ivolSurfaceRasterPixels(
       }
 
       const nz = normalize(value, min, max)
-      const point = projectRaster(nx, ny, nz, width, height)
+      const point = projectRaster(nx, ny, nz, width, height, opts.camera ?? "balanced")
       point.depth = nx + ny + nz * 0.7
       point.color = interpolatePalette(palette, nz)
       currentRow.push(point)
@@ -336,15 +339,39 @@ function nullPoint(): RasterPoint {
   return { x: 0, y: 0, depth: -Infinity, color: { r: 0, g: 0, b: 0, a: 0 }, valid: false }
 }
 
-function projectRaster(nx: number, ny: number, nz: number, width: number, height: number): RasterPoint {
-  const px = 0.50 + (nx - ny) * 0.34
-  const py = 0.74 + (nx + ny) * 0.15 - nz * 0.54
+function projectRaster(
+  nx: number,
+  ny: number,
+  nz: number,
+  width: number,
+  height: number,
+  camera: IvolRasterCamera,
+): RasterPoint {
+  const params = rasterCameraParams(camera)
+  const px = 0.50 + (nx - ny) * params.skew
+  const py = params.yBase + (nx + ny) * params.termSlope - nz * params.heightScale
   return {
     x: clampInt(Math.round(px * (width - 1)), 0, width - 1),
     y: clampInt(Math.round(py * (height - 1)), 0, height - 1),
     depth: 0,
     color: { r: 255, g: 255, b: 255, a: 255 },
     valid: true,
+  }
+}
+
+function rasterCameraParams(camera: IvolRasterCamera): {
+  skew: number
+  yBase: number
+  termSlope: number
+  heightScale: number
+} {
+  switch (camera) {
+    case "front":
+      return { skew: 0.42, yBase: 0.68, termSlope: 0.10, heightScale: 0.62 }
+    case "steep":
+      return { skew: 0.28, yBase: 0.80, termSlope: 0.20, heightScale: 0.48 }
+    case "balanced":
+      return { skew: 0.34, yBase: 0.74, termSlope: 0.15, heightScale: 0.54 }
   }
 }
 

@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP99: Raster IV surface gets camera presets and demo control
 - CP98: Raster IV surface fills mesh triangles instead of wire-only strokes
 - CP97: Devlog queue refreshed after the options/replay/depth batch
 - CP96: Options demo adds a compact colour legend layer
 - CP95: Options demo can toggle heatmap palette theme
-- CP94: Options demo adds split-pane heatmap sensitivity controls
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 99 — Raster IV camera presets
+
+**Trigger**
+
+After filled raster surfaces, the next visible IV surface gap was framing:
+different products and terminal sizes need quick camera comparison without
+editing constants.
+
+**What landed**
+
+- Added raster camera presets: `balanced`, `front`, and `steep`.
+- `ivolSurfaceRasterPixels(...)` accepts `camera`.
+- `IvolSurfaceChart` accepts `rasterCamera` and exposes `setRasterCamera(...)`.
+- `demos/ivol.ts` adds `c` to cycle cameras and includes the active camera in
+  raster-mode title text.
+
+**Hurdles / notes**
+
+- The frame/axis overlay still uses the existing balanced geometry. A later
+  pass should make the raster frame share camera params or move labels into the
+  renderable layer.
+
+**Tests**
+
+- Added a pixel-output regression that verifies camera presets change raster
+  projection.
+- Extended demo title tests for the raster camera tag.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/ivol-surface.test.ts
+  tests/ivol-demo.test.ts` → 13 pass, 0 fail, 138 expect() calls.
 
 ## 2026-05-08 · Checkpoint 98 — Filled raster IV surface mesh
 

@@ -4,6 +4,7 @@
  * Hotkeys:
  *   q       quit
  *   v       cycle heatmap / raster / isometric view
+ *   c       cycle raster camera
  *   y       cycle strike / moneyness / log-moneyness / delta axis
  *   s       cycle all / call / put side filter
  *   t       cycle heat palette theme
@@ -15,6 +16,7 @@ import { TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { IvolSurfaceChart, ivSurfaceGradient, type IvolSurfaceMode } from "../src/index.ts"
 import {
   IVOL_BASE_DOMAIN,
+  IVOL_RASTER_CAMERAS,
   IVOL_SENSITIVITY,
   IVOL_SIDES,
   IVOL_Y_AXES,
@@ -97,22 +99,25 @@ let sensitivityIdx = 0
 let showColorLegend = true
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
+let cameraIdx = 0
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
   const side = IVOL_SIDES[sideIdx]!
   const theme = THEMES[themeIdx]!
   const sensitivity = IVOL_SENSITIVITY[sensitivityIdx]!
+  const camera = IVOL_RASTER_CAMERAS[cameraIdx]!
   const domain = sensitivityDomain(sensitivity)
   surface.setYAxis(yAxis)
   surface.setOptionType(side)
   const mode = MODES[modeIdx]!
   surface.setMode(mode)
+  surface.setRasterCamera(camera)
   surface.setTheme({ palette: theme.palette })
   surface.setDomain(domain.min, domain.max)
   surface.setShowColorLegend(showColorLegend)
-  title.content = `${formatIvolTitle(yAxis, side, mode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · y y-axis · s side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"}`
+  title.content = `${formatIvolTitle(yAxis, side, mode, camera)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
+  help.content = `q quit · v view · c camera · y y-axis · s side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"}`
 }
 
 refresh()
@@ -125,6 +130,10 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "v":
       modeIdx = (modeIdx + 1) % MODES.length
+      refresh()
+      return
+    case "c":
+      cameraIdx = (cameraIdx + 1) % IVOL_RASTER_CAMERAS.length
       refresh()
       return
     case "y":

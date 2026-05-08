@@ -32,7 +32,7 @@ export {
   type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
   buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
-  type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
+  type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────

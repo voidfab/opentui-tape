@@ -1,10 +1,11 @@
-import type { IvolSurfaceMode, IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
+import type { IvolRasterCamera, IvolSurfaceMode, IvolYAxis, OptionQuote, OptionType } from "../src/index.ts"
 
 export const IVOL_EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19", "2026-09-18"] as const
 export const IVOL_STRIKES = [70, 80, 90, 95, 100, 105, 110, 120, 130] as const
 export const IVOL_Y_AXES: IvolYAxis[] = ["logMoneyness", "moneyness", "strike", "delta"]
 export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
 export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
+export const IVOL_RASTER_CAMERAS: IvolRasterCamera[] = ["balanced", "front", "steep"]
 export const IVOL_BASE_DOMAIN = { min: 0.18, max: 0.85 } as const
 
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {
@@ -67,8 +68,10 @@ export function formatIvolTitle(
   yAxis: IvolYAxis,
   side: OptionType | null,
   mode: IvolSurfaceMode,
+  camera: IvolRasterCamera = "balanced",
 ): string {
-  return `ivol surface · ${side ?? "all"} · y=${formatYAxis(yAxis)} · ${mode}`
+  const cameraTag = mode === "raster" ? ` · cam=${camera}` : ""
+  return `ivol surface · ${side ?? "all"} · y=${formatYAxis(yAxis)} · ${mode}${cameraTag}`
 }
 
 export function formatYAxis(yAxis: IvolYAxis): string {

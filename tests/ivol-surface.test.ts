@@ -148,4 +148,31 @@ describe("buildIvolSurface", () => {
     expect(coloured).toBeGreaterThan(100)
     expect(seen.size).toBeGreaterThan(8)
   })
+
+  test("raster camera presets change the projected pixel output", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const theme = {
+      palette: [
+        RGBA.fromValues(0, 0, 1, 1),
+        RGBA.fromValues(1, 0, 0, 1),
+      ],
+      bg: RGBA.fromValues(0, 0, 0, 1),
+    }
+    const balanced = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 60,
+      pixelHeight: 40,
+      min: 0.20,
+      max: 0.40,
+      camera: "balanced",
+    })
+    const front = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 60,
+      pixelHeight: 40,
+      min: 0.20,
+      max: 0.40,
+      camera: "front",
+    })
+
+    expect(Buffer.compare(Buffer.from(balanced), Buffer.from(front))).not.toBe(0)
+  })
 })

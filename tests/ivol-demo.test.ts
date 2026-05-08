@@ -34,6 +34,7 @@ describe("ivol demo helpers", () => {
 
   test("title reflects active controls", () => {
     expect(formatIvolTitle("logMoneyness", null, "heatmap")).toBe("ivol surface · all · y=ln(K/F) · heatmap")
+    expect(formatIvolTitle("moneyness", null, "raster", "front")).toBe("ivol surface · all · y=K/F · raster · cam=front")
     expect(formatIvolTitle("delta", "put", "isometric")).toBe("ivol surface · put · y=delta · isometric")
   })
 

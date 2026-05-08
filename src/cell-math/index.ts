@@ -23,5 +23,5 @@ export {
 export {
   buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
-  type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
+  type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
 } from "./ivol-surface.ts"

@@ -8,6 +8,7 @@ import {
   ivolSurfaceRasterPixels,
   ivolSurfaceIsoCells,
   type IvolReferencePrice,
+  type IvolRasterCamera,
   type IvolSurface as IvolSurfaceModel,
   type IvolSurfaceRasterOptions,
   type IvolXAxis,
@@ -60,6 +61,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   showLegend?: boolean
   showColorLegend?: boolean
   mode?: IvolSurfaceMode
+  rasterCamera?: IvolRasterCamera
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -82,6 +84,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private showLegend: boolean
   private showColorLegend: boolean
   private mode: IvolSurfaceMode
+  private rasterCamera: IvolRasterCamera
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -104,6 +107,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.showLegend = options.showLegend ?? true
     this.showColorLegend = options.showColorLegend ?? false
     this.mode = options.mode ?? "heatmap"
+    this.rasterCamera = options.rasterCamera ?? "balanced"
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -142,6 +146,13 @@ export class IvolSurfaceRenderable extends Renderable {
   setMode(mode: IvolSurfaceMode): void {
     this.mode = mode
     this.requestRender()
+  }
+
+  setRasterCamera(camera: IvolRasterCamera): void {
+    if (camera !== this.rasterCamera) {
+      this.rasterCamera = camera
+      this.requestRender()
+    }
   }
 
   setShowColorLegend(show: boolean): void {
@@ -299,6 +310,7 @@ export class IvolSurfaceRenderable extends Renderable {
       pixelHeight,
       sampleColumns: Math.max(72, rect.width * 3),
       sampleRows: Math.max(44, rect.height * 4),
+      camera: this.rasterCamera,
       ...(opts.min !== undefined ? { min: opts.min } : {}),
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }
