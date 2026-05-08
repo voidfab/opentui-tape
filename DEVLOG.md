@@ -16,16 +16,16 @@ hurdles, future ideas, things to keep in mind.
 1. tape-store polish: stale-lock recovery + index compaction
 2. Replay seek: stream book snapshots instead of full sidecar load
 3. Replay list polish: render image thumbnails in a picker
-4. Replay pack polish: optional move mode after successful copy
-5. OptionChain polish: side-specific legends and palettes
+4. OptionChain polish: side-specific legends and palettes
+5. Replay pack polish: custom output directory
 
 ## Recent (≤5)
 
+- CP55: Replay `--pack --move` removes old flat artefacts after copy
 - CP54: Option demo shows metric-specific domains and legends
 - CP53: Live price marker uses dark text on the coloured tag
 - CP52: Replay `--pack` requires `--force` before overwriting
 - CP51: Replay `--pack` packages flat recordings
-- CP50: OptionChain premium heat metrics
 
 ## Pinned tips (≤5)
 
@@ -34,6 +34,50 @@ hurdles, future ideas, things to keep in mind.
 - Visual snapshots are canonical for geometry; regenerate with `bun test -u` after intentional changes.
 - New rendering modes needing direct codepoints: set `CellOp.cp`, drawShapeCells bypasses the matcher.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
+
+---
+
+## 2026-05-07 · Checkpoint 55 — Pack move mode
+
+**Trigger**
+
+CP51/CP52 made old flat recordings safe to package, but users still had to
+manually clean up the loose JSONL, book, index, and manifest files after
+confirming the session folder. A deliberate move mode rounds out that path.
+
+**What landed**
+
+- `packageFlatRecordingSession()` accepts `move: true`.
+- `bun run demos/replay.ts --pack path --move` copies first, writes the
+  packaged manifest, then removes the old flat artefacts.
+- CLI output says `moved → ...` so the destructive path is visible.
+- Move mode respects the existing collision guard; use `--force --move` only
+  when replacing an existing packaged session is intended.
+
+**Hurdles / notes**
+
+- This is copy-then-unlink rather than filesystem rename. That keeps the
+  session manifest portable and lets each known sidecar land under canonical
+  packaged names.
+
+**Tests**
+
+- `tests/replay-files.test.ts` covers sidecar cleanup after a successful
+  move-mode package.
+
+**Verification**
+
+- Targeted: `bun run typecheck && env -u FORCE_COLOR bun test
+  tests/replay-files.test.ts` → typecheck clean; 15 pass, 0 fail,
+  34 expect() calls.
+- Smoke: `env -u FORCE_COLOR bun run demos/replay.ts --pack
+  /tmp/opentui-tape-cp55-move/tape-MOVE.jsonl --move` → exit 0,
+  flat tick removed, packaged `recording.jsonl` present.
+- Full suite: `bun run typecheck && env -u FORCE_COLOR bun test tests/` →
+  typecheck clean; 439 pass, 0 fail, 109 snapshots,
+  35 814 expect() calls.
+- Build: `bun run build` → build complete; 46 source files,
+  10 JS artefacts, 38 declaration files rewritten.
 
 ---
 

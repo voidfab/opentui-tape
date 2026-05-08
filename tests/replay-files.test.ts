@@ -262,6 +262,33 @@ describe("replay file targeting", () => {
     expect(readFileSync(overwritten.tickPath, "utf8")).toBe(tickLine)
   })
 
+  test("move mode removes flat artefacts after a successful package", () => {
+    const flatRoot = join(tmpRoot, "flat-pack-move")
+    mkdirSync(flatRoot, { recursive: true })
+    const tickPath = join(flatRoot, "tape-MOVE.jsonl")
+    const bookPath = bookPathForTickPath(tickPath)
+    const tsIndexPath = tsIndexPathForTickPath(tickPath)
+    const manifestPath = manifestPathForTickPath(tickPath)
+    writeFileSync(tickPath, "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n")
+    writeFileSync(bookPath, "{\"ts\":1,\"asks\":[],\"bids\":[]}\n")
+    writeFileSync(tsIndexPath, "{\"version\":1}\n")
+    writeRecordingManifest(manifestPath, {
+      createdAt: "2026-05-07T00:00:00.000Z",
+      tickPath,
+      bookPath,
+      tsIndexPath,
+    })
+
+    const packed = packageFlatRecordingSession(manifestPath, { move: true })
+    expect(existsSync(packed.tickPath)).toBe(true)
+    expect(existsSync(packed.bookPath!)).toBe(true)
+    expect(existsSync(packed.tsIndexPath!)).toBe(true)
+    expect(existsSync(tickPath)).toBe(false)
+    expect(existsSync(bookPath)).toBe(false)
+    expect(existsSync(tsIndexPath)).toBe(false)
+    expect(existsSync(manifestPath)).toBe(false)
+  })
+
   test("rejects directories without a recording manifest", () => {
     const sessionDir = join(tmpRoot, "not-a-recording")
     mkdirSync(sessionDir, { recursive: true })

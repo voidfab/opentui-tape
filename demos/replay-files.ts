@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, type Dirent } from "node:fs"
-import { basename, dirname, isAbsolute, join } from "node:path"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync, type Dirent } from "node:fs"
+import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import type { OrderBookSnapshot } from "../src/index.ts"
 
 export const RECORDING_MANIFEST_KIND = "opentui-tape-recording"
@@ -61,6 +61,7 @@ export interface PackagedRecordingSession {
 export interface PackageFlatRecordingOptions {
   readonly sessionDir?: string
   readonly overwrite?: boolean
+  readonly move?: boolean
 }
 
 export class ReplayInputError extends Error {
@@ -180,6 +181,14 @@ export function packageFlatRecordingSession(
     ...(oldManifest?.symbol !== undefined ? { symbol: oldManifest.symbol } : {}),
   })
 
+  if (options.move === true) {
+    unlinkIfDistinct(source.tickPath, paths.tickPath)
+    if (hasBook) unlinkIfDistinct(source.bookPath!, paths.bookPath)
+    if (hasIndex) unlinkIfDistinct(source.tsIndexPath!, paths.tsIndexPath)
+    if (hasPreview) unlinkIfDistinct(source.previewPath!, paths.previewPath)
+    if (source.manifestPath !== undefined) unlinkIfDistinct(source.manifestPath, paths.manifestPath)
+  }
+
   return {
     sessionDir: paths.sessionDir,
     manifestPath: paths.manifestPath,
@@ -188,6 +197,11 @@ export function packageFlatRecordingSession(
     ...(hasIndex ? { tsIndexPath: paths.tsIndexPath } : {}),
     ...(hasPreview ? { previewPath: paths.previewPath } : {}),
   }
+}
+
+function unlinkIfDistinct(sourcePath: string, packagedPath: string): void {
+  if (resolve(sourcePath) === resolve(packagedPath)) return
+  try { unlinkSync(sourcePath) } catch { /* ignore missing sidecars */ }
 }
 
 export function resolveReplayTarget(path: string): ReplayTarget {
