@@ -87,8 +87,8 @@ describe("Candle visual — box style", () => {
   })
 })
 
-describe("Candle visual — range style", () => {
-  test("range bars render as solid high-low bricks", async () => {
+describe("Candle visual — OHLC bar style", () => {
+  test("bar style renders open-left and close-right ticks", async () => {
     const bars: OHLC[] = [
       { ts: 0, open: 99.4, high: 100.3, low: 99.4, close: 100.3 },
       { ts: 1, open: 100.3, high: 100.3, low: 99.5, close: 99.5 },
@@ -100,7 +100,7 @@ describe("Candle visual — range style", () => {
         height: 8,
         bars,
         scale: { min: 99, max: 101 },
-        style: "range",
+        style: "bar",
       })
       root.add(c)
       return c

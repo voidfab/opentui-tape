@@ -37,7 +37,7 @@ const CP = {
   WICK_FULL:     0x2502, // │
   WICK_HALF_BOT: 0x2577, // ╷
   WICK_HALF_TOP: 0x2575, // ╵
-  RANGE_FULL:    0x2588, // █
+  OHLC_TICK:     0x2500, // ─
 }
 
 describe("candleCells — block style (default) does not emit cp", () => {
@@ -113,14 +113,15 @@ describe("candleCells — box style emits explicit codepoints", () => {
   })
 })
 
-describe("candleCells — range style emits solid high-low bricks", () => {
-  test("range style ignores wick/body joins and paints full block bricks", () => {
+describe("candleCells — OHLC bar style", () => {
+  test("bar style paints a vertical stem with open-left and close-right ticks", () => {
     const bar: OHLC = { ts: 0, open: 99.6, high: 100.6, low: 99.4, close: 100.2 }
-    const ops = collectWithCp(candleCells([bar], SCALE, RECT, THEME, { style: "range" }))
+    const ops = collectWithCp(candleCells([bar], SCALE, { ...RECT, width: 6 }, THEME, { style: "bar" }))
     expect(ops.length).toBeGreaterThan(1)
     expect(ops.every(op => op.cp !== undefined)).toBe(true)
-    expect(ops.map(op => op.cp)).toContain(CP.RANGE_FULL)
-    expect(ops.map(op => op.cp)).not.toContain(CP.WICK_FULL)
+    expect(ops.map(op => op.cp)).toContain(CP.WICK_FULL)
+    expect(ops.map(op => op.cp)).toContain(CP.OHLC_TICK)
     expect(ops.map(op => op.cp)).not.toContain(CP.BODY_FULL)
+    expect(new Set(ops.map(op => op.x)).size).toBeGreaterThanOrEqual(3)
   })
 })

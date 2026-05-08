@@ -61,12 +61,10 @@ const CP_WICK_OVER_BODY  = 0x257d // ╽  wick top, body bottom
 const CP_WICK_FULL       = 0x2502 // │
 const CP_WICK_HALF_BOT   = 0x2577 // ╷
 const CP_WICK_HALF_TOP   = 0x2575 // ╵
-const CP_RANGE_FULL      = 0x2588 // █
-const CP_RANGE_HALF_TOP  = 0x2580 // ▀
-const CP_RANGE_HALF_BOT  = 0x2584 // ▄
+const CP_OHLC_TICK       = 0x2500 // ─
 
 /** Visual style for `candleCells`. Default is `"block"`. */
-export type CandleStyle = "block" | "box" | "range"
+export type CandleStyle = "block" | "box" | "bar" | "range"
 
 export interface CandleCellsOptions {
   style?: CandleStyle
@@ -103,7 +101,7 @@ export function* candleCells(
     throw new InvalidRectError(`rect dims must be positive, got ${rect.width}x${rect.height}`)
 
   const isBox = options.style === "box"
-  const isRange = options.style === "range"
+  const isBar = options.style === "bar" || options.style === "range"
 
   const scratch: CellOp = {
     x: 0, y: 0,
@@ -113,7 +111,10 @@ export function* candleCells(
   }
 
   // Right-anchor: most recent bar at the rightmost column, older bars scroll left.
-  const visible = Math.min(bars.length, rect.width)
+  // OHLC bar-chart style needs three cells per bar: open tick, high-low stem,
+  // close tick.
+  const barWidth = isBar ? 3 : 1
+  const visible = Math.min(bars.length, Math.floor(rect.width / barWidth))
   const startBar = bars.length - visible
   const wickFg = theme.wick ?? theme.bull
 
@@ -122,7 +123,7 @@ export function* candleCells(
     if (bar === undefined) continue
     if (!isFiniteBar(bar)) continue
 
-    const colX = rect.x + (rect.width - visible) + i
+    const colX = rect.x + (rect.width - visible * barWidth) + i * barWidth
     const fg = candleColor(bar, theme)
 
     // Actual body edges in cell-row coordinates. The body's TOP-row is
@@ -134,27 +135,8 @@ export function* candleCells(
     const yBodyTR = priceToRow(bodyBotPrice, scale, rect.height) // body top row
     const yBodyBR = priceToRow(bodyTopPrice, scale, rect.height) // body bot row
 
-    if (isRange) {
-      for (let row = 0; row < rect.height; row++) {
-        const overlap = clipFraction(yHigh, yLow, row, row + 1)
-        if (overlap === null) continue
-        const coverage = overlap[1] - overlap[0]
-        if (coverage < MIN_WICK_COVERAGE) continue
-        const mid = ((overlap[0] - row) + (overlap[1] - row)) / 2
-        scratch.sv = coverage >= FULL_BLOCK_COVERAGE
-          ? ([...FULL_BLOCK_SV] as ShapeVector)
-          : mid < 0.5
-            ? ([...UPPER_HALF_SV] as ShapeVector)
-            : ([...LOWER_HALF_SV] as ShapeVector)
-        scratch.cp = coverage >= FULL_BLOCK_COVERAGE
-          ? CP_RANGE_FULL
-          : mid < 0.5 ? CP_RANGE_HALF_TOP : CP_RANGE_HALF_BOT
-        scratch.x = colX
-        scratch.y = rect.y + row
-        scratch.fg = fg
-        scratch.bg = theme.bg
-        yield scratch
-      }
+    if (isBar) {
+      yield* ohlcBarCells(bar, scale, rect, theme, colX, scratch)
       continue
     }
 
@@ -293,6 +275,56 @@ function clipFraction(
   const hi = Math.min(fillBot, cellBot)
   if (hi <= lo) return null
   return [lo, hi]
+}
+
+function* ohlcBarCells(
+  bar: OHLC,
+  scale: Scale,
+  rect: Rect,
+  theme: CandleTheme,
+  colX: number,
+  scratch: CellOp,
+): Generator<CellOp, void, undefined> {
+  const fg = candleColor(bar, theme)
+  const stemX = colX + 1
+  const rightTickX = colX + 2
+  const highRow = clampRow(Math.floor(priceToRow(bar.high, scale, rect.height)), rect.height)
+  const lowRow = clampRow(Math.floor(priceToRow(bar.low, scale, rect.height)), rect.height)
+  const openRow = clampRow(Math.floor(priceToRow(bar.open, scale, rect.height)), rect.height)
+  const closeRow = clampRow(Math.floor(priceToRow(bar.close, scale, rect.height)), rect.height)
+
+  for (let row = highRow; row <= lowRow; row++) {
+    delete scratch.cp
+    scratch.cp = CP_WICK_FULL
+    scratch.sv = [...WICK_SV] as ShapeVector
+    scratch.x = stemX
+    scratch.y = rect.y + row
+    scratch.fg = fg
+    scratch.bg = theme.bg
+    yield scratch
+  }
+
+  delete scratch.cp
+  scratch.cp = CP_OHLC_TICK
+  scratch.sv = [...THIN_BODY_SV] as ShapeVector
+  scratch.x = colX
+  scratch.y = rect.y + openRow
+  scratch.fg = fg
+  scratch.bg = theme.bg
+  yield scratch
+
+  delete scratch.cp
+  scratch.cp = CP_OHLC_TICK
+  scratch.sv = [...THIN_BODY_SV] as ShapeVector
+  scratch.x = rightTickX
+  scratch.y = rect.y + closeRow
+  scratch.fg = fg
+  scratch.bg = theme.bg
+  yield scratch
+}
+
+function clampRow(row: number, height: number): number {
+  return Math.min(height - 1, Math.max(0, row))
 }
 
 function candleColor(bar: OHLC, theme: CandleTheme): RGBA {

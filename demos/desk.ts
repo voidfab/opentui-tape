@@ -265,7 +265,7 @@ function syncDerivedBars(lastPrice: number | null): void {
 }
 
 function syncCandleVisualStyle(): void {
-  candle.setStyle(DEMO_CANDLE_BAR_MODES[barModeIdx] === "range" ? "range" : candleStyle)
+  candle.setStyle(DEMO_CANDLE_BAR_MODES[barModeIdx] === "range" ? "bar" : candleStyle)
 }
 
 function rebuildDisplayedBars(lastPrice: number | null): void {

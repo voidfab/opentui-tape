@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
-- CP89: Range mode renders as solid high-low bricks
+- CP90: Range mode now displays as OHLC open/stem/close bars
+- CP89: Range brick style was superseded by CP90 OHLC bars
 - CP88: Hidden line overlay no longer blanks candle/range/HA modes
 - CP87: Line mode is a braille line layer, not doji dash candles
 - CP86: IV surface adds OpenTUI supersampled raster renderer
-- CP85: Desk/replay demos can switch time, HA, line, range bars
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,47 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 90 — OHLC bar-style range display
+
+**Trigger**
+
+The CP89 range bricks were visually distinct, but the user showed traditional
+OHLC bar-chart references: high-low stem, open tick to the left, close tick to
+the right. Range aggregation should read like that when selected in the demo.
+
+**What landed**
+
+- Added `style: "bar"` to `CandleStyle`; `style: "range"` remains accepted as
+  a compatibility alias for the same OHLC bar rendering path.
+- OHLC bar style now uses three cells per bar: left open tick, center high-low
+  stem, right close tick.
+- `desk.ts` and `replay.ts` force the candle pane to `style: "bar"` while range
+  aggregation is active, while preserving the user's block/box candle
+  preference for time and Heikin-Ashi modes.
+
+**Hurdles / notes**
+
+- The clearer geometry costs horizontal density because every bar consumes
+  three cells. That is the right tradeoff for the references; ultra-dense range
+  views can come later as a separate compact style.
+- CP89 remains useful as a record of the wrong turn: bricks were legible as
+  ranges, but did not match expected market-chart grammar.
+
+**Tests**
+
+- Updated `candleCells` unit coverage to assert explicit OHLC tick/stem
+  codepoints and three-column output.
+- Updated the Candle visual snapshot to pin left/stem/right OHLC geometry.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `env -u FORCE_COLOR bun test tests/candle-cells-box.test.ts
+  tests/visual/candle-box.visual.test.ts` → 12 pass, 0 fail, 5 snapshots,
+  40 expect() calls.
+- Smoke: `timeout 2 bun run demos/desk.ts` reached timeout with empty
+  `TAPE_ERROR_LOG` and stderr.
 
 ## 2026-05-08 · Checkpoint 89 — Range bar visual style
 
