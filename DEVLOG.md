@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: tune camera defaults for terminal-cell modes
-2. IV visual polish: mesh/contour overlay experiments
-3. Options polish: split-pane visual baseline; keyboard picker UX
-4. Replay UX: keyboard-navigable picker list
+1. IV raster snapshots: baseline every cell encoder
+2. IV visual polish: tune native raster density/camera fit
+3. IV visual polish: mesh/contour overlay experiments
+4. Options polish: split-pane visual baseline; keyboard picker UX
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP120: IV demo defaults to strike + raster/native
 - CP119: IV demo can select raster cell encoder modes
-- CP117: Added ctx-style RGBA-to-terminal-cell encoder
 - CP118: IV raster renderable uses terminal-cell encoder by default
+- CP117: Added ctx-style RGBA-to-terminal-cell encoder
 - CP116: Documented ctx.graphics IV surface adoption plan
-- CP115: Options demo accepts startup metric/theme/selection presets
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 120 — IV strike/native defaults
+
+**Trigger**
+
+Interactive review showed `y=strike` plus `raster/native` is currently the only
+IV surface path that reads close to the intended 3D surface. The demo should
+start there instead of making reviewers cycle into the least-bad view manually.
+
+**What landed**
+
+- `d:ivol` now starts on `strike` as the y-axis.
+- Raster cell mode ordering now starts with `native`.
+- `IvolSurfaceChart` defaults raster surfaces to the native supersampled path.
+- Demo visual fixtures explicitly use `raster/native` so screenshots and
+  snapshots represent the preferred review baseline.
+- Existing quarter-cell raster visual coverage remains pinned by passing
+  `rasterCellMode: "quarter"` explicitly.
+
+**Tests**
+
+- Refreshed IV demo visual snapshots for the new default axis/cell mode.
+- Preserved focused quarter-glyph snapshot coverage in the renderable visual
+  suite.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-demo.test.ts tests/visual/ivol-demo.visual.test.ts
+  tests/visual/ivol-surface.visual.test.ts -u` → 20 pass, 0 fail,
+  8 snapshots, 52 expect() calls.
 
 ## 2026-05-08 · Checkpoint 119 — IV raster cell controls
 

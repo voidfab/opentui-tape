@@ -16,11 +16,11 @@ export const IVOL_STRIKES = [
   100,
   105, 110, 115, 120, 125, 130, 140, 150,
 ] as const
-export const IVOL_Y_AXES: IvolYAxis[] = ["logMoneyness", "moneyness", "strike", "delta"]
+export const IVOL_Y_AXES: IvolYAxis[] = ["strike", "logMoneyness", "moneyness", "delta"]
 export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
 export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
 export const IVOL_RASTER_CAMERAS: IvolRasterCamera[] = ["balanced", "front", "steep"]
-export const IVOL_RASTER_CELL_MODES: IvolRasterCellMode[] = ["quarter", "sextant", "braille", "block", "native"]
+export const IVOL_RASTER_CELL_MODES: IvolRasterCellMode[] = ["native", "quarter", "sextant", "braille", "block"]
 export const IVOL_BASE_DOMAIN = { min: 0.18, max: 0.85 } as const
 
 export interface IvolDemoArgs {
@@ -150,7 +150,7 @@ export function formatIvolTitle(
   side: OptionType | null,
   mode: IvolSurfaceMode,
   camera: IvolRasterCamera = "balanced",
-  rasterCellMode: IvolRasterCellMode = "quarter",
+  rasterCellMode: IvolRasterCellMode = "native",
 ): string {
   const cameraTag = mode === "raster" ? ` · cam=${camera} · cell=${rasterCellMode}` : ""
   return `ivol surface · ${side ?? "all"} · y=${formatYAxis(yAxis)} · ${mode}${cameraTag}`

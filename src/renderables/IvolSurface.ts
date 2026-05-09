@@ -116,7 +116,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.showColorLegend = options.showColorLegend ?? false
     this.mode = options.mode ?? "heatmap"
     this.rasterCamera = options.rasterCamera ?? "balanced"
-    this.rasterCellMode = options.rasterCellMode ?? "quarter"
+    this.rasterCellMode = options.rasterCellMode ?? "native"
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 

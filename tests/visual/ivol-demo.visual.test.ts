@@ -128,14 +128,14 @@ function defaultIvolSurfaceOptions(): { title: string, subtitle: string, surface
   const sensitivity = 1
   const domain = sensitivityDomain(sensitivity)
   return {
-    title: `${formatIvolTitle("logMoneyness", null, "raster", "balanced")} · vol · sens ${sensitivity.toFixed(2)}x`,
+    title: `${formatIvolTitle("strike", null, "raster", "balanced", "native")} · vol · sens ${sensitivity.toFixed(2)}x`,
     subtitle: "synthetic DEMO product · forward-adjusted moneyness · IV encoded by colour and glyph",
     surface: {
       width: "100%",
       flexGrow: 1,
       quotes: syntheticIvolQuotes(100),
       referencePrice: forwardByExpiry(100),
-      yAxis: "logMoneyness",
+      yAxis: "strike",
       yOrder: "ascending",
       yLabelWidth: 8,
       min: domain.min,
@@ -143,6 +143,7 @@ function defaultIvolSurfaceOptions(): { title: string, subtitle: string, surface
       showColorLegend: true,
       mode: "raster",
       rasterCamera: "balanced",
+      rasterCellMode: "native",
       theme: { palette: ivSurfaceGradient(160) },
     },
   }
@@ -152,7 +153,7 @@ function fixtureIvolSurfaceOptions(): { title: string, subtitle: string, surface
   const sensitivity = 1
   const domain = sensitivityDomain(sensitivity)
   return {
-    title: `${formatIvolTitle("moneyness", null, "raster", "balanced")} · vol · sens ${sensitivity.toFixed(2)}x`,
+    title: `${formatIvolTitle("moneyness", null, "raster", "balanced", "native")} · vol · sens ${sensitivity.toFixed(2)}x`,
     subtitle: "ivol-demo-spx.jsonl product · spot 5200.00 · forward-adjusted moneyness · IV encoded by colour and glyph",
     surface: {
       width: "100%",
@@ -167,6 +168,7 @@ function fixtureIvolSurfaceOptions(): { title: string, subtitle: string, surface
       showColorLegend: true,
       mode: "raster",
       rasterCamera: "balanced",
+      rasterCellMode: "native",
       theme: { palette: ivSurfaceGradient(160) },
     },
   }

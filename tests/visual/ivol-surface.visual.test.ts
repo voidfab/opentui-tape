@@ -107,6 +107,7 @@ describe("IvolSurface visual", () => {
         yAxis: "moneyness",
         yOrder: "ascending",
         mode: "raster",
+        rasterCellMode: "quarter",
         min: 0.20,
         max: 0.70,
       })
