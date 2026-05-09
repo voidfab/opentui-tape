@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. IV visual polish: viewport-fit projection needs a safer design
-2. Options polish: keyboard picker UX
-3. Replay UX: keyboard-navigable picker list
-4. Demo timeframe control: rebuild candles when interval changes
-5. IV visual polish: contour colour/alpha tuning
+2. Replay UX: keyboard-navigable picker list
+3. Demo timeframe control: rebuild candles when interval changes
+4. IV visual polish: contour colour/alpha tuning
+5. Phase break: Deribit adapter architecture
 
 ## Recent (≤5)
 
+- CP141: Options picker marker and wrapping navigation
 - CP140: Options split-pane demo has visual baseline
 - CP139: IV contour density is configurable
 - CP138: IV camera manifest has native review checklist
 - CP137: IV steep camera preset is usable again
-- CP136: IV front camera preset is usable again
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 141 — Options picker UX
+
+**Trigger**
+
+The options demo accepted keyboard movement, but the selected contract was not
+visibly marked in the live grid. Navigation also clamped at the edges, which
+felt worse than cycling through a compact option grid.
+
+**What landed**
+
+- Enabled `showSelection` in the options demo.
+- Added wrapping selection movement for expiry and strike hotkeys.
+- Help text now shows current expiry/strike index counts.
+- Added focused unit coverage for selection wrapping.
+
+**Verification**
+
+- `bun test tests/options-selection.test.ts tests/visual/options-demo.visual.test.ts
+  tests/options-metrics.test.ts` → 14 pass, 0 fail, 1 snapshot,
+  47 expect() calls.
+- `env -u FORCE_COLOR timeout 2 bun run d:options --metric=openInterest
+  --theme=side --sens=2 --expiry=2026-03-20 --strike=95` → timed out as
+  expected for live demo; stderr only contained Bun's command banner.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 140 — Options split-pane visual baseline
 

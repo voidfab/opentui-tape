@@ -21,6 +21,7 @@ import { captureFrame, OptionChain, renderFrameToPng } from "../src/index.ts"
 import type { OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 import { OptionColorLegendRenderable } from "./options-color-legend.ts"
+import { moveOptionSelectionIndex } from "./options-selection.ts"
 import {
   OPTION_HEATMAP_SENSITIVITIES,
   OPTION_HEATMAP_THEMES,
@@ -143,7 +144,7 @@ const commonChainOptions = {
   max: 1,
   strikeLabelWidth: 5,
   selection: { expiry: EXPIRIES[1]!, strike: STRIKES[4]! },
-  showSelection: false,
+  showSelection: true,
   theme: {
     bg: RGBA.fromValues(0, 0, 0, 1),
     header: RGBA.fromValues(0.66, 0.70, 0.78, 1),
@@ -230,7 +231,7 @@ function refresh(): void {
   colorLegend.setLegend(metric, domain, heatmapTheme)
   title.content =
     `options · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
-  help.content = `q quit · m metric · v theme · [] sensitivity · h/l expiry · k/j strike · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
+  help.content = `q quit · m metric · v theme · [] sensitivity · h/l expiry ${expiryIdx + 1}/${EXPIRIES.length} · k/j strike ${strikeIdx + 1}/${STRIKES.length} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
@@ -293,19 +294,19 @@ renderer.keyInput.on("keypress", (event) => {
       refresh()
       return
     case "h":
-      expiryIdx = Math.max(0, expiryIdx - 1)
+      expiryIdx = moveOptionSelectionIndex(expiryIdx, -1, EXPIRIES.length)
       refresh()
       return
     case "l":
-      expiryIdx = Math.min(EXPIRIES.length - 1, expiryIdx + 1)
+      expiryIdx = moveOptionSelectionIndex(expiryIdx, 1, EXPIRIES.length)
       refresh()
       return
     case "k":
-      strikeIdx = Math.max(0, strikeIdx - 1)
+      strikeIdx = moveOptionSelectionIndex(strikeIdx, -1, STRIKES.length)
       refresh()
       return
     case "j":
-      strikeIdx = Math.min(STRIKES.length - 1, strikeIdx + 1)
+      strikeIdx = moveOptionSelectionIndex(strikeIdx, 1, STRIKES.length)
       refresh()
       return
     case "s":
