@@ -54,6 +54,7 @@ export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
   readonly pixelWidth: number
   readonly pixelHeight: number
   readonly camera?: IvolRasterCamera
+  readonly mesh?: boolean
 }
 
 export type IvolRasterCamera = "balanced" | "front" | "steep"
@@ -204,12 +205,14 @@ export function ivolSurfaceRasterPixels(
   const palette = theme.palette.length > 0 ? theme.palette : [theme.bg]
   const sampleColumns = Math.max(surface.columns, Math.floor(opts.sampleColumns ?? Math.max(48, width * 0.9)))
   const sampleRows = Math.max(surface.rows, Math.floor(opts.sampleRows ?? Math.max(28, height * 0.75)))
+  const mesh = opts.mesh ?? true
   const zBuffer = new Float32Array(width * height)
   zBuffer.fill(-Infinity)
 
   drawRasterFrame(pixels, width, height, theme, opts.camera ?? "balanced")
 
   let prevRow: RasterPoint[] = []
+  const meshRows: RasterPoint[][] = []
   for (let row = 0; row < sampleRows; row++) {
     const ny = sampleRows <= 1 ? 0.5 : row / (sampleRows - 1)
     const currentRow: RasterPoint[] = []
@@ -239,12 +242,13 @@ export function ivolSurfaceRasterPixels(
       }
 
       splatPixel(pixels, zBuffer, width, height, point.x, point.y, point.depth, point.color, 1)
-      if (prev !== null) drawRasterLine(pixels, zBuffer, width, height, prev, point, 0.62)
-      if (above !== undefined && above.valid) drawRasterLine(pixels, zBuffer, width, height, above, point, 0.36)
       prev = point
     }
+    if (mesh) meshRows.push(currentRow)
     prevRow = currentRow
   }
+
+  if (mesh) drawRasterMesh(pixels, zBuffer, width, height, meshRows)
 
   return pixels
 }
@@ -448,6 +452,32 @@ function drawRasterLine(
     const color = mixColor(a.color, b.color, t, alpha)
     splatPixel(pixels, zBuffer, width, height, x, y, depth, color, 0)
   }
+}
+
+function drawRasterMesh(
+  pixels: Uint8Array,
+  zBuffer: Float32Array,
+  width: number,
+  height: number,
+  rows: ReadonlyArray<ReadonlyArray<RasterPoint>>,
+): void {
+  for (let y = 0; y < rows.length; y++) {
+    const row = rows[y]!
+    const prevRow = y > 0 ? rows[y - 1] : undefined
+    for (let x = 0; x < row.length; x++) {
+      const point = row[x]
+      if (point === undefined || !point.valid) continue
+      const lifted = liftRasterPoint(point)
+      const left = x > 0 ? row[x - 1] : undefined
+      if (left !== undefined && left.valid) drawRasterLine(pixels, zBuffer, width, height, liftRasterPoint(left), lifted, 0.44)
+      const above = prevRow?.[x]
+      if (above !== undefined && above.valid) drawRasterLine(pixels, zBuffer, width, height, liftRasterPoint(above), lifted, 0.24)
+    }
+  }
+}
+
+function liftRasterPoint(point: RasterPoint): RasterPoint {
+  return { ...point, depth: point.depth + 0.04 }
 }
 
 function fillRasterTriangle(

@@ -12,6 +12,7 @@
  *   [ / ]   lower / raise heatmap sensitivity
  *   l       toggle color legend layer
  *   a       toggle raster axis labels
+ *   m       toggle raster mesh overlay
  *   s       save current frame as PNG into screenshots/
  *
  * Data:
@@ -102,6 +103,7 @@ const surface = new IvolSurfaceChart(root.ctx, {
   max: IVOL_BASE_DOMAIN.max,
   showColorLegend: true,
   showRasterLabels: false,
+  rasterMesh: false,
   mode: "raster",
   rasterCamera: "balanced",
   rasterCellMode: "native",
@@ -126,6 +128,7 @@ let themeIdx = 0
 let sensitivityIdx = 0
 let showColorLegend = true
 let showRasterLabels = false
+let showRasterMesh = false
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
@@ -155,8 +158,9 @@ function refresh(): void {
   surface.setDomain(domain.min, domain.max)
   surface.setShowColorLegend(showColorLegend)
   surface.setShowRasterLabels(showRasterLabels)
+  surface.setRasterMesh(showRasterMesh)
   title.content = `${formatIvolTitle(yAxis, side, mode, camera, rasterCellMode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
+  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 refresh()
@@ -205,6 +209,10 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "a":
       showRasterLabels = !showRasterLabels
+      refresh()
+      return
+    case "m":
+      showRasterMesh = !showRasterMesh
       refresh()
       return
     case "s":

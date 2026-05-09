@@ -119,7 +119,7 @@ function attachIvolDemo(
   root.add(new TextRenderable(ctx, {
     width: "100%",
     height: 1,
-    content: "q quit · v view · c camera · y y-axis · o side · t theme · [/] sensitivity · l legend on · a axes off · s shot",
+    content: "q quit · v view · c camera · y y-axis · o side · t theme · [/] sensitivity · l legend on · a axes off · m mesh off · s shot",
     fg: RGBA.fromValues(0.50, 0.50, 0.50, 1),
   }))
   return surface
@@ -143,6 +143,7 @@ function defaultIvolSurfaceOptions(): { title: string, subtitle: string, surface
       max: domain.max,
       showColorLegend: true,
       showRasterLabels: false,
+      rasterMesh: false,
       mode: "raster",
       rasterCamera: "balanced",
       rasterCellMode: "native",
@@ -169,6 +170,7 @@ function fixtureIvolSurfaceOptions(): { title: string, subtitle: string, surface
       max: domain.max,
       showColorLegend: true,
       showRasterLabels: false,
+      rasterMesh: false,
       mode: "raster",
       rasterCamera: "balanced",
       rasterCellMode: "native",

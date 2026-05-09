@@ -70,6 +70,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   mode?: IvolSurfaceMode
   rasterCamera?: IvolRasterCamera
   rasterCellMode?: IvolRasterCellMode
+  rasterMesh?: boolean
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -95,6 +96,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private mode: IvolSurfaceMode
   private rasterCamera: IvolRasterCamera
   private rasterCellMode: IvolRasterCellMode
+  private rasterMesh: boolean
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -120,6 +122,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.mode = options.mode ?? "heatmap"
     this.rasterCamera = options.rasterCamera ?? "balanced"
     this.rasterCellMode = options.rasterCellMode ?? "native"
+    this.rasterMesh = options.rasterMesh ?? true
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -170,6 +173,13 @@ export class IvolSurfaceRenderable extends Renderable {
   setRasterCellMode(mode: IvolRasterCellMode): void {
     if (mode !== this.rasterCellMode) {
       this.rasterCellMode = mode
+      this.requestRender()
+    }
+  }
+
+  setRasterMesh(show: boolean): void {
+    if (show !== this.rasterMesh) {
+      this.rasterMesh = show
       this.requestRender()
     }
   }
@@ -342,6 +352,7 @@ export class IvolSurfaceRenderable extends Renderable {
       sampleColumns: isNativeRaster ? Math.max(120, pixelWidth) : Math.max(72, rect.width * 3),
       sampleRows: isNativeRaster ? Math.max(72, pixelHeight) : Math.max(44, rect.height * 4),
       camera: this.rasterCamera,
+      mesh: this.rasterMesh,
       ...(opts.min !== undefined ? { min: opts.min } : {}),
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }

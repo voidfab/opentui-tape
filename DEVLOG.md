@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: mesh/contour overlay experiments
+1. IV visual polish: contour overlay experiments
 2. IV visual polish: viewport-fit projection needs a safer design
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP126: IV raster mesh overlay can be toggled
 - CP125: IV raster axis labels can be hidden
 - CP124: Recentered IV raster camera presets
 - CP123: Added IV raster PNG review snapshot script
 - CP122: Increased native IV raster supersample density
-- CP121: Snapshot all IV raster cell encoders
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 126 — IV raster mesh toggle
+
+**Trigger**
+
+Once labels were removed from review PNGs, the next visible issue was the
+always-on sample-line mesh. It adds useful structure in some modes, but in
+native review output it reads as noisy vertical striping.
+
+**What landed**
+
+- Added `mesh` to `ivolSurfaceRasterPixels()` options.
+- Added `rasterMesh` and `setRasterMesh()` to `IvolSurfaceChart`.
+- `d:ivol` now has an `m` hotkey for mesh on/off.
+- `d:ivol` and `bun run snap:ivol` default mesh off for smoother review PNGs.
+- Component defaults remain mesh-on for backwards-compatible direct usage.
+
+**Tests**
+
+- Added unit coverage that mesh-on and mesh-off raster pixels differ while
+  mesh-off still draws a non-background surface.
+- Refreshed IV demo visual snapshots.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-surface.test.ts tests/visual/ivol-demo.visual.test.ts
+  tests/visual/ivol-surface.visual.test.ts -u` → 26 pass, 0 fail,
+  13 snapshots, 174 expect() calls.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-ivol-review bun run snap:ivol`
+  → wrote five review PNGs.
+- Opened `/tmp/opentui-tape-ivol-review/ivol-raster-native.png`; default
+  review output is now smooth mesh-off, while mesh-on is still available.
 
 ## 2026-05-08 · Checkpoint 125 — IV raster label control
 
