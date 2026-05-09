@@ -40,6 +40,7 @@ export interface IvolDemoArgs {
   readonly rasterLabels: boolean | null
   readonly rasterMesh: boolean | null
   readonly rasterContours: boolean | null
+  readonly rasterContourLevels: number | null
 }
 
 export interface IvolScreenshotManifest {
@@ -60,6 +61,7 @@ export interface IvolScreenshotManifest {
   readonly rasterLabels: boolean
   readonly rasterMesh: boolean
   readonly rasterContours: boolean
+  readonly rasterContourLevels: number
 }
 
 export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
@@ -76,6 +78,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
   let rasterLabels: boolean | null = null
   let rasterMesh: boolean | null = null
   let rasterContours: boolean | null = null
+  let rasterContourLevels: number | null = null
   for (const arg of argv) {
     if (arg.startsWith("--quotes=")) {
       quotesPath = arg.slice("--quotes=".length)
@@ -118,11 +121,16 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       rasterContours = true
     } else if (arg === "--no-raster-contours") {
       rasterContours = false
+    } else if (arg.startsWith("--raster-contour-levels=")) {
+      const raw = arg.slice("--raster-contour-levels=".length)
+      const parsed = Number(raw)
+      if (!Number.isFinite(parsed) || parsed < 2) throw new Error(`invalid --raster-contour-levels=${raw}`)
+      rasterContourLevels = Math.floor(parsed)
     } else if (!arg.startsWith("--") && quotesPath === null) {
       quotesPath = arg
     }
   }
-  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh, rasterContours }
+  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh, rasterContours, rasterContourLevels }
 }
 
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {

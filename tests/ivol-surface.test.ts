@@ -260,6 +260,38 @@ describe("buildIvolSurface", () => {
     expect(Buffer.compare(Buffer.from(base), Buffer.from(contoured))).not.toBe(0)
     expect(countNonBackground(contoured)).toBeGreaterThan(100)
   })
+
+  test("raster contour level count changes overlay density", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const theme = {
+      palette: [
+        RGBA.fromValues(0, 0, 1, 1),
+        RGBA.fromValues(0, 1, 1, 1),
+        RGBA.fromValues(1, 0, 0, 1),
+      ],
+      bg: RGBA.fromValues(0, 0, 0, 1),
+    }
+    const sparse = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      contours: true,
+      contourLevels: 3,
+    })
+    const dense = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      contours: true,
+      contourLevels: 9,
+    })
+
+    expect(Buffer.compare(Buffer.from(sparse), Buffer.from(dense))).not.toBe(0)
+  })
 })
 
 function countNonBackground(pixels: Uint8Array): number {

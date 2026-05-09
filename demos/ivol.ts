@@ -107,6 +107,7 @@ const surface = new IvolSurfaceChart(root.ctx, {
   showRasterLabels: false,
   rasterMesh: false,
   rasterContours: false,
+  rasterContourLevels: 5,
   mode: "raster",
   rasterCamera: "balanced",
   rasterCellMode: "native",
@@ -133,6 +134,7 @@ let showColorLegend = true
 let showRasterLabels = false
 let showRasterMesh = false
 let showRasterContours = false
+let rasterContourLevels = 5
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
@@ -149,6 +151,7 @@ if (args.colorLegend !== null) showColorLegend = args.colorLegend
 if (args.rasterLabels !== null) showRasterLabels = args.rasterLabels
 if (args.rasterMesh !== null) showRasterMesh = args.rasterMesh
 if (args.rasterContours !== null) showRasterContours = args.rasterContours
+if (args.rasterContourLevels !== null) rasterContourLevels = args.rasterContourLevels
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -170,8 +173,9 @@ function refresh(): void {
   surface.setShowRasterLabels(showRasterLabels)
   surface.setRasterMesh(showRasterMesh)
   surface.setRasterContours(showRasterContours)
+  surface.setRasterContourLevels(rasterContourLevels)
   title.content = `${formatIvolTitle(yAxis, side, mode, camera, rasterCellMode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · k contours ${showRasterContours ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
+  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · k contours ${showRasterContours ? "on" : "off"}:${rasterContourLevels} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 refresh()
@@ -269,6 +273,7 @@ function saveScreenshot(): void {
     rasterLabels: showRasterLabels,
     rasterMesh: showRasterMesh,
     rasterContours: showRasterContours,
+    rasterContourLevels,
   }), null, 2)}\n`)
   lastScreenshot = filename
 }

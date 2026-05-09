@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. IV visual polish: viewport-fit projection needs a safer design
-2. IV visual polish: contour overlay styling / density tuning
-3. Options polish: split-pane visual baseline; keyboard picker UX
-4. Replay UX: keyboard-navigable picker list
-5. Demo timeframe control: rebuild candles when interval changes
+2. Options polish: split-pane visual baseline; keyboard picker UX
+3. Replay UX: keyboard-navigable picker list
+4. Demo timeframe control: rebuild candles when interval changes
+5. IV visual polish: contour colour/alpha tuning
 
 ## Recent (≤5)
 
+- CP139: IV contour density is configurable
 - CP138: IV camera manifest has native review checklist
 - CP137: IV steep camera preset is usable again
 - CP136: IV front camera preset is usable again
 - CP135: Ad hoc IV camera-angle screenshot workflow
-- CP134: IV review script can emit all camera presets
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 139 — IV contour density controls
+
+**Trigger**
+
+The contour overlay was useful but too rigid: density was hard-coded, so visual
+review could only choose all-or-nothing contours.
+
+**What landed**
+
+- Added `contourLevels` to `ivolSurfaceRasterPixels()`.
+- Added `rasterContourLevels` and `setRasterContourLevels()` to
+  `IvolSurfaceChart`.
+- Added `--raster-contour-levels=<n>` to `d:ivol`.
+- Added `TAPE_IVOL_RASTER_CONTOUR_LEVELS=<n>` to `bun run snap:ivol`.
+- Screenshot/review manifests now record contour level count.
+
+**Notes**
+
+- The quick visual pass at 3 contour levels is much less busy than the original
+  5-line default. Colour/alpha tuning remains a separate polish item.
+
+**Verification**
+
+- `bun test tests/ivol-surface.test.ts tests/ivol-demo.test.ts` → 23 pass,
+  0 fail, 178 expect() calls.
+- `bun run typecheck` → clean.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp139
+  TAPE_IVOL_RASTER_CONTOURS=true TAPE_IVOL_RASTER_CONTOUR_LEVELS=3
+  TAPE_IVOL_RASTER_MESH=false bun run snap:ivol` → wrote five PNGs plus
+  manifest.
+- Opened `/tmp/opentui-tape-cp139/ivol-raster-native.png`; lower contour
+  density is visibly less noisy.
 
 ## 2026-05-08 · Checkpoint 138 — IV camera review checklist
 

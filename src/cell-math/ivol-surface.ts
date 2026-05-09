@@ -56,6 +56,7 @@ export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
   readonly camera?: IvolRasterCamera
   readonly mesh?: boolean
   readonly contours?: boolean
+  readonly contourLevels?: number
 }
 
 export type IvolRasterCamera = "balanced" | "front" | "steep"
@@ -208,6 +209,7 @@ export function ivolSurfaceRasterPixels(
   const sampleRows = Math.max(surface.rows, Math.floor(opts.sampleRows ?? Math.max(28, height * 0.75)))
   const mesh = opts.mesh ?? true
   const contours = opts.contours ?? false
+  const contourLevels = clampInt(opts.contourLevels ?? 5, 2, 16)
   const zBuffer = new Float32Array(width * height)
   zBuffer.fill(-Infinity)
 
@@ -251,7 +253,7 @@ export function ivolSurfaceRasterPixels(
     prevRow = currentRow
   }
 
-  if (contours) drawRasterContours(pixels, zBuffer, width, height, meshRows)
+  if (contours) drawRasterContours(pixels, zBuffer, width, height, meshRows, contourLevels)
   if (mesh) drawRasterMesh(pixels, zBuffer, width, height, meshRows)
 
   return pixels
@@ -488,8 +490,9 @@ function drawRasterContours(
   width: number,
   height: number,
   rows: ReadonlyArray<ReadonlyArray<RasterPoint>>,
+  levelCount: number,
 ): void {
-  const levels = [0.25, 0.40, 0.55, 0.70, 0.85]
+  const levels = contourLevelValues(levelCount)
   const contourColor = { r: 74, g: 82, b: 96, a: 255 }
   for (let y = 1; y < rows.length; y++) {
     const top = rows[y - 1]!
@@ -516,6 +519,13 @@ function drawRasterContours(
       }
     }
   }
+}
+
+function contourLevelValues(count: number): number[] {
+  const out: number[] = []
+  const n = clampInt(count, 2, 16)
+  for (let i = 1; i <= n; i++) out.push(i / (n + 1))
+  return out
 }
 
 function pushContourCrossing(out: RasterPoint[], a: RasterPoint, b: RasterPoint, level: number, color: RgbaBytes): void {

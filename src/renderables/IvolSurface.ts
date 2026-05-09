@@ -72,6 +72,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   rasterCellMode?: IvolRasterCellMode
   rasterMesh?: boolean
   rasterContours?: boolean
+  rasterContourLevels?: number
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -99,6 +100,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private rasterCellMode: IvolRasterCellMode
   private rasterMesh: boolean
   private rasterContours: boolean
+  private rasterContourLevels: number
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -126,6 +128,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.rasterCellMode = options.rasterCellMode ?? "native"
     this.rasterMesh = options.rasterMesh ?? true
     this.rasterContours = options.rasterContours ?? false
+    this.rasterContourLevels = clampInt(options.rasterContourLevels ?? 5, 2, 16)
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -190,6 +193,14 @@ export class IvolSurfaceRenderable extends Renderable {
   setRasterContours(show: boolean): void {
     if (show !== this.rasterContours) {
       this.rasterContours = show
+      this.requestRender()
+    }
+  }
+
+  setRasterContourLevels(levels: number): void {
+    const next = clampInt(levels, 2, 16)
+    if (next !== this.rasterContourLevels) {
+      this.rasterContourLevels = next
       this.requestRender()
     }
   }
@@ -364,6 +375,7 @@ export class IvolSurfaceRenderable extends Renderable {
       camera: this.rasterCamera,
       mesh: this.rasterMesh,
       contours: this.rasterContours,
+      contourLevels: this.rasterContourLevels,
       ...(opts.min !== undefined ? { min: opts.min } : {}),
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }

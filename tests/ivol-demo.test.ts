@@ -75,6 +75,7 @@ describe("ivol demo helpers", () => {
       rasterLabels: false,
       rasterMesh: true,
       rasterContours: true,
+      rasterContourLevels: 4,
     })).toEqual({
       kind: "ivol-screenshot",
       version: 1,
@@ -93,6 +94,7 @@ describe("ivol demo helpers", () => {
       rasterLabels: false,
       rasterMesh: true,
       rasterContours: true,
+      rasterContourLevels: 4,
     })
   })
 
@@ -109,6 +111,7 @@ describe("ivol demo helpers", () => {
       "--sens=1.35",
       "--no-legend",
       "--raster-contours",
+      "--raster-contour-levels=4",
     ])).toEqual({
       quotesPath: "demos/fixtures/ivol-demo-spx.jsonl",
       spot: 5200,
@@ -123,6 +126,7 @@ describe("ivol demo helpers", () => {
       rasterLabels: null,
       rasterMesh: null,
       rasterContours: true,
+      rasterContourLevels: 4,
     })
     expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
     expect(parseIvolDemoArgs(["--raster-cell=native"]).rasterCellMode).toBe("native")
@@ -136,10 +140,12 @@ describe("ivol demo helpers", () => {
     expect(parseIvolDemoArgs(["--no-raster-mesh"]).rasterMesh).toBe(false)
     expect(parseIvolDemoArgs(["--raster-contours"]).rasterContours).toBe(true)
     expect(parseIvolDemoArgs(["--no-raster-contours"]).rasterContours).toBe(false)
+    expect(parseIvolDemoArgs(["--raster-contour-levels=8"]).rasterContourLevels).toBe(8)
     expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
     expect(() => parseIvolDemoArgs(["--raster-cell=sixel"])).toThrow(/raster-cell/)
     expect(() => parseIvolDemoArgs(["--theme=neon"])).toThrow(/theme/)
     expect(() => parseIvolDemoArgs(["--sens=0"])).toThrow(/sensitivity/)
+    expect(() => parseIvolDemoArgs(["--raster-contour-levels=1"])).toThrow(/contour-levels/)
   })
 
   test("can parse IV quotes from JSONL", () => {
