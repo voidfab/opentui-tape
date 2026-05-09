@@ -25,10 +25,38 @@ const CELL_HEIGHT = Number(process.env["TAPE_IVOL_CELL_HEIGHT"] ?? 12)
 
 mkdirSync(OUT_DIR, { recursive: true })
 
+const manifest: {
+  kind: "ivol-raster-review"
+  version: 1
+  createdAt: string
+  width: number
+  height: number
+  cellWidth: number
+  cellHeight: number
+  rasterLabels: boolean
+  rasterMesh: boolean
+  outputs: Array<{ rasterCellMode: IvolRasterCellMode, path: string }>
+} = {
+  kind: "ivol-raster-review",
+  version: 1,
+  createdAt: new Date().toISOString(),
+  width: WIDTH,
+  height: HEIGHT,
+  cellWidth: CELL_WIDTH,
+  cellHeight: CELL_HEIGHT,
+  rasterLabels: false,
+  rasterMesh: false,
+  outputs: [],
+}
+
 for (const mode of IVOL_RASTER_CELL_MODES) {
   const path = await writeRasterSnapshot(mode)
+  manifest.outputs.push({ rasterCellMode: mode, path })
   console.log(path)
 }
+const manifestPath = join(OUT_DIR, "manifest.ivol-raster.json")
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+console.log(manifestPath)
 
 async function writeRasterSnapshot(rasterCellMode: IvolRasterCellMode): Promise<string> {
   const { renderer, renderOnce } = await createTestRenderer({ width: WIDTH, height: HEIGHT })

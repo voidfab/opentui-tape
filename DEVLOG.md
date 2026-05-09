@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP129: IV raster review snapshots write a manifest
 - CP128: IV screenshot manifests include overlay state
 - CP127: IV raster overlay flags are startup presets
 - CP126: IV raster mesh overlay can be toggled
 - CP125: IV raster axis labels can be hidden
-- CP124: Recentered IV raster camera presets
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 129 — IV raster review manifest
+
+**Trigger**
+
+`bun run snap:ivol` now writes useful PNGs, but a review folder should also be
+self-describing so we can see the dimensions and overlay state without opening
+each file.
+
+**What landed**
+
+- `snap:ivol` writes `manifest.ivol-raster.json`.
+- The manifest records created time, terminal dimensions, PNG cell dimensions,
+  overlay defaults, and the output path for each raster cell mode.
+
+**Tests**
+
+- Script smoke verifies the manifest is emitted with the PNG set.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-ivol-review bun run snap:ivol`
+  → wrote five PNGs plus `manifest.ivol-raster.json`.
+- `test -s /tmp/opentui-tape-ivol-review/manifest.ivol-raster.json` → pass.
 
 ## 2026-05-08 · Checkpoint 128 — IV screenshot overlay metadata
 
