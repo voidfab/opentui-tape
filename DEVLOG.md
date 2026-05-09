@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Demo timeframe control: rebuild candles when interval changes
 2. IV visual polish: viewport-fit auto-centering experiment
-3. Recording UX: replay picker paging/search refinements
-4. IV visual polish: contour colour/alpha tuning
-5. Deribit phase: source contract spike
+3. IV visual polish: contour colour/alpha tuning
+4. Deribit phase: source contract spike
+5. Breakpoint review: confirm refinement-to-Deribit handoff
 
 ## Recent (≤5)
 
+- CP147: Replay picker supports paging and live search
 - CP146: Exchange adapter phase plan is documented
 - CP145: IV camera snapshots include fit metrics
 - CP144: IV raster projection bounds are inspectable
 - CP143: Replay thumbnails are text-safe by default
-- CP142: Replay picker has keyboard navigation
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,27 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 147 — Replay picker paging and search
+
+**Trigger**
+
+The replay picker had keyboard navigation, but longer recording folders still
+needed better scanning. Restarting the command just to alter a search query was
+still too much friction.
+
+**What landed**
+
+- Added picker actions for first/last row, page up/down, and live search.
+- Interactive `--pick` now accepts `/query`, `s query`, `search query`, and
+  `clear` without leaving the picker.
+- Page movement uses the existing wrapping movement helper, keeping the
+  implementation plain text and terminal-safe.
+
+**Verification**
+
+- `bun test tests/replay-list.test.ts` → 11 pass, 0 fail, 41 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 146 — Exchange adapter phase plan
 

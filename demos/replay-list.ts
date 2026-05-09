@@ -29,9 +29,13 @@ export function pickRecordingSession(
 
 export type RecordingPickerAction =
   | { readonly kind: "confirm" }
+  | { readonly kind: "first" }
+  | { readonly kind: "last" }
   | { readonly kind: "move", readonly delta: number }
+  | { readonly kind: "page", readonly delta: number }
   | { readonly kind: "pick", readonly index: number }
   | { readonly kind: "quit" }
+  | { readonly kind: "search", readonly query: string | null }
   | { readonly kind: "invalid" }
 
 export function parseRecordingPickInput(input: string): number | null {
@@ -40,15 +44,28 @@ export function parseRecordingPickInput(input: string): number | null {
 }
 
 export function parseRecordingPickerAction(input: string): RecordingPickerAction {
-  const trimmed = input.trim().toLowerCase()
+  const raw = input.trim()
+  const trimmed = raw.toLowerCase()
   if (trimmed.length === 0) return { kind: "confirm" }
   if (trimmed === "q" || trimmed === "quit" || trimmed === "exit") return { kind: "quit" }
+  if (raw === "G" || trimmed === "end" || trimmed === "last") return { kind: "last" }
+  if (trimmed === "g" || trimmed === "first" || trimmed === "home") return { kind: "first" }
   if (trimmed === "j" || trimmed === "n" || trimmed === "next" || trimmed === "down") {
     return { kind: "move", delta: 1 }
   }
   if (trimmed === "k" || trimmed === "p" || trimmed === "prev" || trimmed === "previous" || trimmed === "up") {
     return { kind: "move", delta: -1 }
   }
+  if (trimmed === "d" || trimmed === "pgdn" || trimmed === "pagedown" || trimmed === "page down") {
+    return { kind: "page", delta: 1 }
+  }
+  if (trimmed === "u" || trimmed === "pgup" || trimmed === "pageup" || trimmed === "page up") {
+    return { kind: "page", delta: -1 }
+  }
+  if (trimmed === "/" || trimmed === "clear" || trimmed === "clear search") return { kind: "search", query: null }
+  if (trimmed.startsWith("/")) return { kind: "search", query: raw.slice(1).trim() || null }
+  if (trimmed.startsWith("s ")) return { kind: "search", query: raw.slice(2).trim() || null }
+  if (trimmed.startsWith("search ")) return { kind: "search", query: raw.slice("search ".length).trim() || null }
   const index = parseRecordingPickInput(trimmed)
   return index === null ? { kind: "invalid" } : { kind: "pick", index }
 }

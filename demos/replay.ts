@@ -259,7 +259,9 @@ async function pickReplayPath(
   thumbs: boolean,
   ansiThumbs: boolean,
 ): Promise<string | null> {
-  const sessions = filterRecordingSessions(listRecordingSessions(rootDir), { tags, query })
+  const allSessions = listRecordingSessions(rootDir)
+  let currentQuery = query
+  let sessions = filterRecordingSessions(allSessions, { tags, query: currentQuery })
   if (index === "interactive") {
     if (sessions.length === 0) {
       process.stderr.write(`replay: no recording sessions found under ${rootDir}\n`)
@@ -273,11 +275,20 @@ async function pickReplayPath(
           thumbs,
           thumbnailMode: ansiThumbs ? "ansi" : "metadata",
         })}\n`)
-        const answer = await rl.question("pick recording (enter select, j/k move, number jump, q quit): ")
+        const queryLabel = currentQuery === null || currentQuery.trim().length === 0 ? "" : ` search=${currentQuery.trim()}`
+        const answer = await rl.question(`pick recording${queryLabel} (enter select, j/k, u/d page, /search, q): `)
         const action = parseRecordingPickerAction(answer)
         if (action.kind === "confirm") {
           index = selectedIndex
           break
+        }
+        if (action.kind === "first") {
+          selectedIndex = 1
+          continue
+        }
+        if (action.kind === "last") {
+          selectedIndex = Math.max(1, sessions.length)
+          continue
         }
         if (action.kind === "pick") {
           index = action.index
@@ -285,6 +296,21 @@ async function pickReplayPath(
         }
         if (action.kind === "move") {
           selectedIndex = moveRecordingPickerIndex(selectedIndex, action.delta, sessions.length)
+          continue
+        }
+        if (action.kind === "page") {
+          selectedIndex = moveRecordingPickerIndex(selectedIndex, action.delta * 10, sessions.length)
+          continue
+        }
+        if (action.kind === "search") {
+          currentQuery = action.query
+          sessions = filterRecordingSessions(allSessions, { tags, query: currentQuery })
+          selectedIndex = 1
+          if (sessions.length === 0) {
+            process.stdout.write(`replay: no recordings match ${currentQuery === null ? "current filters" : JSON.stringify(currentQuery)}\n`)
+            sessions = filterRecordingSessions(allSessions, { tags, query })
+            currentQuery = query
+          }
           continue
         }
         if (action.kind === "quit") {
