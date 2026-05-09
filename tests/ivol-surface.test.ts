@@ -312,6 +312,40 @@ describe("buildIvolSurface", () => {
 
     expect(Buffer.compare(Buffer.from(sparse), Buffer.from(dense))).not.toBe(0)
   })
+
+  test("raster contour colour and alpha are configurable", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const theme = {
+      palette: [
+        RGBA.fromValues(0, 0, 1, 1),
+        RGBA.fromValues(0, 1, 1, 1),
+        RGBA.fromValues(1, 0, 0, 1),
+      ],
+      bg: RGBA.fromValues(0, 0, 0, 1),
+    }
+    const blue = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      contours: true,
+      contourColor: RGBA.fromValues(0, 0.25, 1, 1),
+      contourAlpha: 0.25,
+    })
+    const white = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      contours: true,
+      contourColor: RGBA.fromValues(1, 1, 1, 1),
+      contourAlpha: 0.95,
+    })
+
+    expect(Buffer.compare(Buffer.from(blue), Buffer.from(white))).not.toBe(0)
+  })
 })
 
 function countNonBackground(pixels: Uint8Array): number {

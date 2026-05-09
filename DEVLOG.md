@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Demo timeframe control: rebuild candles when interval changes
 2. IV visual polish: viewport-fit auto-centering experiment
-3. IV visual polish: contour colour/alpha tuning
-4. Deribit phase: source contract spike
-5. Breakpoint review: confirm refinement-to-Deribit handoff
+3. Deribit phase: source contract spike
+4. Breakpoint review: confirm refinement-to-Deribit handoff
+5. Future: IV contour presets if review wants named styles
 
 ## Recent (≤5)
 
+- CP148: IV contour colour and alpha are configurable
 - CP147: Replay picker supports paging and live search
 - CP146: Exchange adapter phase plan is documented
 - CP145: IV camera snapshots include fit metrics
 - CP144: IV raster projection bounds are inspectable
-- CP143: Replay thumbnails are text-safe by default
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 148 — IV contour colour and alpha tuning
+
+**Trigger**
+
+The raster contour layer still used a hard-coded dark line and fixed opacity.
+That made it difficult to review contour readability across the native raster
+views and themes.
+
+**What landed**
+
+- Added `contourColor` and `contourAlpha` to `ivolSurfaceRasterPixels`.
+- `IvolSurfaceChart` now routes contour colour through the theme axis colour
+  and exposes `rasterContourAlpha` plus `setRasterContourAlpha`.
+- `demos/ivol.ts` accepts `--raster-contour-alpha=0..1`, persists it in
+  screenshot manifests, and shows it in help chrome.
+- The ad-hoc raster snapshot script accepts
+  `TAPE_IVOL_RASTER_CONTOUR_ALPHA=0..1` and records it in the manifest.
+
+**Verification**
+
+- `bun test tests/ivol-surface.test.ts tests/ivol-demo.test.ts` → 25 pass,
+  0 fail, 188 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 147 — Replay picker paging and search
 

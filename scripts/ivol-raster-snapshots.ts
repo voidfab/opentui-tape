@@ -37,6 +37,7 @@ const SHOW_RASTER_LABELS = envBool("TAPE_IVOL_RASTER_LABELS", false)
 const SHOW_RASTER_MESH = envBool("TAPE_IVOL_RASTER_MESH", false)
 const SHOW_RASTER_CONTOURS = envBool("TAPE_IVOL_RASTER_CONTOURS", false)
 const RASTER_CONTOUR_LEVELS = envPositiveInt("TAPE_IVOL_RASTER_CONTOUR_LEVELS", 5)
+const RASTER_CONTOUR_ALPHA = envUnitNumber("TAPE_IVOL_RASTER_CONTOUR_ALPHA", 0.58)
 
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -67,6 +68,7 @@ const manifest: {
   rasterMesh: boolean
   rasterContours: boolean
   rasterContourLevels: number
+  rasterContourAlpha: number
   nativeReview: Array<{ camera: IvolRasterCamera, path: string, projectionFit: ProjectionFitSummary | null }>
   outputs: Array<{
     camera: IvolRasterCamera
@@ -92,6 +94,7 @@ const manifest: {
   rasterMesh: SHOW_RASTER_MESH,
   rasterContours: SHOW_RASTER_CONTOURS,
   rasterContourLevels: RASTER_CONTOUR_LEVELS,
+  rasterContourAlpha: RASTER_CONTOUR_ALPHA,
   nativeReview: [],
   outputs: [],
 }
@@ -152,6 +155,7 @@ async function writeRasterSnapshot(camera: IvolRasterCamera, rasterCellMode: Ivo
       rasterMesh: SHOW_RASTER_MESH,
       rasterContours: SHOW_RASTER_CONTOURS,
       rasterContourLevels: RASTER_CONTOUR_LEVELS,
+      rasterContourAlpha: RASTER_CONTOUR_ALPHA,
       theme: { palette: paletteForTheme(THEME) },
     }))
     root.add(new TextRenderable(root.ctx, {
@@ -235,6 +239,14 @@ function envPositiveNumber(name: string, fallback: number): number {
 
 function envPositiveInt(name: string, fallback: number): number {
   return Math.floor(envPositiveNumber(name, fallback))
+}
+
+function envUnitNumber(name: string, fallback: number): number {
+  const raw = process.env[name]
+  if (raw === undefined || raw.length === 0) return fallback
+  const parsed = Number(raw)
+  if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) return parsed
+  throw new Error(`invalid ${name}=${raw}; expected 0..1`)
 }
 
 function envBool(name: string, fallback: boolean): boolean {

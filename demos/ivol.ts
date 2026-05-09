@@ -135,6 +135,7 @@ let showRasterLabels = false
 let showRasterMesh = false
 let showRasterContours = false
 let rasterContourLevels = 5
+let rasterContourAlpha = 0.58
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
@@ -152,6 +153,7 @@ if (args.rasterLabels !== null) showRasterLabels = args.rasterLabels
 if (args.rasterMesh !== null) showRasterMesh = args.rasterMesh
 if (args.rasterContours !== null) showRasterContours = args.rasterContours
 if (args.rasterContourLevels !== null) rasterContourLevels = args.rasterContourLevels
+if (args.rasterContourAlpha !== null) rasterContourAlpha = args.rasterContourAlpha
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -174,8 +176,9 @@ function refresh(): void {
   surface.setRasterMesh(showRasterMesh)
   surface.setRasterContours(showRasterContours)
   surface.setRasterContourLevels(rasterContourLevels)
+  surface.setRasterContourAlpha(rasterContourAlpha)
   title.content = `${formatIvolTitle(yAxis, side, mode, camera, rasterCellMode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · k contours ${showRasterContours ? "on" : "off"}:${rasterContourLevels} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
+  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · k contours ${showRasterContours ? "on" : "off"}:${rasterContourLevels}/${rasterContourAlpha.toFixed(2)} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 refresh()
@@ -274,6 +277,7 @@ function saveScreenshot(): void {
     rasterMesh: showRasterMesh,
     rasterContours: showRasterContours,
     rasterContourLevels,
+    rasterContourAlpha,
   }), null, 2)}\n`)
   lastScreenshot = filename
 }

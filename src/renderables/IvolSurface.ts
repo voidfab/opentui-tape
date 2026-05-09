@@ -73,6 +73,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   rasterMesh?: boolean
   rasterContours?: boolean
   rasterContourLevels?: number
+  rasterContourAlpha?: number
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -101,6 +102,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private rasterMesh: boolean
   private rasterContours: boolean
   private rasterContourLevels: number
+  private rasterContourAlpha: number
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -129,6 +131,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.rasterMesh = options.rasterMesh ?? true
     this.rasterContours = options.rasterContours ?? false
     this.rasterContourLevels = clampInt(options.rasterContourLevels ?? 5, 2, 16)
+    this.rasterContourAlpha = clamp01(options.rasterContourAlpha ?? 0.58)
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -201,6 +204,14 @@ export class IvolSurfaceRenderable extends Renderable {
     const next = clampInt(levels, 2, 16)
     if (next !== this.rasterContourLevels) {
       this.rasterContourLevels = next
+      this.requestRender()
+    }
+  }
+
+  setRasterContourAlpha(alpha: number): void {
+    const next = clamp01(alpha)
+    if (next !== this.rasterContourAlpha) {
+      this.rasterContourAlpha = next
       this.requestRender()
     }
   }
@@ -376,6 +387,8 @@ export class IvolSurfaceRenderable extends Renderable {
       mesh: this.rasterMesh,
       contours: this.rasterContours,
       contourLevels: this.rasterContourLevels,
+      contourColor: this.theme.axis,
+      contourAlpha: this.rasterContourAlpha,
       ...(opts.min !== undefined ? { min: opts.min } : {}),
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }
@@ -582,6 +595,10 @@ function validInt(value: number | undefined): value is number {
 
 function clampInt(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.floor(value)))
+}
+
+function clamp01(value: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1
 }
 
 function paletteIndex(n: number, length: number): number {

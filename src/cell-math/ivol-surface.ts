@@ -1,3 +1,4 @@
+import type { RGBA } from "@opentui/core"
 import type { HeatmapTheme } from "./heatmap.ts"
 import type { CellOp, Rect } from "../types.ts"
 import { InvalidRectError } from "../errors.ts"
@@ -57,6 +58,8 @@ export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
   readonly mesh?: boolean
   readonly contours?: boolean
   readonly contourLevels?: number
+  readonly contourColor?: RGBA
+  readonly contourAlpha?: number
 }
 
 export type IvolRasterCamera = "balanced" | "front" | "steep"
@@ -220,6 +223,8 @@ export function ivolSurfaceRasterPixels(
   const mesh = opts.mesh ?? true
   const contours = opts.contours ?? false
   const contourLevels = clampInt(opts.contourLevels ?? 5, 2, 16)
+  const contourColor = opts.contourColor === undefined ? { r: 74, g: 82, b: 96, a: 255 } : rgbaBytes(opts.contourColor)
+  const contourAlpha = clamp01(opts.contourAlpha ?? 0.58)
   const zBuffer = new Float32Array(width * height)
   zBuffer.fill(-Infinity)
 
@@ -263,7 +268,7 @@ export function ivolSurfaceRasterPixels(
     prevRow = currentRow
   }
 
-  if (contours) drawRasterContours(pixels, zBuffer, width, height, meshRows, contourLevels)
+  if (contours) drawRasterContours(pixels, zBuffer, width, height, meshRows, contourLevels, contourColor, contourAlpha)
   if (mesh) drawRasterMesh(pixels, zBuffer, width, height, meshRows)
 
   return pixels
@@ -557,9 +562,10 @@ function drawRasterContours(
   height: number,
   rows: ReadonlyArray<ReadonlyArray<RasterPoint>>,
   levelCount: number,
+  contourColor: RgbaBytes,
+  contourAlpha: number,
 ): void {
   const levels = contourLevelValues(levelCount)
-  const contourColor = { r: 74, g: 82, b: 96, a: 255 }
   for (let y = 1; y < rows.length; y++) {
     const top = rows[y - 1]!
     const bot = rows[y]!
@@ -579,8 +585,8 @@ function drawRasterContours(
         pushContourCrossing(points, p11, p01, level, contourColor)
         pushContourCrossing(points, p01, p00, level, contourColor)
         if (points.length >= 2) {
-          drawRasterLine(pixels, zBuffer, width, height, points[0]!, points[1]!, 0.58)
-          if (points.length >= 4) drawRasterLine(pixels, zBuffer, width, height, points[2]!, points[3]!, 0.58)
+          drawRasterLine(pixels, zBuffer, width, height, points[0]!, points[1]!, contourAlpha)
+          if (points.length >= 4) drawRasterLine(pixels, zBuffer, width, height, points[2]!, points[3]!, contourAlpha)
         }
       }
     }
@@ -689,6 +695,10 @@ function blendTriangleColor(
 
 function clampByte(value: number): number {
   return Math.max(0, Math.min(255, Math.round(value)))
+}
+
+function clamp01(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1
 }
 
 function splatPixel(
