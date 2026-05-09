@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: viewport-fit projection needs a safer design
-2. IV visual polish: contour overlay styling / density tuning
-3. Options polish: split-pane visual baseline; keyboard picker UX
-4. Replay UX: keyboard-navigable picker list
+1. IV visual polish: fix unusable front/steep camera presets
+2. IV visual polish: viewport-fit projection needs a safer design
+3. IV visual polish: contour overlay styling / density tuning
+4. Options polish: split-pane visual baseline; keyboard picker UX
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP135: Ad hoc IV camera-angle screenshot workflow
 - CP134: IV review script can emit all camera presets
 - CP133: IV raster contour overlay can be toggled/captured
 - CP132: IV raster review snapshots are env-configurable
 - CP131: IV demo has startup theme/sensitivity/legend flags
-- CP130: Default IV raster camera reads as a wider surface
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 135 — Ad hoc IV camera-angle review
+
+**Trigger**
+
+The default `balanced` IV camera improved, but two of the three camera presets
+are still not useful enough. We need an obvious workflow that captures all
+camera angles together so future projection work does not regress unnoticed.
+
+**What landed**
+
+- Added `bun run adhoc:ivol-cameras`.
+- The workflow emits `balanced`, `front`, and `steep` PNGs across raster cell
+  modes into `screenshots/ivol-raster-review/`.
+- README now documents which native PNGs reviewers should open.
+- README explicitly calls out that `front` and `steep` currently need camera
+  work, so the workflow is an inspection aid rather than a false pass/fail.
+
+**Notes**
+
+- This wraps the CP134 `TAPE_IVOL_CAMERAS=all` support with defaults that keep
+  mesh/contours off. That makes camera geometry easier to judge.
+
+**Verification**
+
+- `bun run adhoc:ivol-cameras` → wrote 15 PNGs plus
+  `screenshots/ivol-raster-review/manifest.ivol-raster.json`.
+- `test -s screenshots/ivol-raster-review/ivol-raster-balanced-native.png`
+  → pass.
+- `test -s screenshots/ivol-raster-review/ivol-raster-front-native.png`
+  → pass.
+- `test -s screenshots/ivol-raster-review/ivol-raster-steep-native.png`
+  → pass.
 
 ## 2026-05-08 · Checkpoint 134 — IV raster camera matrix snapshots
 

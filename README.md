@@ -187,6 +187,30 @@ bun run demo           # synthetic candles + depth ladder + chrome
 bun run demo:chart     # minimal: composite Chart only
 ```
 
+### Ad Hoc IV Camera Review
+
+IV raster projection changes should be checked across all camera presets, not
+only the default. Generate a throwaway camera-angle review set with:
+
+```bash
+bun run adhoc:ivol-cameras
+```
+
+The command writes PNGs and `manifest.ivol-raster.json` under
+`screenshots/ivol-raster-review/` (ignored by git). Inspect at least the
+native screenshots:
+
+```text
+screenshots/ivol-raster-review/ivol-raster-balanced-native.png
+screenshots/ivol-raster-review/ivol-raster-front-native.png
+screenshots/ivol-raster-review/ivol-raster-steep-native.png
+```
+
+The manifest records dimensions, camera list, theme, sensitivity, legend, and
+overlay state. As of this checkpoint, `front` and `steep` are known to need
+camera work; keep the screenshots in the loop so future tuning does not make
+one angle better by accidentally breaking the others.
+
 ### Visual snapshot tests
 
 `tests/visual/*.visual.test.ts` render `Candle` / `Sparkline` into a real
