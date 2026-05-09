@@ -17,15 +17,15 @@ hurdles, future ideas, things to keep in mind.
 2. IV visual polish: viewport-fit auto-centering experiment
 3. Recording UX: replay picker paging/search refinements
 4. IV visual polish: contour colour/alpha tuning
-5. Phase break: Deribit adapter architecture
+5. Deribit phase: source contract spike
 
 ## Recent (≤5)
 
+- CP146: Exchange adapter phase plan is documented
 - CP145: IV camera snapshots include fit metrics
 - CP144: IV raster projection bounds are inspectable
 - CP143: Replay thumbnails are text-safe by default
 - CP142: Replay picker has keyboard navigation
-- CP141: Options picker marker and wrapping navigation
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,27 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 146 — Exchange adapter phase plan
+
+**Trigger**
+
+We need a clean transition point from local rendering refinement into live
+derivatives-market tooling. Deribit is the first venue, but the adapter boundary
+must stay venue-neutral.
+
+**What landed**
+
+- Added `docs/exchange-adapter-phase.md`.
+- The plan defines the refinement breakpoint, companion package boundary,
+  initial adapter contracts, Deribit first slice, runtime expectations, demo
+  integration path, and test strategy.
+- Linked the plan from `DESIGN.md` under the market-data client non-goal so the
+  core package boundary stays visible.
+
+**Verification**
+
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 145 — IV camera fit metrics in snapshots
 

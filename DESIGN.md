@@ -84,7 +84,8 @@ Bridging that gap is the only job of `opentui-tape`.
   Tape primitives call `drawChar`/`drawShapeCells` and trust the buffer.
 - **Not a market-data client.** Tape consumes `AsyncIterable<Tick>` (or
   similar). Polygon/Coinbase/FIX adapters live in companion packages
-  (`tape-store`, `tape-sources/*`).
+  (`tape-store`, `tape-sources/*`). The next connectivity phase is scoped in
+  [docs/exchange-adapter-phase.md](docs/exchange-adapter-phase.md).
 - **Not a charting kitchen sink.** No technical indicator library, no
   drawing tools, no chart annotations beyond what's needed for the dashboard
   use case. Indicators are pure functions in user code that produce series
