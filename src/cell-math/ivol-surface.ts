@@ -55,6 +55,7 @@ export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
   readonly pixelHeight: number
   readonly camera?: IvolRasterCamera
   readonly mesh?: boolean
+  readonly contours?: boolean
 }
 
 export type IvolRasterCamera = "balanced" | "front" | "steep"
@@ -206,6 +207,7 @@ export function ivolSurfaceRasterPixels(
   const sampleColumns = Math.max(surface.columns, Math.floor(opts.sampleColumns ?? Math.max(48, width * 0.9)))
   const sampleRows = Math.max(surface.rows, Math.floor(opts.sampleRows ?? Math.max(28, height * 0.75)))
   const mesh = opts.mesh ?? true
+  const contours = opts.contours ?? false
   const zBuffer = new Float32Array(width * height)
   zBuffer.fill(-Infinity)
 
@@ -230,6 +232,7 @@ export function ivolSurfaceRasterPixels(
       const nz = normalize(value, min, max)
       const point = projectRaster(nx, ny, nz, width, height, opts.camera ?? "balanced")
       point.depth = nx + ny + nz * 0.7
+      point.norm = nz
       point.color = interpolatePalette(palette, nz)
       currentRow.push(point)
 
@@ -244,10 +247,11 @@ export function ivolSurfaceRasterPixels(
       splatPixel(pixels, zBuffer, width, height, point.x, point.y, point.depth, point.color, 1)
       prev = point
     }
-    if (mesh) meshRows.push(currentRow)
+    if (mesh || contours) meshRows.push(currentRow)
     prevRow = currentRow
   }
 
+  if (contours) drawRasterContours(pixels, zBuffer, width, height, meshRows)
   if (mesh) drawRasterMesh(pixels, zBuffer, width, height, meshRows)
 
   return pixels
@@ -328,6 +332,7 @@ interface RasterPoint {
   x: number
   y: number
   depth: number
+  norm: number
   color: RgbaBytes
   valid: boolean
 }
@@ -340,7 +345,7 @@ interface RgbaBytes {
 }
 
 function nullPoint(): RasterPoint {
-  return { x: 0, y: 0, depth: -Infinity, color: { r: 0, g: 0, b: 0, a: 0 }, valid: false }
+  return { x: 0, y: 0, depth: -Infinity, norm: 0, color: { r: 0, g: 0, b: 0, a: 0 }, valid: false }
 }
 
 function projectRaster(
@@ -358,6 +363,7 @@ function projectRaster(
     x: clampInt(Math.round(px * (width - 1)), 0, width - 1),
     y: clampInt(Math.round(py * (height - 1)), 0, height - 1),
     depth: 0,
+    norm: nz,
     color: { r: 255, g: 255, b: 255, a: 255 },
     valid: true,
   }
@@ -474,6 +480,57 @@ function drawRasterMesh(
       if (above !== undefined && above.valid) drawRasterLine(pixels, zBuffer, width, height, liftRasterPoint(above), lifted, 0.24)
     }
   }
+}
+
+function drawRasterContours(
+  pixels: Uint8Array,
+  zBuffer: Float32Array,
+  width: number,
+  height: number,
+  rows: ReadonlyArray<ReadonlyArray<RasterPoint>>,
+): void {
+  const levels = [0.25, 0.40, 0.55, 0.70, 0.85]
+  const contourColor = { r: 74, g: 82, b: 96, a: 255 }
+  for (let y = 1; y < rows.length; y++) {
+    const top = rows[y - 1]!
+    const bot = rows[y]!
+    for (let x = 1; x < bot.length; x++) {
+      const p00 = top[x - 1]
+      const p10 = top[x]
+      const p01 = bot[x - 1]
+      const p11 = bot[x]
+      if (
+        p00 === undefined || p10 === undefined || p01 === undefined || p11 === undefined ||
+        !p00.valid || !p10.valid || !p01.valid || !p11.valid
+      ) continue
+      for (const level of levels) {
+        const points: RasterPoint[] = []
+        pushContourCrossing(points, p00, p10, level, contourColor)
+        pushContourCrossing(points, p10, p11, level, contourColor)
+        pushContourCrossing(points, p11, p01, level, contourColor)
+        pushContourCrossing(points, p01, p00, level, contourColor)
+        if (points.length >= 2) {
+          drawRasterLine(pixels, zBuffer, width, height, points[0]!, points[1]!, 0.58)
+          if (points.length >= 4) drawRasterLine(pixels, zBuffer, width, height, points[2]!, points[3]!, 0.58)
+        }
+      }
+    }
+  }
+}
+
+function pushContourCrossing(out: RasterPoint[], a: RasterPoint, b: RasterPoint, level: number, color: RgbaBytes): void {
+  const da = a.norm - level
+  const db = b.norm - level
+  if ((da < 0 && db < 0) || (da > 0 && db > 0) || da === db) return
+  const t = Math.max(0, Math.min(1, (level - a.norm) / (b.norm - a.norm)))
+  out.push({
+    x: Math.round(a.x * (1 - t) + b.x * t),
+    y: Math.round(a.y * (1 - t) + b.y * t),
+    depth: a.depth * (1 - t) + b.depth * t + 4,
+    norm: level,
+    color,
+    valid: true,
+  })
 }
 
 function liftRasterPoint(point: RasterPoint): RasterPoint {

@@ -39,6 +39,7 @@ export interface IvolDemoArgs {
   readonly colorLegend: boolean | null
   readonly rasterLabels: boolean | null
   readonly rasterMesh: boolean | null
+  readonly rasterContours: boolean | null
 }
 
 export interface IvolScreenshotManifest {
@@ -58,6 +59,7 @@ export interface IvolScreenshotManifest {
   readonly colorLegend: boolean
   readonly rasterLabels: boolean
   readonly rasterMesh: boolean
+  readonly rasterContours: boolean
 }
 
 export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
@@ -73,6 +75,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
   let colorLegend: boolean | null = null
   let rasterLabels: boolean | null = null
   let rasterMesh: boolean | null = null
+  let rasterContours: boolean | null = null
   for (const arg of argv) {
     if (arg.startsWith("--quotes=")) {
       quotesPath = arg.slice("--quotes=".length)
@@ -111,11 +114,15 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       rasterMesh = true
     } else if (arg === "--no-raster-mesh") {
       rasterMesh = false
+    } else if (arg === "--raster-contours") {
+      rasterContours = true
+    } else if (arg === "--no-raster-contours") {
+      rasterContours = false
     } else if (!arg.startsWith("--") && quotesPath === null) {
       quotesPath = arg
     }
   }
-  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh }
+  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh, rasterContours }
 }
 
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {

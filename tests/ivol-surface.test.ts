@@ -229,6 +229,37 @@ describe("buildIvolSurface", () => {
     expect(Buffer.compare(Buffer.from(withMesh), Buffer.from(withoutMesh))).not.toBe(0)
     expect(countNonBackground(withoutMesh)).toBeGreaterThan(100)
   })
+
+  test("raster contour overlay changes pixels without replacing the surface", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const theme = {
+      palette: [
+        RGBA.fromValues(0, 0, 1, 1),
+        RGBA.fromValues(0, 1, 1, 1),
+        RGBA.fromValues(1, 0, 0, 1),
+      ],
+      bg: RGBA.fromValues(0, 0, 0, 1),
+    }
+    const base = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      contours: false,
+    })
+    const contoured = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      contours: true,
+    })
+
+    expect(Buffer.compare(Buffer.from(base), Buffer.from(contoured))).not.toBe(0)
+    expect(countNonBackground(contoured)).toBeGreaterThan(100)
+  })
 })
 
 function countNonBackground(pixels: Uint8Array): number {

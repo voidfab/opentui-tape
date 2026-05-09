@@ -74,6 +74,7 @@ describe("ivol demo helpers", () => {
       colorLegend: true,
       rasterLabels: false,
       rasterMesh: true,
+      rasterContours: true,
     })).toEqual({
       kind: "ivol-screenshot",
       version: 1,
@@ -91,6 +92,7 @@ describe("ivol demo helpers", () => {
       colorLegend: true,
       rasterLabels: false,
       rasterMesh: true,
+      rasterContours: true,
     })
   })
 
@@ -106,6 +108,7 @@ describe("ivol demo helpers", () => {
       "--theme=ice",
       "--sens=1.35",
       "--no-legend",
+      "--raster-contours",
     ])).toEqual({
       quotesPath: "demos/fixtures/ivol-demo-spx.jsonl",
       spot: 5200,
@@ -119,6 +122,7 @@ describe("ivol demo helpers", () => {
       colorLegend: false,
       rasterLabels: null,
       rasterMesh: null,
+      rasterContours: true,
     })
     expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
     expect(parseIvolDemoArgs(["--raster-cell=native"]).rasterCellMode).toBe("native")
@@ -130,6 +134,8 @@ describe("ivol demo helpers", () => {
     expect(parseIvolDemoArgs(["--no-raster-labels"]).rasterLabels).toBe(false)
     expect(parseIvolDemoArgs(["--raster-mesh"]).rasterMesh).toBe(true)
     expect(parseIvolDemoArgs(["--no-raster-mesh"]).rasterMesh).toBe(false)
+    expect(parseIvolDemoArgs(["--raster-contours"]).rasterContours).toBe(true)
+    expect(parseIvolDemoArgs(["--no-raster-contours"]).rasterContours).toBe(false)
     expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
     expect(() => parseIvolDemoArgs(["--raster-cell=sixel"])).toThrow(/raster-cell/)
     expect(() => parseIvolDemoArgs(["--theme=neon"])).toThrow(/theme/)

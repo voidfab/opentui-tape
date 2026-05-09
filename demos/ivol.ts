@@ -13,6 +13,7 @@
  *   l       toggle color legend layer
  *   a       toggle raster axis labels
  *   m       toggle raster mesh overlay
+ *   k       toggle raster contour overlay
  *   s       save current frame as PNG into screenshots/
  *
  * Data:
@@ -105,6 +106,7 @@ const surface = new IvolSurfaceChart(root.ctx, {
   showColorLegend: true,
   showRasterLabels: false,
   rasterMesh: false,
+  rasterContours: false,
   mode: "raster",
   rasterCamera: "balanced",
   rasterCellMode: "native",
@@ -130,6 +132,7 @@ let sensitivityIdx = 0
 let showColorLegend = true
 let showRasterLabels = false
 let showRasterMesh = false
+let showRasterContours = false
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
@@ -145,6 +148,7 @@ if (args.sensitivity !== null) sensitivityIdx = nearestIndex(IVOL_SENSITIVITY, a
 if (args.colorLegend !== null) showColorLegend = args.colorLegend
 if (args.rasterLabels !== null) showRasterLabels = args.rasterLabels
 if (args.rasterMesh !== null) showRasterMesh = args.rasterMesh
+if (args.rasterContours !== null) showRasterContours = args.rasterContours
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -165,8 +169,9 @@ function refresh(): void {
   surface.setShowColorLegend(showColorLegend)
   surface.setShowRasterLabels(showRasterLabels)
   surface.setRasterMesh(showRasterMesh)
+  surface.setRasterContours(showRasterContours)
   title.content = `${formatIvolTitle(yAxis, side, mode, camera, rasterCellMode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
+  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · a axes ${showRasterLabels ? "on" : "off"} · m mesh ${showRasterMesh ? "on" : "off"} · k contours ${showRasterContours ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 refresh()
@@ -221,6 +226,10 @@ renderer.keyInput.on("keypress", (event) => {
       showRasterMesh = !showRasterMesh
       refresh()
       return
+    case "k":
+      showRasterContours = !showRasterContours
+      refresh()
+      return
     case "s":
       saveScreenshot()
       refresh()
@@ -259,6 +268,7 @@ function saveScreenshot(): void {
     colorLegend: showColorLegend,
     rasterLabels: showRasterLabels,
     rasterMesh: showRasterMesh,
+    rasterContours: showRasterContours,
   }), null, 2)}\n`)
   lastScreenshot = filename
 }

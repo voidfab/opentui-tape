@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: contour overlay experiments
-2. IV visual polish: viewport-fit projection needs a safer design
+1. IV visual polish: viewport-fit projection needs a safer design
+2. IV visual polish: contour overlay styling / density tuning
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP133: IV raster contour overlay can be toggled/captured
 - CP132: IV raster review snapshots are env-configurable
 - CP131: IV demo has startup theme/sensitivity/legend flags
 - CP130: Default IV raster camera reads as a wider surface
 - CP129: IV raster review snapshots write a manifest
-- CP128: IV screenshot manifests include overlay state
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,43 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 133 — IV raster contour overlay
+
+**Trigger**
+
+The raster surface has much better colour now, but slope and topology are still
+hard to read without some optional structure. Mesh is useful but can be noisy;
+contours are a different review layer worth testing.
+
+**What landed**
+
+- Added `contours` to `ivolSurfaceRasterPixels()`.
+- Added `rasterContours` / `setRasterContours()` to `IvolSurfaceChart`.
+- Added `k` in `d:ivol` to toggle contour overlay.
+- Added `--raster-contours` / `--no-raster-contours` startup flags.
+- Screenshot and review manifests record contour state.
+- `bun run snap:ivol` honors `TAPE_IVOL_RASTER_CONTOURS=true|false`.
+
+**Notes**
+
+- First pass worked but looked like hard black zebra stripes in native raster.
+  I reduced contour density and moved to a muted slate line before landing it.
+- Default stays contour-off. The overlay is available for review/tuning rather
+  than forced onto the main demo yet.
+
+**Verification**
+
+- `bun test tests/ivol-surface.test.ts tests/ivol-demo.test.ts
+  tests/visual/ivol-demo.visual.test.ts -u` → 26 pass, 0 fail,
+  2 snapshots, 190 expect() calls.
+- `bun run typecheck` → clean.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp133b
+  TAPE_IVOL_RASTER_CONTOURS=true TAPE_IVOL_RASTER_MESH=false bun run snap:ivol`
+  → wrote five PNGs plus manifest.
+- Opened `/tmp/opentui-tape-cp133b/ivol-raster-native.png`; contour overlay is
+  visible, useful for shape reading, but still needs future density/styling
+  refinement.
 
 ## 2026-05-08 · Checkpoint 132 — Configurable IV raster review snapshots
 

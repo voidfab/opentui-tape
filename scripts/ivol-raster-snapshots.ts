@@ -32,6 +32,7 @@ const SENSITIVITY = envPositiveNumber("TAPE_IVOL_SENSITIVITY", 1)
 const SHOW_COLOR_LEGEND = envBool("TAPE_IVOL_LEGEND", true)
 const SHOW_RASTER_LABELS = envBool("TAPE_IVOL_RASTER_LABELS", false)
 const SHOW_RASTER_MESH = envBool("TAPE_IVOL_RASTER_MESH", false)
+const SHOW_RASTER_CONTOURS = envBool("TAPE_IVOL_RASTER_CONTOURS", false)
 
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -49,6 +50,7 @@ const manifest: {
   colorLegend: boolean
   rasterLabels: boolean
   rasterMesh: boolean
+  rasterContours: boolean
   outputs: Array<{ rasterCellMode: IvolRasterCellMode, path: string }>
 } = {
   kind: "ivol-raster-review",
@@ -64,6 +66,7 @@ const manifest: {
   colorLegend: SHOW_COLOR_LEGEND,
   rasterLabels: SHOW_RASTER_LABELS,
   rasterMesh: SHOW_RASTER_MESH,
+  rasterContours: SHOW_RASTER_CONTOURS,
   outputs: [],
 }
 
@@ -116,6 +119,7 @@ async function writeRasterSnapshot(rasterCellMode: IvolRasterCellMode): Promise<
       showColorLegend: SHOW_COLOR_LEGEND,
       showRasterLabels: SHOW_RASTER_LABELS,
       rasterMesh: SHOW_RASTER_MESH,
+      rasterContours: SHOW_RASTER_CONTOURS,
       theme: { palette: paletteForTheme(THEME) },
     }))
     root.add(new TextRenderable(root.ctx, {
