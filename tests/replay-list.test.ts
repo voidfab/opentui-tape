@@ -5,8 +5,11 @@ import { join } from "node:path"
 import { PNG } from "pngjs"
 import {
   filterRecordingSessions,
+  formatRecordingPickerWindow,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
+  moveRecordingPickerIndex,
+  parseRecordingPickerAction,
   parseRecordingPickInput,
   pickRecordingSession,
   renderPngAnsiThumbnail,
@@ -108,6 +111,34 @@ describe("replay list formatting", () => {
     expect(parseRecordingPickInput("0")).toBeNull()
     expect(parseRecordingPickInput("1.5")).toBeNull()
     expect(parseRecordingPickInput("nope")).toBeNull()
+  })
+
+  test("parses picker navigation commands", () => {
+    expect(parseRecordingPickerAction("\n")).toEqual({ kind: "confirm" })
+    expect(parseRecordingPickerAction("j")).toEqual({ kind: "move", delta: 1 })
+    expect(parseRecordingPickerAction("down")).toEqual({ kind: "move", delta: 1 })
+    expect(parseRecordingPickerAction("k")).toEqual({ kind: "move", delta: -1 })
+    expect(parseRecordingPickerAction("previous")).toEqual({ kind: "move", delta: -1 })
+    expect(parseRecordingPickerAction("3")).toEqual({ kind: "pick", index: 3 })
+    expect(parseRecordingPickerAction("q")).toEqual({ kind: "quit" })
+    expect(parseRecordingPickerAction("wat")).toEqual({ kind: "invalid" })
+  })
+
+  test("moves picker selection with wrapping", () => {
+    expect(moveRecordingPickerIndex(1, 1, 3)).toBe(2)
+    expect(moveRecordingPickerIndex(3, 1, 3)).toBe(1)
+    expect(moveRecordingPickerIndex(1, -1, 3)).toBe(3)
+    expect(moveRecordingPickerIndex(99, 1, 0)).toBe(1)
+  })
+
+  test("formats a windowed picker with a visible selected row", () => {
+    const sessions = Array.from({ length: 5 }, (_, i) => session({ sessionDir: `screenshots/${i + 1}` }))
+
+    expect(formatRecordingPickerWindow(sessions, 4, { limit: 3 })).toBe([
+      "  3. screenshots/3 2026-05-07T00:00:00.000Z",
+      "> 4. screenshots/4 2026-05-07T00:00:00.000Z",
+      "  5. screenshots/5 2026-05-07T00:00:00.000Z",
+    ].join("\n"))
   })
 })
 

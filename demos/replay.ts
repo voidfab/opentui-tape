@@ -71,9 +71,11 @@ import {
 import { ReplayBookCursor } from "./replay-book-cursor.ts"
 import {
   filterRecordingSessions,
+  formatRecordingPickerWindow,
   formatRecordingSessionLine,
   formatRecordingSessionThumbnail,
-  parseRecordingPickInput,
+  moveRecordingPickerIndex,
+  parseRecordingPickerAction,
   pickRecordingSession,
 } from "./replay-list.ts"
 import {
@@ -256,19 +258,34 @@ async function pickReplayPath(
       process.stderr.write(`replay: no recording sessions found under ${rootDir}\n`)
       process.exit(2)
     }
-    for (const [idx, session] of sessions.slice(0, 10).entries()) {
-      process.stdout.write(`${formatRecordingSessionLine(idx + 1, session)}\n`)
-      if (thumbs) process.stdout.write(`${formatRecordingSessionThumbnail(session)}\n`)
-    }
+    let selectedIndex = 1
     const rl = createInterface({ input, output })
-    const answer = await rl.question("pick recording number: ")
-    rl.close()
-    const parsed = parseRecordingPickInput(answer)
-    if (parsed === null) {
-      process.stderr.write(`replay: invalid recording selection: ${answer.trim()}\n`)
-      process.exit(2)
+    try {
+      while (true) {
+        process.stdout.write(`${formatRecordingPickerWindow(sessions, selectedIndex, { thumbs })}\n`)
+        const answer = await rl.question("pick recording (enter select, j/k move, number jump, q quit): ")
+        const action = parseRecordingPickerAction(answer)
+        if (action.kind === "confirm") {
+          index = selectedIndex
+          break
+        }
+        if (action.kind === "pick") {
+          index = action.index
+          break
+        }
+        if (action.kind === "move") {
+          selectedIndex = moveRecordingPickerIndex(selectedIndex, action.delta, sessions.length)
+          continue
+        }
+        if (action.kind === "quit") {
+          process.stdout.write("replay: picker cancelled\n")
+          process.exit(0)
+        }
+        process.stdout.write(`replay: invalid selection: ${answer.trim()}\n`)
+      }
+    } finally {
+      rl.close()
     }
-    index = parsed
   }
   const picked = pickRecordingSession(sessions, index)
   if (picked === null) {

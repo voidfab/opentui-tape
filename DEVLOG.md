@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. IV visual polish: viewport-fit projection needs a safer design
-2. Replay UX: keyboard-navigable picker list
-3. Demo timeframe control: rebuild candles when interval changes
+2. Demo timeframe control: rebuild candles when interval changes
+3. Recording UX: safer thumbnail/terminal fallback
 4. IV visual polish: contour colour/alpha tuning
 5. Phase break: Deribit adapter architecture
 
 ## Recent (≤5)
 
+- CP142: Replay picker has keyboard navigation
 - CP141: Options picker marker and wrapping navigation
 - CP140: Options split-pane demo has visual baseline
 - CP139: IV contour density is configurable
 - CP138: IV camera manifest has native review checklist
-- CP137: IV steep camera preset is usable again
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,28 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 142 — Replay picker keyboard navigation
+
+**Trigger**
+
+The replay picker still behaved like a one-shot numbered prompt. That was
+fragile when scanning multiple recordings, and it encouraged users to rerun the
+command after every small selection mistake.
+
+**What landed**
+
+- Added explicit picker action parsing for `j/k`, `n/p`, `up/down`, Enter,
+  numeric jumps, and quit.
+- Added wrapping selection movement so the picker can cycle through recordings.
+- Added a small windowed list renderer with a visible `>` selected row. It uses
+  plain text only; no alternate screen or cursor-control escape sequences.
+- Wired `--pick` to loop until confirm, numeric jump, or cancel.
+
+**Verification**
+
+- `bun test tests/replay-list.test.ts` → 10 pass, 0 fail, 33 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 141 — Options picker UX
 

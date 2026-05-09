@@ -27,9 +27,64 @@ export function pickRecordingSession(
   return sessions[index - 1] ?? null
 }
 
+export type RecordingPickerAction =
+  | { readonly kind: "confirm" }
+  | { readonly kind: "move", readonly delta: number }
+  | { readonly kind: "pick", readonly index: number }
+  | { readonly kind: "quit" }
+  | { readonly kind: "invalid" }
+
 export function parseRecordingPickInput(input: string): number | null {
   const parsed = Number(input.trim())
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+export function parseRecordingPickerAction(input: string): RecordingPickerAction {
+  const trimmed = input.trim().toLowerCase()
+  if (trimmed.length === 0) return { kind: "confirm" }
+  if (trimmed === "q" || trimmed === "quit" || trimmed === "exit") return { kind: "quit" }
+  if (trimmed === "j" || trimmed === "n" || trimmed === "next" || trimmed === "down") {
+    return { kind: "move", delta: 1 }
+  }
+  if (trimmed === "k" || trimmed === "p" || trimmed === "prev" || trimmed === "previous" || trimmed === "up") {
+    return { kind: "move", delta: -1 }
+  }
+  const index = parseRecordingPickInput(trimmed)
+  return index === null ? { kind: "invalid" } : { kind: "pick", index }
+}
+
+export function moveRecordingPickerIndex(index: number, delta: number, length: number): number {
+  const count = Math.max(0, Math.floor(length))
+  if (count <= 0) return 1
+  const current = Number.isInteger(index) ? index : 1
+  const zeroBased = ((current - 1 + delta) % count + count) % count
+  return zeroBased + 1
+}
+
+export function formatRecordingPickerWindow(
+  sessions: ReadonlyArray<RecordingSessionInfo>,
+  selectedIndex: number,
+  options: { readonly limit?: number, readonly thumbs?: boolean } = {},
+): string {
+  const limit = Math.max(1, Math.floor(options.limit ?? 10))
+  const selected = Math.min(Math.max(1, Math.floor(selectedIndex)), Math.max(1, sessions.length))
+  const half = Math.floor(limit / 2)
+  const maxStart = Math.max(0, sessions.length - limit)
+  const start = Math.min(Math.max(0, selected - 1 - half), maxStart)
+  const end = Math.min(sessions.length, start + limit)
+  const lines: string[] = []
+  for (let i = start; i < end; i++) {
+    const session = sessions[i]
+    if (session === undefined) continue
+    const index = i + 1
+    const marker = index === selected ? ">" : " "
+    lines.push(`${marker} ${formatRecordingSessionLine(index, session)}`)
+    if (options.thumbs === true && index === selected) {
+      lines.push(formatRecordingSessionThumbnail(session))
+    }
+  }
+  if (sessions.length > end) lines.push(`  ... ${sessions.length - end} more`)
+  return lines.join("\n")
 }
 
 export function formatRecordingSessionLine(index: number, session: RecordingSessionInfo): string {
