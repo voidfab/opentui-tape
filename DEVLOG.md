@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: fix unusable steep camera preset
-2. IV visual polish: viewport-fit projection needs a safer design
-3. IV visual polish: contour overlay styling / density tuning
-4. Options polish: split-pane visual baseline; keyboard picker UX
+1. IV visual polish: viewport-fit projection needs a safer design
+2. IV visual polish: contour overlay styling / density tuning
+3. Options polish: split-pane visual baseline; keyboard picker UX
+4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP137: IV steep camera preset is usable again
 - CP136: IV front camera preset is usable again
 - CP135: Ad hoc IV camera-angle screenshot workflow
 - CP134: IV review script can emit all camera presets
 - CP133: IV raster contour overlay can be toggled/captured
-- CP132: IV raster review snapshots are env-configurable
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,27 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 137 — IV steep camera retune
+
+**Trigger**
+
+After fixing `front`, the `steep` preset still had the same core problem:
+too much of the surface was shoved into the right side and legend area.
+
+**What landed**
+
+- Retuned the `steep` raster camera preset.
+- Kept a taller/higher read than `balanced` while shifting the surface left
+  and reducing the old wall-like exaggeration.
+
+**Verification**
+
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp137 TAPE_IVOL_CAMERA=steep
+  TAPE_IVOL_RASTER_MESH=false bun run snap:ivol` → wrote five PNGs plus
+  manifest.
+- Opened `/tmp/opentui-tape-cp137/ivol-raster-native.png`; steep is now
+  distinct and framed instead of clipped into the right edge.
 
 ## 2026-05-08 · Checkpoint 136 — IV front camera retune
 
