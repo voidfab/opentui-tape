@@ -13,20 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Raster IV polish: product fixture metadata; screenshot manifest browser
-2. Options polish: split-pane visual baseline; keyboard picker UX
-3. Replay UX: keyboard-navigable picker list
-4. tape-store v1: lockfile coordination; ts-indexed seek
+1. IV raster cells: ctx-style quarter/sextant/Braille encoder
+2. IV demo controls: raster-cell mode presets and screenshot manifests
+3. Options polish: split-pane visual baseline; keyboard picker UX
+4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP116: Documented ctx.graphics IV surface adoption plan
 - CP112: Options demo colour legend uses true-colour swatches
 - CP113: Options demo can save split-pane review PNGs
 - CP114: Options screenshots write adjacent review manifests
 - CP115: Options demo accepts startup metric/theme/selection presets
-- CP111: IV screenshots write adjacent review manifests
-- CP110: IV demo accepts startup view/camera/axis/side presets
 
 ## Pinned tips (≤5)
 
@@ -37,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 116 — ctx.graphics IV surface plan
+
+**Trigger**
+
+The IV raster still reads chunkier than the reference surface imagery. A review
+of `ctx.graphics` showed that the useful idea is not the full C graphics stack,
+but its framebuffer-to-terminal-cell conversion path.
+
+**What landed**
+
+- Added `_ref/charting/ctx-graphics-ivol-surface-plan.md`.
+- Captured the ctx-inspired architecture:
+  RGBA raster buffer → quarter/sextant/Braille terminal cells → OpenTUI buffer.
+- Documented the next checkpoint sequence for portable IV raster cell encoders,
+  renderable integration, demo controls, and eventual glyphfit boundary review.
+
+**Notes**
+
+- `drawSuperSampleBuffer()` remains useful, but direct terminal-cell encoding is
+  the portable path we can test and tune ourselves.
+
+**Verification**
+
+- Documentation-only checkpoint; no tests required.
 
 ## 2026-05-08 · Checkpoint 115 — Options startup presets
 
