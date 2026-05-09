@@ -61,6 +61,16 @@ export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
 
 export type IvolRasterCamera = "balanced" | "front" | "steep"
 
+export interface IvolSurfaceRasterProjectionBounds {
+  readonly minX: number
+  readonly maxX: number
+  readonly minY: number
+  readonly maxY: number
+  readonly finitePoints: number
+  readonly clippedPoints: number
+  readonly clipped: boolean
+}
+
 const ISO_CHARS = [".", ".", "·", "•", "•"] as const
 const FULL: CellOp["sv"] = [1, 1, 1, 1, 1, 1]
 
@@ -259,6 +269,47 @@ export function ivolSurfaceRasterPixels(
   return pixels
 }
 
+export function ivolSurfaceRasterProjectionBounds(
+  surface: IvolSurface,
+  opts: IvolSurfaceRasterOptions,
+): IvolSurfaceRasterProjectionBounds | null {
+  const width = Math.max(0, Math.floor(opts.pixelWidth))
+  const height = Math.max(0, Math.floor(opts.pixelHeight))
+  if (width <= 0 || height <= 0 || surface.columns <= 0 || surface.rows <= 0) return null
+
+  const bounds = resolveIvolBounds(surface, opts)
+  if (bounds === null) return null
+  const [min, max] = bounds
+  const sampleColumns = Math.max(surface.columns, Math.floor(opts.sampleColumns ?? Math.max(48, width * 0.9)))
+  const sampleRows = Math.max(surface.rows, Math.floor(opts.sampleRows ?? Math.max(28, height * 0.75)))
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  let finitePoints = 0
+  let clippedPoints = 0
+
+  for (let row = 0; row < sampleRows; row++) {
+    const ny = sampleRows <= 1 ? 0.5 : row / (sampleRows - 1)
+    for (let col = 0; col < sampleColumns; col++) {
+      const nx = sampleColumns <= 1 ? 0.5 : col / (sampleColumns - 1)
+      const value = sampleSurfaceValue(surface, nx, ny)
+      if (value === null) continue
+      const nz = normalize(value, min, max)
+      const point = projectRasterRaw(nx, ny, nz, width, height, opts.camera ?? "balanced")
+      minX = Math.min(minX, point.x)
+      maxX = Math.max(maxX, point.x)
+      minY = Math.min(minY, point.y)
+      maxY = Math.max(maxY, point.y)
+      finitePoints++
+      if (point.x < 0 || point.x >= width || point.y < 0 || point.y >= height) clippedPoints++
+    }
+  }
+
+  if (finitePoints === 0) return null
+  return { minX, maxX, minY, maxY, finitePoints, clippedPoints, clipped: clippedPoints > 0 }
+}
+
 function sampleSurfaceValue(surface: IvolSurface, nx: number, ny: number): number | null {
   if (surface.columns <= 0 || surface.rows <= 0) return null
   if (surface.columns === 1 && surface.rows === 1) return finiteAt(surface, 0, 0)
@@ -358,16 +409,31 @@ function projectRaster(
   height: number,
   camera: IvolRasterCamera,
 ): RasterPoint {
-  const params = rasterCameraParams(camera)
-  const px = params.xBase + (nx - ny) * params.skew
-  const py = params.yBase + (nx + ny) * params.termSlope - nz * params.heightScale
+  const raw = projectRasterRaw(nx, ny, nz, width, height, camera)
   return {
-    x: clampInt(Math.round(px * (width - 1)), 0, width - 1),
-    y: clampInt(Math.round(py * (height - 1)), 0, height - 1),
+    x: clampInt(raw.x, 0, width - 1),
+    y: clampInt(raw.y, 0, height - 1),
     depth: 0,
     norm: nz,
     color: { r: 255, g: 255, b: 255, a: 255 },
     valid: true,
+  }
+}
+
+function projectRasterRaw(
+  nx: number,
+  ny: number,
+  nz: number,
+  width: number,
+  height: number,
+  camera: IvolRasterCamera,
+): { x: number, y: number } {
+  const params = rasterCameraParams(camera)
+  const px = params.xBase + (nx - ny) * params.skew
+  const py = params.yBase + (nx + ny) * params.termSlope - nz * params.heightScale
+  return {
+    x: Math.round(px * (width - 1)),
+    y: Math.round(py * (height - 1)),
   }
 }
 

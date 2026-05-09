@@ -21,9 +21,10 @@ export {
   type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
 } from "./options.ts"
 export {
-  buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels,
+  buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels, ivolSurfaceRasterProjectionBounds,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
-  type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
+  type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions,
+  type IvolSurfaceRasterProjectionBounds, type IvolXAxis, type IvolYAxis,
 } from "./ivol-surface.ts"
 export {
   rgbaToTerminalCells, terminalRasterCellSize,

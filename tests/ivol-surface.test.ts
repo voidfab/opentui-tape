@@ -4,6 +4,7 @@ import {
   buildIvolSurface,
   ivolSurfaceIsoCells,
   ivolSurfaceRasterPixels,
+  ivolSurfaceRasterProjectionBounds,
   type OptionQuote,
 } from "../src/index.ts"
 
@@ -174,6 +175,25 @@ describe("buildIvolSurface", () => {
     })
 
     expect(Buffer.compare(Buffer.from(balanced), Buffer.from(front))).not.toBe(0)
+  })
+
+  test("raster projection bounds report unclamped camera fit", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const bounds = ivolSurfaceRasterProjectionBounds(surface, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      camera: "balanced",
+    })
+
+    expect(bounds).not.toBeNull()
+    expect(bounds!.finitePoints).toBeGreaterThan(100)
+    expect(bounds!.clipped).toBe(false)
+    expect(bounds!.minX).toBeGreaterThanOrEqual(0)
+    expect(bounds!.maxX).toBeLessThan(80)
+    expect(bounds!.minY).toBeGreaterThanOrEqual(0)
+    expect(bounds!.maxY).toBeLessThan(48)
   })
 
   test("raster triangle fills create shaded colours beyond palette stops", () => {

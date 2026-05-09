@@ -30,9 +30,10 @@ export {
   buildOptionChainSurface,
   type OptionExpiry, type OptionMetric, type OptionQuote,
   type OptionSurface, type OptionSurfaceOptions, type OptionType, type StrikeOrder,
-  buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels,
+  buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels, ivolSurfaceRasterProjectionBounds,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
-  type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
+  type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions,
+  type IvolSurfaceRasterProjectionBounds, type IvolXAxis, type IvolYAxis,
   rgbaToTerminalCells, terminalRasterCellSize,
   type TerminalRasterCell, type TerminalRasterMode, type TerminalRasterOptions,
 } from "./cell-math/index.ts"

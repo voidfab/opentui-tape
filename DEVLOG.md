@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: viewport-fit projection needs a safer design
+1. IV visual polish: add projection fit checks to camera snapshots
 2. Demo timeframe control: rebuild candles when interval changes
 3. Recording UX: replay picker paging/search refinements
 4. IV visual polish: contour colour/alpha tuning
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP144: IV raster projection bounds are inspectable
 - CP143: Replay thumbnails are text-safe by default
 - CP142: Replay picker has keyboard navigation
 - CP141: Options picker marker and wrapping navigation
 - CP140: Options split-pane demo has visual baseline
-- CP139: IV contour density is configurable
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,29 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 144 — IV raster projection bounds
+
+**Trigger**
+
+Camera tweaks are currently judged from screenshots only. That is useful, but
+it does not give tests or scripts a direct way to catch accidental clipping
+before a reviewer opens the PNGs.
+
+**What landed**
+
+- Added `ivolSurfaceRasterProjectionBounds()`.
+- The helper samples the same surface grid as the raster renderer but reports
+  raw, unclamped projected extents and clipped-point counts.
+- Exported the helper and its result type from the public cell-math surface.
+- Added unit coverage that asserts the balanced camera fits a representative
+  raster viewport without clipping.
+
+**Verification**
+
+- `bun test tests/ivol-surface.test.ts` → 14 pass, 0 fail,
+  141 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 143 — Text-safe replay thumbnails
 
