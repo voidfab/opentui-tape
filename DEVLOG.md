@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: fix unusable front/steep camera presets
+1. IV visual polish: fix unusable steep camera preset
 2. IV visual polish: viewport-fit projection needs a safer design
 3. IV visual polish: contour overlay styling / density tuning
 4. Options polish: split-pane visual baseline; keyboard picker UX
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP136: IV front camera preset is usable again
 - CP135: Ad hoc IV camera-angle screenshot workflow
 - CP134: IV review script can emit all camera presets
 - CP133: IV raster contour overlay can be toggled/captured
 - CP132: IV raster review snapshots are env-configurable
-- CP131: IV demo has startup theme/sensitivity/legend flags
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,28 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 136 — IV front camera retune
+
+**Trigger**
+
+The new ad hoc camera review made the `front` preset's failure obvious: it was
+right-biased, clipped into the legend, and read more like a wall than a
+surface.
+
+**What landed**
+
+- Retuned the `front` raster camera preset.
+- Shifted the projection left, reduced height exaggeration, and kept a flatter
+  perspective appropriate for a front-biased view.
+
+**Verification**
+
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp136 TAPE_IVOL_CAMERA=front
+  TAPE_IVOL_RASTER_MESH=false bun run snap:ivol` → wrote five PNGs plus
+  manifest.
+- Opened `/tmp/opentui-tape-cp136/ivol-raster-native.png`; the front view now
+  reads as a low surface and stays clear of the legend.
 
 ## 2026-05-08 · Checkpoint 135 — Ad hoc IV camera-angle review
 
