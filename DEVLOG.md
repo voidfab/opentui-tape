@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. IV visual polish: viewport-fit projection needs a safer design
-2. Options polish: split-pane visual baseline; keyboard picker UX
+2. Options polish: keyboard picker UX
 3. Replay UX: keyboard-navigable picker list
 4. Demo timeframe control: rebuild candles when interval changes
 5. IV visual polish: contour colour/alpha tuning
 
 ## Recent (≤5)
 
+- CP140: Options split-pane demo has visual baseline
 - CP139: IV contour density is configurable
 - CP138: IV camera manifest has native review checklist
 - CP137: IV steep camera preset is usable again
 - CP136: IV front camera preset is usable again
-- CP135: Ad hoc IV camera-angle screenshot workflow
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 140 — Options split-pane visual baseline
+
+**Trigger**
+
+The options demo had component-level `OptionChain` visual coverage, but not a
+full split-pane baseline covering the actual demo composition: title, legends,
+call/put panes, comparison row, detail rows, and help chrome.
+
+**What landed**
+
+- Added `tests/visual/options-demo.visual.test.ts`.
+- Snapshot covers the split calls/puts composition with open-interest metric,
+  side heatmap theme, sensitivity, selected expiry/strike, pair comparison,
+  color legend, and per-side detail rows.
+
+**Verification**
+
+- `bun test tests/visual/options-demo.visual.test.ts -u` → 1 pass,
+  1 snapshot.
+- `bun test tests/visual/options-demo.visual.test.ts
+  tests/visual/option-chain.visual.test.ts tests/options-metrics.test.ts
+  tests/options-detail.test.ts` → 23 pass, 0 fail, 6 snapshots,
+  58 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 139 — IV contour density controls
 
