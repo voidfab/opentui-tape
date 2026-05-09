@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { IvolSurfaceChart, type OptionQuote } from "../../src/index.ts"
+import { IvolSurfaceChart, type IvolRasterCellMode, type OptionQuote } from "../../src/index.ts"
 import { renderToFrame } from "./helpers.ts"
 
 const QUOTES: OptionQuote[] = [
@@ -136,4 +136,31 @@ describe("IvolSurface visual", () => {
     })
     expect(frame).toMatchSnapshot()
   })
+
+  for (const rasterCellMode of ["native", "quarter", "sextant", "braille", "block"] as const satisfies readonly IvolRasterCellMode[]) {
+    test(`snapshots raster cell mode ${rasterCellMode}`, async () => {
+      const frame = await renderToFrame(44, 12, (ctx, root) => {
+        const surface = new IvolSurfaceChart(ctx, {
+          width: 44,
+          height: 12,
+          quotes: QUOTES,
+          referencePrice: 100,
+          yAxis: "strike",
+          yOrder: "ascending",
+          mode: "raster",
+          rasterCamera: "balanced",
+          rasterCellMode,
+          min: 0.20,
+          max: 0.70,
+          showColorLegend: true,
+        })
+        root.add(surface)
+        return surface
+      })
+      expect(frame).toContain(`raster/${rasterCellMode}`)
+      expect(frame).toContain("IV")
+      expect(frame).toContain("term")
+      expect(frame).toMatchSnapshot()
+    })
+  }
 })

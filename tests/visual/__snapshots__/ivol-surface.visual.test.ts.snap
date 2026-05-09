@@ -76,3 +76,88 @@ exports[`IvolSurface visual can render a color legend layer 1`] = `
 IV 20%-70% · all · y=ln(K/F)          
 "
 `;
+
+exports[`IvolSurface visual snapshots raster cell mode native 1`] = `
+"
+████████████████████████████████████████70%█
+████████████████████████████████████████████
+██████IV████████skew████████████████████████
+█████████████████▀▀▀▀▀▀▀▀▀▀▀▀▀▐█████████████
+████████████████▘▛▄▄▄▄▄▄▄▀▀▀▜▐▟█████████████
+███████▌▌▌▌▌▐▐▐▐▐▐▐█▌▀▜▄▄▄term██████████████
+███████▙▄▄▄▄▄▄▄▀▀▀▀▀▀▐▐▐▗▖▌▄████████████████
+██████████▀▄▄▄▄▄▄▄▄▄▄▄▄▟▐▗▀█████████████████
+████████▄▄▄████████████████▄▄▄██████████████
+████████████████████████████████████████████
+████████████████████████████████████████20%█
+IV 20%-70% · all · y=strike · raster/native█
+"
+`;
+
+exports[`IvolSurface visual snapshots raster cell mode quarter 1`] = `
+"
+                                      █ 70% 
+                ▗▄▄▄▄▄▄▄▄▄▄▄▄▖▖       █     
+      IV        skew▙▄▖▀▀▀▜▐▌▌▌       █     
+       ▝▀▀▀▀▀▀▀▄▄▄▄▄ ▌▌▌▌▐▐▝▘         █     
+        ▀▀▀▀▀▝▀▀▀▀▀▀▝▀▀▀▘▘▀▀▀▀        █     
+                          term        █     
+                                      █     
+                                      █     
+                                      █     
+                                      █     
+                                      █ 20% 
+IV 20%-70% · all · y=strike · raster/quarter
+"
+`;
+
+exports[`IvolSurface visual snapshots raster cell mode sextant 1`] = `
+"
+                                      █ 70% 
+                 🬭🬭🬹🬭🬭🬭🬭🬭🬭🬭🬭🬭🬏🬓       █     
+      IV🬹🬹🬹🬹🬹🬹🬹🬹skew🬹🬰🬒🬊🬊🬎🬎🬨▌🬄🬀       █     
+       🬁🬂🬂🬎🬎🬊🬎🬎🬎🬎🬎🬎🬎🬎🬎🬎▌▌▐🬎🬁          █     
+        🬂🬂🬂               🬁🬂🬂🬂        █     
+                          term        █     
+                                      █     
+                                      █     
+                                      █     
+                                      █     
+                                      █ 20% 
+IV 20%-70% · all · y=strike · raster/sextant
+"
+`;
+
+exports[`IvolSurface visual snapshots raster cell mode braille 1`] = `
+"
+                                      █ 70% 
+                 ⣀⣀⣤⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⡄       █     
+      IV⣤⣤⣤⣤⣤⣤⣤⣤skew⣭⣙⡛⠛⠛⠛⠛⢻⡆⠇⠁       █     
+       ⠈⠉⠉⠛⠉⠛⠛⠛⠛⠛⠛⠛⠛⠛⠿⠿⠿⡏⡿⠛⠈          █     
+        ⠉⠉⠉                ⠉⠉⠉        █     
+                          term        █     
+                                      █     
+                                      █     
+                                      █     
+                                      █     
+                                      █ 20% 
+IV 20%-70% · all · y=strike · raster/braille
+"
+`;
+
+exports[`IvolSurface visual snapshots raster cell mode block 1`] = `
+"
+                                      █ 70% 
+       ████████████████████████       █     
+      IV████████skew███████████       █     
+       ████████████████████████       █     
+       ███████████████████████        █     
+                          term        █     
+                                      █     
+                                      █     
+                                      █     
+                                      █     
+                                      █ 20% 
+IV 20%-70% · all · y=strike · raster/block  
+"
+`;

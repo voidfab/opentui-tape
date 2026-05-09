@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV raster snapshots: baseline every cell encoder
-2. IV visual polish: tune native raster density/camera fit
-3. IV visual polish: mesh/contour overlay experiments
-4. Options polish: split-pane visual baseline; keyboard picker UX
+1. IV visual polish: tune native raster density/camera fit
+2. IV visual polish: mesh/contour overlay experiments
+3. Options polish: split-pane visual baseline; keyboard picker UX
+4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP121: Snapshot all IV raster cell encoders
 - CP120: IV demo defaults to strike + raster/native
 - CP119: IV demo can select raster cell encoder modes
 - CP118: IV raster renderable uses terminal-cell encoder by default
 - CP117: Added ctx-style RGBA-to-terminal-cell encoder
-- CP116: Documented ctx.graphics IV surface adoption plan
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 121 — IV raster mode baselines
+
+**Trigger**
+
+The IV surface has several raster paths now, and visual polish needs stable
+before/after evidence for each one rather than ad-hoc terminal impressions.
+
+**What landed**
+
+- Added a visual snapshot matrix for `native`, `quarter`, `sextant`, `braille`,
+  and `block` raster cell modes.
+- Each snapshot uses the same strike-axis, balanced-camera surface, making mode
+  differences easier to review.
+- Assertions verify the active raster label and the presence of the core IV and
+  term labels before matching the full snapshot.
+
+**Tests**
+
+- Added five new visual snapshots in `ivol-surface.visual.test.ts`.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/visual/ivol-surface.visual.test.ts -u` → 11 pass,
+  0 fail, 11 snapshots, 28 expect() calls.
 
 ## 2026-05-08 · Checkpoint 120 — IV strike/native defaults
 
