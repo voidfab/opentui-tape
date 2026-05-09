@@ -57,12 +57,26 @@ describe("replay list formatting", () => {
       previewWidth: 960,
       previewHeight: 540,
       notes: "late-session breakout",
-    }))
+    }), { mode: "ansi" })
 
     expect(formatted).toContain("preview: 960x540")
     expect(formatted).toContain("\x1b[38;2;")
     expect(formatted).toContain("▀")
     expect(formatted).toContain("note: late-session breakout")
+  })
+
+  test("renders text-safe preview metadata by default", () => {
+    const formatted = formatRecordingSessionThumbnail(session({
+      previewPath: "screenshots/tape-DEMO/preview.png",
+      previewWidth: 960,
+      previewHeight: 540,
+      notes: "late-session breakout",
+    }))
+
+    expect(formatted).toBe([
+      "   preview: 960x540 screenshots/tape-DEMO/preview.png",
+      "   note: late-session breakout",
+    ].join("\n"))
   })
 
   test("renders a stable empty preview row when a session has no preview", () => {

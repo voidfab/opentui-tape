@@ -121,6 +121,7 @@ interface ReplayArgs {
   readonly force: boolean
   readonly move: boolean
   readonly thumbs: boolean
+  readonly ansiThumbs: boolean
   readonly pick: number | "interactive" | null
   readonly notes: string | null
   readonly search: string | null
@@ -138,6 +139,7 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   let force = false
   let move = false
   let thumbs = false
+  let ansiThumbs = false
   let pick: number | "interactive" | null = null
   let notes: string | null = null
   let search: string | null = null
@@ -152,6 +154,8 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
     if (arg === "--force") { force = true; continue }
     if (arg === "--move") { move = true; continue }
     if (arg === "--thumbs") { thumbs = true; continue }
+    if (arg === "--ansi-thumbs" || arg === "--thumbs=ansi") { thumbs = true; ansiThumbs = true; continue }
+    if (arg === "--thumbs=text" || arg === "--thumbs=metadata") { thumbs = true; ansiThumbs = false; continue }
     if (arg === "--pick") { pick = "interactive"; continue }
     if (arg.startsWith("--pick=")) {
       const n = Number(arg.slice("--pick=".length))
@@ -172,11 +176,11 @@ function parseArgs(argv: ReadonlyArray<string>): ReplayArgs {
   }
   if (positional.length === 0 && !latest && !list && pick === null) {
     process.stderr.write(
-      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pick[=N] | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
+      "usage: bun run demos/replay.ts <path.tape.json | path.jsonl | session-dir | --latest | --list | --pick[=N] | --pack path> [--fast | --speed=N | --force | --move | --out=DIR | --thumbs | --ansi-thumbs | --note=TEXT | --tag=TAG | --search=TEXT]\n",
     )
     process.exit(2)
   }
-  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, pick, notes, search, tags, outDir, speed }
+  return { path: positional[0] ?? null, fast, list, latest, pack, force, move, thumbs, ansiThumbs, pick, notes, search, tags, outDir, speed }
 }
 
 const args = parseArgs(process.argv)
@@ -192,7 +196,9 @@ if (args.list) {
   }
   for (const [idx, session] of sessions.slice(0, 10).entries()) {
     process.stdout.write(`${formatRecordingSessionLine(idx + 1, session)}\n`)
-    if (args.thumbs) process.stdout.write(`${formatRecordingSessionThumbnail(session)}\n`)
+    if (args.thumbs) {
+      process.stdout.write(`${formatRecordingSessionThumbnail(session, { mode: args.ansiThumbs ? "ansi" : "metadata" })}\n`)
+    }
   }
   process.exit(0)
 }
@@ -221,7 +227,7 @@ if (args.pack) {
 const replayPath = args.latest
   ? findLatestRecordingSession(recordingRoot)
   : args.pick !== null
-    ? await pickReplayPath(recordingRoot, args.pick, args.tags, args.search, args.thumbs)
+    ? await pickReplayPath(recordingRoot, args.pick, args.tags, args.search, args.thumbs, args.ansiThumbs)
     : args.path
 
 if (replayPath === null) {
@@ -251,6 +257,7 @@ async function pickReplayPath(
   tags: readonly string[],
   query: string | null,
   thumbs: boolean,
+  ansiThumbs: boolean,
 ): Promise<string | null> {
   const sessions = filterRecordingSessions(listRecordingSessions(rootDir), { tags, query })
   if (index === "interactive") {
@@ -262,7 +269,10 @@ async function pickReplayPath(
     const rl = createInterface({ input, output })
     try {
       while (true) {
-        process.stdout.write(`${formatRecordingPickerWindow(sessions, selectedIndex, { thumbs })}\n`)
+        process.stdout.write(`${formatRecordingPickerWindow(sessions, selectedIndex, {
+          thumbs,
+          thumbnailMode: ansiThumbs ? "ansi" : "metadata",
+        })}\n`)
         const answer = await rl.question("pick recording (enter select, j/k move, number jump, q quit): ")
         const action = parseRecordingPickerAction(answer)
         if (action.kind === "confirm") {

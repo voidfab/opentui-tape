@@ -64,7 +64,7 @@ export function moveRecordingPickerIndex(index: number, delta: number, length: n
 export function formatRecordingPickerWindow(
   sessions: ReadonlyArray<RecordingSessionInfo>,
   selectedIndex: number,
-  options: { readonly limit?: number, readonly thumbs?: boolean } = {},
+  options: { readonly limit?: number, readonly thumbs?: boolean, readonly thumbnailMode?: RecordingThumbnailMode } = {},
 ): string {
   const limit = Math.max(1, Math.floor(options.limit ?? 10))
   const selected = Math.min(Math.max(1, Math.floor(selectedIndex)), Math.max(1, sessions.length))
@@ -80,7 +80,9 @@ export function formatRecordingPickerWindow(
     const marker = index === selected ? ">" : " "
     lines.push(`${marker} ${formatRecordingSessionLine(index, session)}`)
     if (options.thumbs === true && index === selected) {
-      lines.push(formatRecordingSessionThumbnail(session))
+      lines.push(options.thumbnailMode === undefined
+        ? formatRecordingSessionThumbnail(session)
+        : formatRecordingSessionThumbnail(session, { mode: options.thumbnailMode }))
     }
   }
   if (sessions.length > end) lines.push(`  ... ${sessions.length - end} more`)
@@ -96,7 +98,12 @@ export function formatRecordingSessionLine(index: number, session: RecordingSess
   return `${index}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${tags}${preview}`
 }
 
-export function formatRecordingSessionThumbnail(session: RecordingSessionInfo): string {
+export type RecordingThumbnailMode = "metadata" | "ansi"
+
+export function formatRecordingSessionThumbnail(
+  session: RecordingSessionInfo,
+  options: { readonly mode?: RecordingThumbnailMode } = {},
+): string {
   if (session.previewPath === undefined) {
     return ["   preview: none", ...noteLines(session.notes)].join("\n")
   }
@@ -104,6 +111,13 @@ export function formatRecordingSessionThumbnail(session: RecordingSessionInfo): 
   const dims = session.previewWidth === undefined || session.previewHeight === undefined
     ? "unknown"
     : `${session.previewWidth}x${session.previewHeight}`
+  if (options.mode !== "ansi") {
+    return [
+      `   preview: ${dims} ${session.previewPath}`,
+      ...noteLines(session.notes),
+    ].join("\n")
+  }
+
   const thumbnail = renderPngAnsiThumbnail(session.previewPath) ?? fallbackThumbnail(session.previewWidth, session.previewHeight)
   return [
     `   preview: ${dims} ${session.previewPath}`,

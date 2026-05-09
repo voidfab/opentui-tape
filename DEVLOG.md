@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. IV visual polish: viewport-fit projection needs a safer design
 2. Demo timeframe control: rebuild candles when interval changes
-3. Recording UX: safer thumbnail/terminal fallback
+3. Recording UX: replay picker paging/search refinements
 4. IV visual polish: contour colour/alpha tuning
 5. Phase break: Deribit adapter architecture
 
 ## Recent (≤5)
 
+- CP143: Replay thumbnails are text-safe by default
 - CP142: Replay picker has keyboard navigation
 - CP141: Options picker marker and wrapping navigation
 - CP140: Options split-pane demo has visual baseline
 - CP139: IV contour density is configurable
-- CP138: IV camera manifest has native review checklist
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,25 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 143 — Text-safe replay thumbnails
+
+**Trigger**
+
+`--thumbs` could dump ANSI colour sequences into terminals where the preview was
+not useful, which made the recording list noisy and harder to recover from.
+
+**What landed**
+
+- `--thumbs` now prints text-safe preview metadata by default.
+- Added explicit ANSI modes via `--ansi-thumbs` or `--thumbs=ansi`.
+- `--thumbs=text` / `--thumbs=metadata` document the safe mode directly.
+- The interactive picker uses the same thumbnail mode rules as `--list`.
+
+**Verification**
+
+- `bun test tests/replay-list.test.ts` → 11 pass, 0 fail, 34 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 142 — Replay picker keyboard navigation
 
