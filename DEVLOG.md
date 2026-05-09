@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP132: IV raster review snapshots are env-configurable
 - CP131: IV demo has startup theme/sensitivity/legend flags
 - CP130: Default IV raster camera reads as a wider surface
 - CP129: IV raster review snapshots write a manifest
 - CP128: IV screenshot manifests include overlay state
-- CP127: IV raster overlay flags are startup presets
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,42 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 132 — Configurable IV raster review snapshots
+
+**Trigger**
+
+The snapshot script produced the same default review folder every time. That
+was good for one baseline, but IV polish now needs comparable captures across
+camera/theme/sensitivity/legend/overlay combinations.
+
+**What landed**
+
+- `bun run snap:ivol` now honors:
+  - `TAPE_IVOL_CAMERA=balanced|front|steep`
+  - `TAPE_IVOL_THEME=vol|vol-inv|ice`
+  - `TAPE_IVOL_SENSITIVITY=<positive number>`
+  - `TAPE_IVOL_LEGEND=true|false`
+  - `TAPE_IVOL_RASTER_LABELS=true|false`
+  - `TAPE_IVOL_RASTER_MESH=true|false`
+- Manifest output records all of those review knobs.
+- Snapshot title/subtitle now reflect the active camera/theme/sensitivity.
+
+**Notes**
+
+- This should make future visual tuning much less slippery: every PNG folder
+  can describe the exact review state without relying on memory or terminal
+  scrollback.
+
+**Verification**
+
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp132 TAPE_IVOL_CAMERA=front
+  TAPE_IVOL_THEME=ice TAPE_IVOL_SENSITIVITY=1.35 TAPE_IVOL_LEGEND=false
+  TAPE_IVOL_RASTER_LABELS=true TAPE_IVOL_RASTER_MESH=true bun run snap:ivol`
+  → wrote five PNGs and a manifest with the requested values.
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-demo.test.ts` → 10 pass, 0 fail,
+  40 expect() calls.
 
 ## 2026-05-08 · Checkpoint 131 — IV startup review presets
 
