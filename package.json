@@ -69,6 +69,7 @@
     "d:ivol": "bun demos/ivol.ts",
     "d:options": "bun demos/options.ts",
     "d:replay": "bun demos/replay.ts --latest",
+    "snap:ivol": "bun scripts/ivol-raster-snapshots.ts",
     "clean": "rm -rf dist"
   },
   "peerDependencies": {

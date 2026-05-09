@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP123: Added IV raster PNG review snapshot script
 - CP122: Increased native IV raster supersample density
 - CP121: Snapshot all IV raster cell encoders
 - CP120: IV demo defaults to strike + raster/native
 - CP119: IV demo can select raster cell encoder modes
-- CP118: IV raster renderable uses terminal-cell encoder by default
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 123 — IV raster review PNGs
+
+**Trigger**
+
+Native raster snapshots show as solid block glyphs in text form because the
+actual signal is the true-colour cell foreground/background. We need a quick,
+repeatable way to write PNGs for human review between visual changes.
+
+**What landed**
+
+- Added `bun run snap:ivol`.
+- The script renders `native`, `quarter`, `sextant`, `braille`, and `block`
+  with identical strike-axis, balanced-camera settings.
+- PNGs are written under ignored `screenshots/ivol-raster-review/` by default.
+- Environment knobs allow larger terminal and cell-pixel dimensions:
+  `TAPE_IVOL_SNAPSHOT_WIDTH`, `TAPE_IVOL_SNAPSHOT_HEIGHT`,
+  `TAPE_IVOL_CELL_WIDTH`, `TAPE_IVOL_CELL_HEIGHT`, and
+  `TAPE_IVOL_SNAPSHOT_DIR`.
+
+**Tests**
+
+- Script execution doubles as a smoke test and produces review artifacts.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-ivol-review bun run snap:ivol`
+  → wrote five review PNGs.
+- Opened `/tmp/opentui-tape-ivol-review/ivol-raster-native.png`; review shows
+  the surface is still biased too far right/bottom, so camera fit remains next.
 
 ## 2026-05-08 · Checkpoint 122 — Native IV raster density
 
