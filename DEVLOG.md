@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP134: IV review script can emit all camera presets
 - CP133: IV raster contour overlay can be toggled/captured
 - CP132: IV raster review snapshots are env-configurable
 - CP131: IV demo has startup theme/sensitivity/legend flags
 - CP130: Default IV raster camera reads as a wider surface
-- CP129: IV raster review snapshots write a manifest
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 134 — IV raster camera matrix snapshots
+
+**Trigger**
+
+After the default camera retune, comparing camera presets still required
+separate script runs. That makes projection work slower and easier to judge
+inconsistently.
+
+**What landed**
+
+- `bun run snap:ivol` now accepts `TAPE_IVOL_CAMERAS=all`.
+- Comma-separated camera subsets also work, e.g.
+  `TAPE_IVOL_CAMERAS=balanced,steep`.
+- Multi-camera runs include the camera name in each PNG filename.
+- Manifest output records both the default camera and the emitted camera list.
+- Each manifest output now records `{ camera, rasterCellMode, path }`.
+
+**Notes**
+
+- Single-camera runs keep the old filename shape (`ivol-raster-native.png`) to
+  avoid needless churn in existing review folders.
+
+**Verification**
+
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp134
+  TAPE_IVOL_CAMERAS=all TAPE_IVOL_RASTER_MESH=false bun run snap:ivol`
+  → wrote 15 PNGs plus manifest.
 
 ## 2026-05-08 · Checkpoint 133 — IV raster contour overlay
 
