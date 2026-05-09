@@ -346,6 +346,37 @@ describe("buildIvolSurface", () => {
 
     expect(Buffer.compare(Buffer.from(blue), Buffer.from(white))).not.toBe(0)
   })
+
+  test("raster viewport fit changes projected surface placement", () => {
+    const surface = buildIvolSurface(QUOTES, { optionType: "call" })
+    const theme = {
+      palette: [
+        RGBA.fromValues(0, 0, 1, 1),
+        RGBA.fromValues(0, 1, 1, 1),
+        RGBA.fromValues(1, 0, 0, 1),
+      ],
+      bg: RGBA.fromValues(0, 0, 0, 1),
+    }
+    const raw = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      viewportFit: false,
+    })
+    const fitted = ivolSurfaceRasterPixels(surface, theme, {
+      pixelWidth: 80,
+      pixelHeight: 48,
+      min: 0.20,
+      max: 0.40,
+      mesh: false,
+      viewportFit: true,
+    })
+
+    expect(Buffer.compare(Buffer.from(raw), Buffer.from(fitted))).not.toBe(0)
+    expect(countNonBackground(fitted)).toBeGreaterThan(countNonBackground(raw))
+  })
 })
 
 function countNonBackground(pixels: Uint8Array): number {

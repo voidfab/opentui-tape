@@ -77,6 +77,7 @@ describe("ivol demo helpers", () => {
       rasterContours: true,
       rasterContourLevels: 4,
       rasterContourAlpha: 0.72,
+      rasterViewportFit: true,
     })).toEqual({
       kind: "ivol-screenshot",
       version: 1,
@@ -97,6 +98,7 @@ describe("ivol demo helpers", () => {
       rasterContours: true,
       rasterContourLevels: 4,
       rasterContourAlpha: 0.72,
+      rasterViewportFit: true,
     })
   })
 
@@ -115,6 +117,7 @@ describe("ivol demo helpers", () => {
       "--raster-contours",
       "--raster-contour-levels=4",
       "--raster-contour-alpha=0.72",
+      "--raster-fit",
     ])).toEqual({
       quotesPath: "demos/fixtures/ivol-demo-spx.jsonl",
       spot: 5200,
@@ -131,6 +134,7 @@ describe("ivol demo helpers", () => {
       rasterContours: true,
       rasterContourLevels: 4,
       rasterContourAlpha: 0.72,
+      rasterViewportFit: true,
     })
     expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
     expect(parseIvolDemoArgs(["--raster-cell=native"]).rasterCellMode).toBe("native")
@@ -146,6 +150,8 @@ describe("ivol demo helpers", () => {
     expect(parseIvolDemoArgs(["--no-raster-contours"]).rasterContours).toBe(false)
     expect(parseIvolDemoArgs(["--raster-contour-levels=8"]).rasterContourLevels).toBe(8)
     expect(parseIvolDemoArgs(["--raster-contour-alpha=0.35"]).rasterContourAlpha).toBe(0.35)
+    expect(parseIvolDemoArgs(["--raster-fit"]).rasterViewportFit).toBe(true)
+    expect(parseIvolDemoArgs(["--no-raster-fit"]).rasterViewportFit).toBe(false)
     expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
     expect(() => parseIvolDemoArgs(["--raster-cell=sixel"])).toThrow(/raster-cell/)
     expect(() => parseIvolDemoArgs(["--theme=neon"])).toThrow(/theme/)

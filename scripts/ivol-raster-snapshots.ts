@@ -38,6 +38,7 @@ const SHOW_RASTER_MESH = envBool("TAPE_IVOL_RASTER_MESH", false)
 const SHOW_RASTER_CONTOURS = envBool("TAPE_IVOL_RASTER_CONTOURS", false)
 const RASTER_CONTOUR_LEVELS = envPositiveInt("TAPE_IVOL_RASTER_CONTOUR_LEVELS", 5)
 const RASTER_CONTOUR_ALPHA = envUnitNumber("TAPE_IVOL_RASTER_CONTOUR_ALPHA", 0.58)
+const RASTER_VIEWPORT_FIT = envBool("TAPE_IVOL_RASTER_FIT", true)
 
 mkdirSync(OUT_DIR, { recursive: true })
 
@@ -69,6 +70,7 @@ const manifest: {
   rasterContours: boolean
   rasterContourLevels: number
   rasterContourAlpha: number
+  rasterViewportFit: boolean
   nativeReview: Array<{ camera: IvolRasterCamera, path: string, projectionFit: ProjectionFitSummary | null }>
   outputs: Array<{
     camera: IvolRasterCamera
@@ -95,6 +97,7 @@ const manifest: {
   rasterContours: SHOW_RASTER_CONTOURS,
   rasterContourLevels: RASTER_CONTOUR_LEVELS,
   rasterContourAlpha: RASTER_CONTOUR_ALPHA,
+  rasterViewportFit: RASTER_VIEWPORT_FIT,
   nativeReview: [],
   outputs: [],
 }
@@ -156,6 +159,7 @@ async function writeRasterSnapshot(camera: IvolRasterCamera, rasterCellMode: Ivo
       rasterContours: SHOW_RASTER_CONTOURS,
       rasterContourLevels: RASTER_CONTOUR_LEVELS,
       rasterContourAlpha: RASTER_CONTOUR_ALPHA,
+      rasterViewportFit: RASTER_VIEWPORT_FIT,
       theme: { palette: paletteForTheme(THEME) },
     }))
     root.add(new TextRenderable(root.ctx, {

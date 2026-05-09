@@ -74,6 +74,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   rasterContours?: boolean
   rasterContourLevels?: number
   rasterContourAlpha?: number
+  rasterViewportFit?: boolean
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -103,6 +104,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private rasterContours: boolean
   private rasterContourLevels: number
   private rasterContourAlpha: number
+  private rasterViewportFit: boolean
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -132,6 +134,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.rasterContours = options.rasterContours ?? false
     this.rasterContourLevels = clampInt(options.rasterContourLevels ?? 5, 2, 16)
     this.rasterContourAlpha = clamp01(options.rasterContourAlpha ?? 0.58)
+    this.rasterViewportFit = options.rasterViewportFit ?? false
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -212,6 +215,13 @@ export class IvolSurfaceRenderable extends Renderable {
     const next = clamp01(alpha)
     if (next !== this.rasterContourAlpha) {
       this.rasterContourAlpha = next
+      this.requestRender()
+    }
+  }
+
+  setRasterViewportFit(show: boolean): void {
+    if (show !== this.rasterViewportFit) {
+      this.rasterViewportFit = show
       this.requestRender()
     }
   }
@@ -389,6 +399,7 @@ export class IvolSurfaceRenderable extends Renderable {
       contourLevels: this.rasterContourLevels,
       contourColor: this.theme.axis,
       contourAlpha: this.rasterContourAlpha,
+      viewportFit: this.rasterViewportFit,
       ...(opts.min !== undefined ? { min: opts.min } : {}),
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }

@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Demo timeframe control: rebuild candles when interval changes
-2. IV visual polish: viewport-fit auto-centering experiment
-3. Deribit phase: source contract spike
-4. Breakpoint review: confirm refinement-to-Deribit handoff
-5. Future: IV contour presets if review wants named styles
+2. Deribit phase: source contract spike
+3. Breakpoint review: confirm refinement-to-Deribit handoff
+4. Future: IV contour presets if review wants named styles
+5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP149: IV raster viewport-fit auto-centering is switchable
 - CP148: IV contour colour and alpha are configurable
 - CP147: Replay picker supports paging and live search
 - CP146: Exchange adapter phase plan is documented
 - CP145: IV camera snapshots include fit metrics
-- CP144: IV raster projection bounds are inspectable
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 149 — IV raster viewport fit
+
+**Trigger**
+
+The camera review workflow could report projection bounds, but the renderer
+still lacked a controlled way to center/scale the raster surface inside the
+available viewport.
+
+**What landed**
+
+- Added `viewportFit` and `viewportFitPadding` to raster pixel generation.
+- The raster renderer now samples projected bounds, computes a fit transform,
+  and applies it consistently to the surface and frame axes.
+- `IvolSurfaceChart` exposes `rasterViewportFit` and `setRasterViewportFit`.
+- `demos/ivol.ts` enables viewport fit by default, adds `f` to toggle it, and
+  persists the state in screenshot manifests.
+- The camera snapshot script accepts `TAPE_IVOL_RASTER_FIT=true|false`.
+
+**Verification**
+
+- `bun test tests/ivol-surface.test.ts tests/ivol-demo.test.ts` → 26 pass,
+  0 fail, 192 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 148 — IV contour colour and alpha tuning
 

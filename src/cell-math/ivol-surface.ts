@@ -60,6 +60,8 @@ export interface IvolSurfaceRasterOptions extends IvolSurfaceIsoOptions {
   readonly contourLevels?: number
   readonly contourColor?: RGBA
   readonly contourAlpha?: number
+  readonly viewportFit?: boolean
+  readonly viewportFitPadding?: number
 }
 
 export type IvolRasterCamera = "balanced" | "front" | "steep"
@@ -225,10 +227,13 @@ export function ivolSurfaceRasterPixels(
   const contourLevels = clampInt(opts.contourLevels ?? 5, 2, 16)
   const contourColor = opts.contourColor === undefined ? { r: 74, g: 82, b: 96, a: 255 } : rgbaBytes(opts.contourColor)
   const contourAlpha = clamp01(opts.contourAlpha ?? 0.58)
+  const transform = opts.viewportFit === true
+    ? rasterProjectionTransform(surface, min, max, width, height, opts.camera ?? "balanced", sampleColumns, sampleRows, opts.viewportFitPadding)
+    : null
   const zBuffer = new Float32Array(width * height)
   zBuffer.fill(-Infinity)
 
-  drawRasterFrame(pixels, width, height, theme, opts.camera ?? "balanced")
+  drawRasterFrame(pixels, width, height, theme, opts.camera ?? "balanced", transform)
 
   let prevRow: RasterPoint[] = []
   const meshRows: RasterPoint[][] = []
@@ -247,7 +252,7 @@ export function ivolSurfaceRasterPixels(
       }
 
       const nz = normalize(value, min, max)
-      const point = projectRaster(nx, ny, nz, width, height, opts.camera ?? "balanced")
+      const point = projectRaster(nx, ny, nz, width, height, opts.camera ?? "balanced", transform)
       point.depth = nx + ny + nz * 0.7
       point.norm = nz
       point.color = interpolatePalette(palette, nz)
@@ -395,6 +400,12 @@ interface RasterPoint {
   valid: boolean
 }
 
+interface RasterProjectionTransform {
+  readonly scale: number
+  readonly offsetX: number
+  readonly offsetY: number
+}
+
 interface RgbaBytes {
   r: number
   g: number
@@ -413,16 +424,78 @@ function projectRaster(
   width: number,
   height: number,
   camera: IvolRasterCamera,
+  transform: RasterProjectionTransform | null = null,
 ): RasterPoint {
   const raw = projectRasterRaw(nx, ny, nz, width, height, camera)
+  const x = transform === null ? raw.x : Math.round(raw.x * transform.scale + transform.offsetX)
+  const y = transform === null ? raw.y : Math.round(raw.y * transform.scale + transform.offsetY)
   return {
-    x: clampInt(raw.x, 0, width - 1),
-    y: clampInt(raw.y, 0, height - 1),
+    x: clampInt(x, 0, width - 1),
+    y: clampInt(y, 0, height - 1),
     depth: 0,
     norm: nz,
     color: { r: 255, g: 255, b: 255, a: 255 },
     valid: true,
   }
+}
+
+function rasterProjectionTransform(
+  surface: IvolSurface,
+  min: number,
+  max: number,
+  width: number,
+  height: number,
+  camera: IvolRasterCamera,
+  sampleColumns: number,
+  sampleRows: number,
+  paddingRatio: number | undefined,
+): RasterProjectionTransform | null {
+  const padRatio = Number.isFinite(paddingRatio) ? Math.max(0, Math.min(0.35, paddingRatio!)) : 0.06
+  const padX = Math.max(1, Math.round(width * padRatio))
+  const padY = Math.max(1, Math.round(height * padRatio))
+  const bounds = rasterProjectionRawBounds(surface, min, max, width, height, camera, sampleColumns, sampleRows)
+  if (bounds === null) return null
+  const spanX = Math.max(1, bounds.maxX - bounds.minX)
+  const spanY = Math.max(1, bounds.maxY - bounds.minY)
+  const targetW = Math.max(1, width - 1 - padX * 2)
+  const targetH = Math.max(1, height - 1 - padY * 2)
+  const scale = Math.min(targetW / spanX, targetH / spanY)
+  const offsetX = padX + (targetW - spanX * scale) / 2 - bounds.minX * scale
+  const offsetY = padY + (targetH - spanY * scale) / 2 - bounds.minY * scale
+  return { scale, offsetX, offsetY }
+}
+
+function rasterProjectionRawBounds(
+  surface: IvolSurface,
+  min: number,
+  max: number,
+  width: number,
+  height: number,
+  camera: IvolRasterCamera,
+  sampleColumns: number,
+  sampleRows: number,
+): { minX: number, maxX: number, minY: number, maxY: number } | null {
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  let finitePoints = 0
+  for (let row = 0; row < sampleRows; row++) {
+    const ny = sampleRows <= 1 ? 0.5 : row / (sampleRows - 1)
+    for (let col = 0; col < sampleColumns; col++) {
+      const nx = sampleColumns <= 1 ? 0.5 : col / (sampleColumns - 1)
+      const value = sampleSurfaceValue(surface, nx, ny)
+      if (value === null) continue
+      const nz = normalize(value, min, max)
+      const point = projectRasterRaw(nx, ny, nz, width, height, camera)
+      minX = Math.min(minX, point.x)
+      maxX = Math.max(maxX, point.x)
+      minY = Math.min(minY, point.y)
+      maxY = Math.max(maxY, point.y)
+      finitePoints++
+    }
+  }
+  return finitePoints === 0 ? null : { minX, maxX, minY, maxY }
 }
 
 function projectRasterRaw(
@@ -465,13 +538,14 @@ function drawRasterFrame(
   height: number,
   theme: HeatmapTheme,
   camera: IvolRasterCamera,
+  transform: RasterProjectionTransform | null,
 ): void {
   if (width < 12 || height < 8) return
   const axis = scaleColor(rgbaBytes(theme.bg), 0.85)
   axis.r = Math.max(axis.r, 36)
   axis.g = Math.max(axis.g, 42)
   axis.b = Math.max(axis.b, 52)
-  const frame = rasterFramePoints(width, height, camera)
+  const frame = rasterFramePoints(width, height, camera, transform)
   const { origin, xEnd, yEnd, zEnd, farEnd } = frame
   drawPixelLine(pixels, width, height, origin.x, origin.y, xEnd.x, xEnd.y, axis)
   drawPixelLine(pixels, width, height, origin.x, origin.y, yEnd.x, yEnd.y, axis)
@@ -489,27 +563,24 @@ function drawRasterFrame(
   }
 }
 
-function rasterFramePoints(width: number, height: number, camera: IvolRasterCamera): {
+function rasterFramePoints(width: number, height: number, camera: IvolRasterCamera, transform: RasterProjectionTransform | null): {
   origin: { x: number, y: number }
   xEnd: { x: number, y: number }
   yEnd: { x: number, y: number }
   zEnd: { x: number, y: number }
   farEnd: { x: number, y: number }
 } {
-  const params = rasterCameraParams(camera)
   const project = (nx: number, ny: number, nz: number) => {
-    const point = projectRaster(nx, ny, nz, width, height, camera)
+    const point = projectRaster(nx, ny, nz, width, height, camera, transform)
     return { x: point.x, y: point.y }
   }
+  const far = project(1, 1, 1)
   return {
     origin: project(0, 0, 0),
     xEnd: project(1, 0, 0),
     yEnd: project(0, 1, 0),
     zEnd: project(0, 0, 1),
-    farEnd: {
-      x: clampInt(Math.round((params.xBase + (1 - 1) * params.skew) * (width - 1)), 0, width - 1),
-      y: clampInt(Math.round((params.yBase + (1 + 1) * params.termSlope - 1 * params.heightScale) * (height - 1)), 0, height - 1),
-    },
+    farEnd: far,
   }
 }
 
