@@ -71,6 +71,7 @@ describe("ivol demo helpers", () => {
       side: "put",
       theme: "vol",
       sensitivity: 1,
+      colorLegend: true,
       rasterLabels: false,
       rasterMesh: true,
     })).toEqual({
@@ -87,6 +88,7 @@ describe("ivol demo helpers", () => {
       side: "put",
       theme: "vol",
       sensitivity: 1,
+      colorLegend: true,
       rasterLabels: false,
       rasterMesh: true,
     })
@@ -101,6 +103,9 @@ describe("ivol demo helpers", () => {
       "--raster-cell=sextant",
       "--y-axis=moneyness",
       "--side=put",
+      "--theme=ice",
+      "--sens=1.35",
+      "--no-legend",
     ])).toEqual({
       quotesPath: "demos/fixtures/ivol-demo-spx.jsonl",
       spot: 5200,
@@ -109,17 +114,26 @@ describe("ivol demo helpers", () => {
       rasterCellMode: "sextant",
       yAxis: "moneyness",
       side: "put",
+      theme: "ice",
+      sensitivity: 1.35,
+      colorLegend: false,
       rasterLabels: null,
       rasterMesh: null,
     })
     expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
     expect(parseIvolDemoArgs(["--raster-cell=native"]).rasterCellMode).toBe("native")
+    expect(parseIvolDemoArgs(["--theme=vol-inv"]).theme).toBe("vol-inv")
+    expect(parseIvolDemoArgs(["--sensitivity=2.25"]).sensitivity).toBe(2.25)
+    expect(parseIvolDemoArgs(["--legend"]).colorLegend).toBe(true)
+    expect(parseIvolDemoArgs(["--no-legend"]).colorLegend).toBe(false)
     expect(parseIvolDemoArgs(["--raster-labels"]).rasterLabels).toBe(true)
     expect(parseIvolDemoArgs(["--no-raster-labels"]).rasterLabels).toBe(false)
     expect(parseIvolDemoArgs(["--raster-mesh"]).rasterMesh).toBe(true)
     expect(parseIvolDemoArgs(["--no-raster-mesh"]).rasterMesh).toBe(false)
     expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
     expect(() => parseIvolDemoArgs(["--raster-cell=sixel"])).toThrow(/raster-cell/)
+    expect(() => parseIvolDemoArgs(["--theme=neon"])).toThrow(/theme/)
+    expect(() => parseIvolDemoArgs(["--sens=0"])).toThrow(/sensitivity/)
   })
 
   test("can parse IV quotes from JSONL", () => {

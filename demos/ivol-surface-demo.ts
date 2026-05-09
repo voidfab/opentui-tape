@@ -21,7 +21,10 @@ export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
 export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
 export const IVOL_RASTER_CAMERAS: IvolRasterCamera[] = ["balanced", "front", "steep"]
 export const IVOL_RASTER_CELL_MODES: IvolRasterCellMode[] = ["native", "quarter", "sextant", "braille", "block"]
+export const IVOL_THEME_NAMES = ["vol", "vol-inv", "ice"] as const
 export const IVOL_BASE_DOMAIN = { min: 0.18, max: 0.85 } as const
+
+export type IvolThemeName = typeof IVOL_THEME_NAMES[number]
 
 export interface IvolDemoArgs {
   readonly quotesPath: string | null
@@ -31,6 +34,9 @@ export interface IvolDemoArgs {
   readonly rasterCellMode: IvolRasterCellMode | null
   readonly yAxis: IvolYAxis | null
   readonly side: OptionType | null | undefined
+  readonly theme: IvolThemeName | null
+  readonly sensitivity: number | null
+  readonly colorLegend: boolean | null
   readonly rasterLabels: boolean | null
   readonly rasterMesh: boolean | null
 }
@@ -49,6 +55,7 @@ export interface IvolScreenshotManifest {
   readonly side: OptionType | null
   readonly theme: string
   readonly sensitivity: number
+  readonly colorLegend: boolean
   readonly rasterLabels: boolean
   readonly rasterMesh: boolean
 }
@@ -61,6 +68,9 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
   let rasterCellMode: IvolRasterCellMode | null = null
   let yAxis: IvolYAxis | null = null
   let side: OptionType | null | undefined
+  let theme: IvolThemeName | null = null
+  let sensitivity: number | null = null
+  let colorLegend: boolean | null = null
   let rasterLabels: boolean | null = null
   let rasterMesh: boolean | null = null
   for (const arg of argv) {
@@ -82,6 +92,17 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
     } else if (arg.startsWith("--side=")) {
       const raw = arg.slice("--side=".length)
       side = raw === "all" ? null : parseChoice(raw, ["call", "put"], "side")
+    } else if (arg.startsWith("--theme=")) {
+      theme = parseChoice(arg.slice("--theme=".length), IVOL_THEME_NAMES, "theme")
+    } else if (arg.startsWith("--sens=") || arg.startsWith("--sensitivity=")) {
+      const raw = arg.startsWith("--sens=") ? arg.slice("--sens=".length) : arg.slice("--sensitivity=".length)
+      const parsed = Number(raw)
+      if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`invalid --sensitivity=${raw}`)
+      sensitivity = parsed
+    } else if (arg === "--legend") {
+      colorLegend = true
+    } else if (arg === "--no-legend") {
+      colorLegend = false
     } else if (arg === "--raster-labels") {
       rasterLabels = true
     } else if (arg === "--no-raster-labels") {
@@ -94,7 +115,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       quotesPath = arg
     }
   }
-  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, rasterLabels, rasterMesh }
+  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh }
 }
 
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {

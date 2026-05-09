@@ -16,7 +16,7 @@
  *   s       save current frame as PNG into screenshots/
  *
  * Data:
- *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front --raster-cell=sextant --raster-mesh
+ *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front --raster-cell=sextant --theme=ice --sens=1.35 --raster-mesh
  *   bun run d:ivol quotes.json
  */
 
@@ -38,6 +38,7 @@ import {
   IVOL_SENSITIVITY,
   IVOL_SIDES,
   IVOL_Y_AXES,
+  IVOL_THEME_NAMES,
   buildIvolScreenshotManifest,
   formatIvolScreenshotName,
   formatIvolTitle,
@@ -139,6 +140,9 @@ if (args.side !== undefined) sideIdx = IVOL_SIDES.indexOf(args.side)
 if (args.mode !== null) modeIdx = MODES.indexOf(args.mode)
 if (args.camera !== null) cameraIdx = IVOL_RASTER_CAMERAS.indexOf(args.camera)
 if (args.rasterCellMode !== null) rasterCellIdx = IVOL_RASTER_CELL_MODES.indexOf(args.rasterCellMode)
+if (args.theme !== null) themeIdx = IVOL_THEME_NAMES.indexOf(args.theme)
+if (args.sensitivity !== null) sensitivityIdx = nearestIndex(IVOL_SENSITIVITY, args.sensitivity)
+if (args.colorLegend !== null) showColorLegend = args.colorLegend
 if (args.rasterLabels !== null) showRasterLabels = args.rasterLabels
 if (args.rasterMesh !== null) showRasterMesh = args.rasterMesh
 
@@ -252,8 +256,22 @@ function saveScreenshot(): void {
     side,
     theme: theme.name,
     sensitivity,
+    colorLegend: showColorLegend,
     rasterLabels: showRasterLabels,
     rasterMesh: showRasterMesh,
   }), null, 2)}\n`)
   lastScreenshot = filename
+}
+
+function nearestIndex(values: ReadonlyArray<number>, value: number): number {
+  let bestIdx = 0
+  let bestDistance = Infinity
+  for (let i = 0; i < values.length; i++) {
+    const distance = Math.abs(values[i]! - value)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      bestIdx = i
+    }
+  }
+  return bestIdx
 }

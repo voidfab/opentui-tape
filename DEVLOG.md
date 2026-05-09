@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP131: IV demo has startup theme/sensitivity/legend flags
 - CP130: Default IV raster camera reads as a wider surface
 - CP129: IV raster review snapshots write a manifest
 - CP128: IV screenshot manifests include overlay state
 - CP127: IV raster overlay flags are startup presets
-- CP126: IV raster mesh overlay can be toggled
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,33 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 131 — IV startup review presets
+
+**Trigger**
+
+The IV demo had hotkeys for theme, sensitivity, and legend visibility, but
+repeatable review screenshots still needed command-line presets so the exact
+visual state could be launched directly.
+
+**What landed**
+
+- Added `--theme=vol|vol-inv|ice` to `d:ivol`.
+- Added `--sens=<n>` / `--sensitivity=<n>` startup parsing.
+- Added `--legend` / `--no-legend`.
+- Screenshot manifests now record `colorLegend`.
+- Demo usage comments now show theme and sensitivity presets.
+
+**Notes**
+
+- Sensitivity values are accepted as numeric input and mapped to the nearest
+  existing sensitivity preset, matching the demo's discrete hotkey model.
+
+**Verification**
+
+- `bun test tests/ivol-demo.test.ts` → 10 pass, 0 fail,
+  40 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 130 — IV raster default camera retune
 
