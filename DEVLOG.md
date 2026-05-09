@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Demo timeframe control: rebuild candles when interval changes
-2. Deribit phase: source contract spike
-3. Breakpoint review: confirm refinement-to-Deribit handoff
+1. Deribit phase: source contract spike
+2. Exchange adapters: normalized trades/books/options contracts
+3. Demo source switch: synthetic/replay/deribit
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP150: Pre-Deribit refinement breakpoint is clear
 - CP149: IV raster viewport-fit auto-centering is switchable
 - CP148: IV contour colour and alpha are configurable
 - CP147: Replay picker supports paging and live search
 - CP146: Exchange adapter phase plan is documented
-- CP145: IV camera snapshots include fit metrics
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 150 — Pre-Deribit breakpoint review
+
+**Trigger**
+
+The top queue still listed demo timeframe rebuild even though that work had
+already landed earlier. Before starting exchange connectivity, the refinement
+queue needed one clean pass so the next phase begins from an honest header.
+
+**What landed**
+
+- Trimmed the header queue to the Deribit/source-adapter phase and future-only
+  visual polish ideas.
+- Confirmed `demos/timeframe-controls.ts` owns timeframe rebuilds via
+  `rebuildDemoTimeframe()`.
+- Confirmed both desk and replay call `rebuildDisplayedBars(...)` when the
+  interval hotkey changes, so interval changes rebuild the current history
+  rather than only affecting future bars.
+- Treat this as the logical breakpoint: next implementation work should start
+  with the Deribit source contract spike from
+  `docs/exchange-adapter-phase.md`.
+
+**Verification**
+
+- `bun test tests/timeframe-controls.test.ts tests/replay-list.test.ts
+  tests/ivol-surface.test.ts tests/ivol-demo.test.ts` → 44 pass, 0 fail,
+  266 expect() calls.
+- `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 149 — IV raster viewport fit
 
