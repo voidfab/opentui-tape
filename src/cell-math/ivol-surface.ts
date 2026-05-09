@@ -376,7 +376,7 @@ function rasterCameraParams(camera: IvolRasterCamera): {
     case "steep":
       return { xBase: 0.38, skew: 0.26, yBase: 0.28, termSlope: 0.06, heightScale: 0.22 }
     case "balanced":
-      return { xBase: 0.36, skew: 0.18, yBase: 0.22, termSlope: 0.05, heightScale: 0.22 }
+      return { xBase: 0.24, skew: 0.21, yBase: 0.18, termSlope: 0.05, heightScale: 0.16 }
   }
 }
 

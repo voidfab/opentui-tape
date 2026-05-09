@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP130: Default IV raster camera reads as a wider surface
 - CP129: IV raster review snapshots write a manifest
 - CP128: IV screenshot manifests include overlay state
 - CP127: IV raster overlay flags are startup presets
 - CP126: IV raster mesh overlay can be toggled
-- CP125: IV raster axis labels can be hidden
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,41 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 130 — IV raster default camera retune
+
+**Trigger**
+
+The live `bun run d:ivol` default still looked too much like a vertical wall:
+the high-IV wing was face-on, clipped into the right side, and did not read
+like the reference 3D surface the demo is aiming for.
+
+**What landed**
+
+- Re-tuned the default `balanced` raster camera.
+- Widened the strike/term diagonal enough to read as a surface while pulling
+  the sheet away from the colour legend.
+- Lowered height gain versus the old balanced preset so the surface is less
+  wall-like.
+- Refreshed IV raster visual snapshots after the geometry change.
+
+**Notes**
+
+- I reviewed the generated native PNG after each tuning pass. The first pass
+  flattened the wall but pushed the sheet too low/right; the final constants
+  keep the better perspective without legend collision.
+- This is still a hand-tuned camera. The safer long-term item remains a real
+  viewport-fit projection that computes bounds before raster fill.
+
+**Verification**
+
+- `bun test tests/ivol-surface.test.ts tests/visual/ivol-surface.visual.test.ts
+  tests/visual/ivol-demo.visual.test.ts -u` → 26 pass, 0 fail,
+  13 snapshots, 174 expect() calls.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-ivol-after4 bun run snap:ivol`
+  → wrote five review PNGs plus manifest.
+- Opened `/tmp/opentui-tape-ivol-after4/ivol-raster-native.png`; default
+  raster/native now reads as a tilted sheet and stays clear of the legend.
 
 ## 2026-05-08 · Checkpoint 129 — IV raster review manifest
 
