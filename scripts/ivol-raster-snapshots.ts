@@ -4,7 +4,9 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   captureFrame,
+  buildIvolSurface,
   IvolSurfaceChart,
+  ivolSurfaceRasterProjectionBounds,
   ivSurfaceGradient,
   renderFrameToPng,
   type IvolRasterCamera,
@@ -38,6 +40,16 @@ const RASTER_CONTOUR_LEVELS = envPositiveInt("TAPE_IVOL_RASTER_CONTOUR_LEVELS", 
 
 mkdirSync(OUT_DIR, { recursive: true })
 
+interface ProjectionFitSummary {
+  readonly minX: number
+  readonly maxX: number
+  readonly minY: number
+  readonly maxY: number
+  readonly finitePoints: number
+  readonly clippedPoints: number
+  readonly clipped: boolean
+}
+
 const manifest: {
   kind: "ivol-raster-review"
   version: 1
@@ -55,8 +67,14 @@ const manifest: {
   rasterMesh: boolean
   rasterContours: boolean
   rasterContourLevels: number
-  nativeReview: Array<{ camera: IvolRasterCamera, path: string }>
-  outputs: Array<{ camera: IvolRasterCamera, rasterCellMode: IvolRasterCellMode, path: string, review: boolean }>
+  nativeReview: Array<{ camera: IvolRasterCamera, path: string, projectionFit: ProjectionFitSummary | null }>
+  outputs: Array<{
+    camera: IvolRasterCamera
+    rasterCellMode: IvolRasterCellMode
+    path: string
+    review: boolean
+    projectionFit: ProjectionFitSummary | null
+  }>
 } = {
   kind: "ivol-raster-review",
   version: 1,
@@ -79,11 +97,12 @@ const manifest: {
 }
 
 for (const camera of CAMERAS) {
+  const projectionFit = projectionFitForCamera(camera)
   for (const mode of IVOL_RASTER_CELL_MODES) {
     const path = await writeRasterSnapshot(camera, mode)
     const review = mode === "native"
-    if (review) manifest.nativeReview.push({ camera, path })
-    manifest.outputs.push({ camera, rasterCellMode: mode, path, review })
+    if (review) manifest.nativeReview.push({ camera, path, projectionFit })
+    manifest.outputs.push({ camera, rasterCellMode: mode, path, review, projectionFit })
     console.log(path)
   }
 }
@@ -152,6 +171,22 @@ async function writeRasterSnapshot(camera: IvolRasterCamera, rasterCellMode: Ivo
   } finally {
     renderer.destroy()
   }
+}
+
+function projectionFitForCamera(camera: IvolRasterCamera): ProjectionFitSummary | null {
+  const domain = sensitivityDomain(SENSITIVITY)
+  const surface = buildIvolSurface(syntheticIvolQuotes(100), {
+    referencePrice: forwardByExpiry(100),
+    yAxis: "strike",
+    yOrder: "ascending",
+  })
+  return ivolSurfaceRasterProjectionBounds(surface, {
+    pixelWidth: WIDTH * CELL_WIDTH,
+    pixelHeight: Math.max(1, HEIGHT - 3) * CELL_HEIGHT,
+    camera,
+    min: domain.min,
+    max: domain.max,
+  })
 }
 
 function paletteForTheme(theme: IvolThemeName): RGBA[] {

@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: add projection fit checks to camera snapshots
-2. Demo timeframe control: rebuild candles when interval changes
+1. Demo timeframe control: rebuild candles when interval changes
+2. IV visual polish: viewport-fit auto-centering experiment
 3. Recording UX: replay picker paging/search refinements
 4. IV visual polish: contour colour/alpha tuning
 5. Phase break: Deribit adapter architecture
 
 ## Recent (≤5)
 
+- CP145: IV camera snapshots include fit metrics
 - CP144: IV raster projection bounds are inspectable
 - CP143: Replay thumbnails are text-safe by default
 - CP142: Replay picker has keyboard navigation
 - CP141: Options picker marker and wrapping navigation
-- CP140: Options split-pane demo has visual baseline
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 145 — IV camera fit metrics in snapshots
+
+**Trigger**
+
+After adding projection bounds, the ad-hoc screenshot workflow needed to carry
+those numbers so camera reviews can see both the PNG and whether the sampled
+surface clipped before being clamped.
+
+**What landed**
+
+- `scripts/ivol-raster-snapshots.ts` now records projection-fit summaries in
+  `manifest.ivol-raster.json`.
+- Each output row includes min/max projected pixel extents, finite sample
+  count, clipped point count, and a `clipped` boolean.
+- `nativeReview` entries include the same fit summary so the recommended manual
+  review set is self-contained.
+
+**Verification**
+
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-ivol-cp145 TAPE_IVOL_CAMERAS=all
+  bun run snap:ivol` → wrote all camera/cell PNGs plus manifest.
+- `jq '.nativeReview' /tmp/opentui-ivol-cp145/manifest.ivol-raster.json` →
+  balanced/front/steep all reported `clipped: false`.
+- `bun run typecheck` → clean.
 
 ## 2026-05-08 · Checkpoint 144 — IV raster projection bounds
 
