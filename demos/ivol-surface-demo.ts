@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs"
-import type { IvolRasterCamera, IvolSurfaceMode, IvolYAxis, OptionExpiry, OptionQuote, OptionType } from "../src/index.ts"
+import type { IvolRasterCamera, IvolRasterCellMode, IvolSurfaceMode, IvolYAxis, OptionExpiry, OptionQuote, OptionType } from "../src/index.ts"
 
 export const IVOL_EXPIRIES = [
   "2026-01-16",
@@ -20,6 +20,7 @@ export const IVOL_Y_AXES: IvolYAxis[] = ["logMoneyness", "moneyness", "strike", 
 export const IVOL_SIDES: Array<OptionType | null> = [null, "call", "put"]
 export const IVOL_SENSITIVITY = [1, 1.35, 1.75, 2.25] as const
 export const IVOL_RASTER_CAMERAS: IvolRasterCamera[] = ["balanced", "front", "steep"]
+export const IVOL_RASTER_CELL_MODES: IvolRasterCellMode[] = ["quarter", "sextant", "braille", "block", "native"]
 export const IVOL_BASE_DOMAIN = { min: 0.18, max: 0.85 } as const
 
 export interface IvolDemoArgs {
@@ -27,6 +28,7 @@ export interface IvolDemoArgs {
   readonly spot: number
   readonly mode: IvolSurfaceMode | null
   readonly camera: IvolRasterCamera | null
+  readonly rasterCellMode: IvolRasterCellMode | null
   readonly yAxis: IvolYAxis | null
   readonly side: OptionType | null | undefined
 }
@@ -40,6 +42,7 @@ export interface IvolScreenshotManifest {
   readonly spot: number
   readonly mode: IvolSurfaceMode
   readonly camera: IvolRasterCamera
+  readonly rasterCellMode: IvolRasterCellMode
   readonly yAxis: IvolYAxis
   readonly side: OptionType | null
   readonly theme: string
@@ -51,6 +54,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
   let spot = 100
   let mode: IvolSurfaceMode | null = null
   let camera: IvolRasterCamera | null = null
+  let rasterCellMode: IvolRasterCellMode | null = null
   let yAxis: IvolYAxis | null = null
   let side: OptionType | null | undefined
   for (const arg of argv) {
@@ -65,6 +69,8 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       mode = parseChoice(arg.slice("--mode=".length), ["raster", "heatmap", "isometric"], "mode")
     } else if (arg.startsWith("--camera=")) {
       camera = parseChoice(arg.slice("--camera=".length), IVOL_RASTER_CAMERAS, "camera")
+    } else if (arg.startsWith("--raster-cell=")) {
+      rasterCellMode = parseChoice(arg.slice("--raster-cell=".length), IVOL_RASTER_CELL_MODES, "raster-cell")
     } else if (arg.startsWith("--y-axis=")) {
       yAxis = parseChoice(arg.slice("--y-axis=".length), IVOL_Y_AXES, "y-axis")
     } else if (arg.startsWith("--side=")) {
@@ -74,7 +80,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       quotesPath = arg
     }
   }
-  return { quotesPath, spot, mode, camera, yAxis, side }
+  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side }
 }
 
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {
@@ -144,8 +150,9 @@ export function formatIvolTitle(
   side: OptionType | null,
   mode: IvolSurfaceMode,
   camera: IvolRasterCamera = "balanced",
+  rasterCellMode: IvolRasterCellMode = "quarter",
 ): string {
-  const cameraTag = mode === "raster" ? ` · cam=${camera}` : ""
+  const cameraTag = mode === "raster" ? ` · cam=${camera} · cell=${rasterCellMode}` : ""
   return `ivol surface · ${side ?? "all"} · y=${formatYAxis(yAxis)} · ${mode}${cameraTag}`
 }
 
@@ -158,10 +165,16 @@ export function formatYAxis(yAxis: IvolYAxis): string {
   }
 }
 
-export function formatIvolScreenshotName(mode: IvolSurfaceMode, themeName: string, iso = new Date().toISOString()): string {
+export function formatIvolScreenshotName(
+  mode: IvolSurfaceMode,
+  themeName: string,
+  iso = new Date().toISOString(),
+  rasterCellMode?: IvolRasterCellMode,
+): string {
   const safeTheme = themeName.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "theme"
   const safeTs = iso.replace(/[:.]/g, "-")
-  return `ivol-${mode}-${safeTheme}-${safeTs}.png`
+  const cellTag = rasterCellMode === undefined ? "" : `-${rasterCellMode}`
+  return `ivol-${mode}${cellTag}-${safeTheme}-${safeTs}.png`
 }
 
 export function ivolScreenshotManifestPath(pngPath: string): string {

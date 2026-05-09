@@ -13,18 +13,18 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV demo controls: raster-cell mode presets and screenshot manifests
-2. IV visual polish: tune camera defaults for terminal-cell modes
+1. IV visual polish: tune camera defaults for terminal-cell modes
+2. IV visual polish: mesh/contour overlay experiments
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP119: IV demo can select raster cell encoder modes
 - CP117: Added ctx-style RGBA-to-terminal-cell encoder
 - CP118: IV raster renderable uses terminal-cell encoder by default
 - CP116: Documented ctx.graphics IV surface adoption plan
-- CP114: Options screenshots write adjacent review manifests
 - CP115: Options demo accepts startup metric/theme/selection presets
 
 ## Pinned tips (≤5)
@@ -36,6 +36,38 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 119 — IV raster cell controls
+
+**Trigger**
+
+After CP118 made terminal-cell encoding the default raster path, review needed a
+way to compare quarter, sextant, Braille, block, and native output without code
+edits.
+
+**What landed**
+
+- Added `IVOL_RASTER_CELL_MODES`.
+- `d:ivol` accepts `--raster-cell=quarter|sextant|braille|block|native`.
+- Added `x` hotkey to cycle raster cell encoders.
+- Title/help text now show the active raster cell mode.
+- IV screenshot filenames and `.ivol.json` manifests include the raster cell
+  mode.
+
+**Tests**
+
+- Added parser coverage for `--raster-cell`.
+- Added screenshot filename and manifest coverage for raster cell mode.
+- Refreshed full IV demo snapshots with the new title metadata.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-demo.test.ts tests/visual/ivol-demo.visual.test.ts -u`
+  → 14 pass, 0 fail, 2 snapshots, 44 expect() calls.
+- `env -u FORCE_COLOR timeout 2 bun run d:ivol --mode=raster --camera=front
+  --raster-cell=sextant` → timed out as expected for live demo; stderr only
+  contained Bun's command banner.
 
 ## 2026-05-08 · Checkpoint 118 — IV raster terminal cells
 

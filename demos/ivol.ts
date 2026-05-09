@@ -5,6 +5,7 @@
  *   q       quit
  *   v       cycle heatmap / raster / isometric view
  *   c       cycle raster camera
+ *   x       cycle raster cell encoder
  *   y       cycle strike / moneyness / log-moneyness / delta axis
  *   o       cycle all / call / put side filter
  *   t       cycle heat palette theme
@@ -13,7 +14,7 @@
  *   s       save current frame as PNG into screenshots/
  *
  * Data:
- *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front
+ *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front --raster-cell=sextant
  *   bun run d:ivol quotes.json
  */
 
@@ -25,11 +26,13 @@ import {
   IvolSurfaceChart,
   ivSurfaceGradient,
   renderFrameToPng,
+  type IvolRasterCellMode,
   type IvolSurfaceMode,
 } from "../src/index.ts"
 import {
   IVOL_BASE_DOMAIN,
   IVOL_RASTER_CAMERAS,
+  IVOL_RASTER_CELL_MODES,
   IVOL_SENSITIVITY,
   IVOL_SIDES,
   IVOL_Y_AXES,
@@ -120,11 +123,13 @@ let showColorLegend = true
 const MODES: IvolSurfaceMode[] = ["raster", "heatmap", "isometric"]
 let modeIdx = 0
 let cameraIdx = 0
+let rasterCellIdx = 0
 let lastScreenshot: string | null = null
 if (args.yAxis !== null) yAxisIdx = IVOL_Y_AXES.indexOf(args.yAxis)
 if (args.side !== undefined) sideIdx = IVOL_SIDES.indexOf(args.side)
 if (args.mode !== null) modeIdx = MODES.indexOf(args.mode)
 if (args.camera !== null) cameraIdx = IVOL_RASTER_CAMERAS.indexOf(args.camera)
+if (args.rasterCellMode !== null) rasterCellIdx = IVOL_RASTER_CELL_MODES.indexOf(args.rasterCellMode)
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!
@@ -132,17 +137,19 @@ function refresh(): void {
   const theme = THEMES[themeIdx]!
   const sensitivity = IVOL_SENSITIVITY[sensitivityIdx]!
   const camera = IVOL_RASTER_CAMERAS[cameraIdx]!
+  const rasterCellMode = IVOL_RASTER_CELL_MODES[rasterCellIdx]!
   const domain = sensitivityDomain(sensitivity)
   surface.setYAxis(yAxis)
   surface.setOptionType(side)
   const mode = MODES[modeIdx]!
   surface.setMode(mode)
   surface.setRasterCamera(camera)
+  surface.setRasterCellMode(rasterCellMode)
   surface.setTheme({ palette: theme.palette })
   surface.setDomain(domain.min, domain.max)
   surface.setShowColorLegend(showColorLegend)
-  title.content = `${formatIvolTitle(yAxis, side, mode, camera)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
-  help.content = `q quit · v view · c camera · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
+  title.content = `${formatIvolTitle(yAxis, side, mode, camera, rasterCellMode)} · ${theme.name} · sens ${sensitivity.toFixed(2)}x`
+  help.content = `q quit · v view · c camera · x cell · y y-axis · o side · t theme · [/] sensitivity · l legend ${showColorLegend ? "on" : "off"} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 refresh()
@@ -159,6 +166,10 @@ renderer.keyInput.on("keypress", (event) => {
       return
     case "c":
       cameraIdx = (cameraIdx + 1) % IVOL_RASTER_CAMERAS.length
+      refresh()
+      return
+    case "x":
+      rasterCellIdx = (rasterCellIdx + 1) % IVOL_RASTER_CELL_MODES.length
       refresh()
       return
     case "y":
@@ -199,10 +210,11 @@ function saveScreenshot(): void {
   const side = IVOL_SIDES[sideIdx]!
   const sensitivity = IVOL_SENSITIVITY[sensitivityIdx]!
   const camera = IVOL_RASTER_CAMERAS[cameraIdx]!
+  const rasterCellMode: IvolRasterCellMode = IVOL_RASTER_CELL_MODES[rasterCellIdx]!
   const dir = process.env["TAPE_SCREENSHOT_DIR"] ?? "screenshots"
   mkdirSync(dir, { recursive: true })
   const createdAt = new Date().toISOString()
-  const filename = formatIvolScreenshotName(mode, theme.name, createdAt)
+  const filename = formatIvolScreenshotName(mode, theme.name, createdAt, rasterCellMode)
   const path = join(dir, filename)
   const frame = captureFrame(renderer.currentRenderBuffer)
   const png = renderFrameToPng(frame, { cellWidth: 8, cellHeight: 16 })
@@ -214,6 +226,7 @@ function saveScreenshot(): void {
     spot: SPOT,
     mode,
     camera,
+    rasterCellMode,
     yAxis,
     side,
     theme: theme.name,

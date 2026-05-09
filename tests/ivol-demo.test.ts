@@ -42,13 +42,16 @@ describe("ivol demo helpers", () => {
 
   test("title reflects active controls", () => {
     expect(formatIvolTitle("logMoneyness", null, "heatmap")).toBe("ivol surface · all · y=ln(K/F) · heatmap")
-    expect(formatIvolTitle("moneyness", null, "raster", "front")).toBe("ivol surface · all · y=K/F · raster · cam=front")
+    expect(formatIvolTitle("moneyness", null, "raster", "front", "sextant"))
+      .toBe("ivol surface · all · y=K/F · raster · cam=front · cell=sextant")
     expect(formatIvolTitle("delta", "put", "isometric")).toBe("ivol surface · put · y=delta · isometric")
   })
 
   test("screenshot filenames are stable and shell-friendly", () => {
     expect(formatIvolScreenshotName("raster", "vol-inv", "2026-05-08T12:34:56.789Z"))
       .toBe("ivol-raster-vol-inv-2026-05-08T12-34-56-789Z.png")
+    expect(formatIvolScreenshotName("raster", "vol-inv", "2026-05-08T12:34:56.789Z", "braille"))
+      .toBe("ivol-raster-braille-vol-inv-2026-05-08T12-34-56-789Z.png")
     expect(formatIvolScreenshotName("heatmap", "weird theme!", "2026-05-08T00:00:00.000Z"))
       .toBe("ivol-heatmap-weird-theme-2026-05-08T00-00-00-000Z.png")
   })
@@ -63,6 +66,7 @@ describe("ivol demo helpers", () => {
       spot: 5200,
       mode: "raster",
       camera: "front",
+      rasterCellMode: "quarter",
       yAxis: "moneyness",
       side: "put",
       theme: "vol",
@@ -76,6 +80,7 @@ describe("ivol demo helpers", () => {
       spot: 5200,
       mode: "raster",
       camera: "front",
+      rasterCellMode: "quarter",
       yAxis: "moneyness",
       side: "put",
       theme: "vol",
@@ -89,6 +94,7 @@ describe("ivol demo helpers", () => {
       "--spot=5200",
       "--mode=raster",
       "--camera=front",
+      "--raster-cell=sextant",
       "--y-axis=moneyness",
       "--side=put",
     ])).toEqual({
@@ -96,11 +102,14 @@ describe("ivol demo helpers", () => {
       spot: 5200,
       mode: "raster",
       camera: "front",
+      rasterCellMode: "sextant",
       yAxis: "moneyness",
       side: "put",
     })
     expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
+    expect(parseIvolDemoArgs(["--raster-cell=native"]).rasterCellMode).toBe("native")
     expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
+    expect(() => parseIvolDemoArgs(["--raster-cell=sixel"])).toThrow(/raster-cell/)
   })
 
   test("can parse IV quotes from JSONL", () => {
