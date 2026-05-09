@@ -71,6 +71,8 @@ describe("ivol demo helpers", () => {
       side: "put",
       theme: "vol",
       sensitivity: 1,
+      rasterLabels: false,
+      rasterMesh: true,
     })).toEqual({
       kind: "ivol-screenshot",
       version: 1,
@@ -85,6 +87,8 @@ describe("ivol demo helpers", () => {
       side: "put",
       theme: "vol",
       sensitivity: 1,
+      rasterLabels: false,
+      rasterMesh: true,
     })
   })
 

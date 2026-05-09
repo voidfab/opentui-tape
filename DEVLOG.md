@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP128: IV screenshot manifests include overlay state
 - CP127: IV raster overlay flags are startup presets
 - CP126: IV raster mesh overlay can be toggled
 - CP125: IV raster axis labels can be hidden
 - CP124: Recentered IV raster camera presets
-- CP123: Added IV raster PNG review snapshot script
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 128 — IV screenshot overlay metadata
+
+**Trigger**
+
+The IV demo can now hide labels and mesh at startup, but screenshots did not
+record those overlay choices. That made a captured PNG less reproducible than
+the command that created it.
+
+**What landed**
+
+- IV screenshot manifests now include `rasterLabels`.
+- IV screenshot manifests now include `rasterMesh`.
+- `d:ivol` writes the current live overlay state into each `.ivol.json`.
+
+**Tests**
+
+- Updated manifest-shape coverage for the new fields.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-demo.test.ts` → 10 pass, 0 fail,
+  34 expect() calls.
 
 ## 2026-05-08 · Checkpoint 127 — IV raster overlay presets
 

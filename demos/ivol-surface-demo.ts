@@ -49,6 +49,8 @@ export interface IvolScreenshotManifest {
   readonly side: OptionType | null
   readonly theme: string
   readonly sensitivity: number
+  readonly rasterLabels: boolean
+  readonly rasterMesh: boolean
 }
 
 export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {

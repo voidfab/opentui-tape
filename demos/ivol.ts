@@ -252,6 +252,8 @@ function saveScreenshot(): void {
     side,
     theme: theme.name,
     sensitivity,
+    rasterLabels: showRasterLabels,
+    rasterMesh: showRasterMesh,
   }), null, 2)}\n`)
   lastScreenshot = filename
 }
