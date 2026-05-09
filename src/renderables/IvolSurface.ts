@@ -15,6 +15,11 @@ import {
   type IvolYAxis,
 } from "../cell-math/ivol-surface.ts"
 import type { OptionExpiry, OptionQuote, OptionType, StrikeOrder } from "../cell-math/options.ts"
+import {
+  rgbaToTerminalCells,
+  terminalRasterCellSize,
+  type TerminalRasterMode,
+} from "../cell-math/terminal-raster.ts"
 import { drawShapeCells } from "../draw.ts"
 
 export interface IvolSurfaceTheme extends HeatmapTheme {
@@ -25,6 +30,7 @@ export interface IvolSurfaceTheme extends HeatmapTheme {
 }
 
 export type IvolSurfaceMode = "heatmap" | "isometric" | "raster"
+export type IvolRasterCellMode = "native" | TerminalRasterMode
 
 export function defaultIvolSurfaceTheme(): IvolSurfaceTheme {
   return {
@@ -62,6 +68,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   showColorLegend?: boolean
   mode?: IvolSurfaceMode
   rasterCamera?: IvolRasterCamera
+  rasterCellMode?: IvolRasterCellMode
   theme?: Partial<IvolSurfaceTheme>
 }
 
@@ -85,6 +92,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private showColorLegend: boolean
   private mode: IvolSurfaceMode
   private rasterCamera: IvolRasterCamera
+  private rasterCellMode: IvolRasterCellMode
   private theme: IvolSurfaceTheme
 
   constructor(ctx: RenderContext, options: IvolSurfaceChartOptions) {
@@ -108,6 +116,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.showColorLegend = options.showColorLegend ?? false
     this.mode = options.mode ?? "heatmap"
     this.rasterCamera = options.rasterCamera ?? "balanced"
+    this.rasterCellMode = options.rasterCellMode ?? "quarter"
     this.theme = { ...defaultIvolSurfaceTheme(), ...(options.theme ?? {}) }
   }
 
@@ -151,6 +160,13 @@ export class IvolSurfaceRenderable extends Renderable {
   setRasterCamera(camera: IvolRasterCamera): void {
     if (camera !== this.rasterCamera) {
       this.rasterCamera = camera
+      this.requestRender()
+    }
+  }
+
+  setRasterCellMode(mode: IvolRasterCellMode): void {
+    if (mode !== this.rasterCellMode) {
+      this.rasterCellMode = mode
       this.requestRender()
     }
   }
@@ -293,7 +309,8 @@ export class IvolSurfaceRenderable extends Renderable {
       : `IV ${formatIv(min)}-${formatIv(max)}`
     const side = this.optionType === null ? "all" : this.optionType
     const mode = this.mode === "isometric" ? " · iso" : this.mode === "raster" ? " · raster" : ""
-    const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}${mode}`
+    const cellMode = this.mode === "raster" ? `/${this.rasterCellMode}` : ""
+    const text = `${domain} · ${side} · y=${axisLabel(this.yAxis)}${mode}${cellMode}`
     buffer.drawText(fitText(text, width), this.x, row, this.theme.legend, this.theme.bg)
   }
 
@@ -303,8 +320,11 @@ export class IvolSurfaceRenderable extends Renderable {
     rect: { x: number, y: number, width: number, height: number },
     opts: HeatmapCellsOptions,
   ): void {
-    const pixelWidth = Math.max(1, rect.width * 2)
-    const pixelHeight = Math.max(1, rect.height * 4)
+    const cellSize = this.rasterCellMode === "native"
+      ? { width: 2, height: 4 }
+      : terminalRasterCellSize(this.rasterCellMode)
+    const pixelWidth = Math.max(1, rect.width * cellSize.width)
+    const pixelHeight = Math.max(1, rect.height * cellSize.height)
     const rasterOpts: IvolSurfaceRasterOptions = {
       pixelWidth,
       pixelHeight,
@@ -315,7 +335,18 @@ export class IvolSurfaceRenderable extends Renderable {
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }
     const pixels = ivolSurfaceRasterPixels(surface, this.theme, rasterOpts)
-    buffer.drawSuperSampleBuffer(rect.x, rect.y, ptr(pixels), pixels.byteLength, "rgba8unorm", pixelWidth * 4)
+    if (this.rasterCellMode === "native") {
+      buffer.drawSuperSampleBuffer(rect.x, rect.y, ptr(pixels), pixels.byteLength, "rgba8unorm", pixelWidth * 4)
+    } else {
+      for (const cell of rgbaToTerminalCells(pixels, pixelWidth, pixelHeight, {
+        mode: this.rasterCellMode,
+        originX: rect.x,
+        originY: rect.y,
+        background: this.theme.bg,
+      })) {
+        buffer.drawText(cell.char, cell.x, cell.y, cell.fg, cell.bg)
+      }
+    }
     this.renderRasterLabels(buffer, rect)
   }
 

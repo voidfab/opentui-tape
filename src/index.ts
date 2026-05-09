@@ -75,7 +75,7 @@ export {
 } from "./renderables/OptionChain.ts"
 export {
   IvolSurfaceChart, IvolSurfaceRenderable, type IvolSurfaceChartOptions,
-  type IvolSurfaceMode, type IvolSurfaceTheme, defaultIvolSurfaceTheme,
+  type IvolRasterCellMode, type IvolSurfaceMode, type IvolSurfaceTheme, defaultIvolSurfaceTheme,
 } from "./renderables/IvolSurface.ts"
 export {
   InfoBar, InfoBarRenderable, type InfoBarOptions,

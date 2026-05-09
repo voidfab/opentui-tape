@@ -113,6 +113,8 @@ describe("IvolSurface visual", () => {
       root.add(surface)
       return surface
     })
+    expect(frame).toContain("raster/qu")
+    expect(/[▘▝▀▖▌▞▛▗▚▐▜▄▙▟]/.test(frame)).toBe(true)
     expect(frame).toMatchSnapshot()
   })
 

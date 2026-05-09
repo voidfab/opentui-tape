@@ -13,8 +13,8 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV renderable: use ctx-style terminal cells for raster mode
-2. IV demo controls: raster-cell mode presets and screenshot manifests
+1. IV demo controls: raster-cell mode presets and screenshot manifests
+2. IV visual polish: tune camera defaults for terminal-cell modes
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
@@ -22,8 +22,8 @@ hurdles, future ideas, things to keep in mind.
 ## Recent (≤5)
 
 - CP117: Added ctx-style RGBA-to-terminal-cell encoder
+- CP118: IV raster renderable uses terminal-cell encoder by default
 - CP116: Documented ctx.graphics IV surface adoption plan
-- CP113: Options demo can save split-pane review PNGs
 - CP114: Options screenshots write adjacent review manifests
 - CP115: Options demo accepts startup metric/theme/selection presets
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 118 — IV raster terminal cells
+
+**Trigger**
+
+The pure encoder from CP117 needed to become the default visual path for IV
+raster surfaces so terminal output is deliberate rather than opaque
+supersampled-buffer output.
+
+**What landed**
+
+- Added `IvolRasterCellMode = native|block|quarter|sextant|braille`.
+- `IvolSurfaceChart` now defaults raster mode to `quarter` terminal-cell
+  encoding.
+- Preserved the previous `drawSuperSampleBuffer()` path behind `native`.
+- Raster pixel density now comes from the selected cell mode.
+- Raster legend includes the active cell mode (`raster/quarter`, etc.).
+
+**Tests**
+
+- Refreshed the raster surface visual snapshot.
+- Added a visual assertion that raster mode includes non-full quarter glyphs.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/visual/ivol-surface.visual.test.ts -u` → 6 pass,
+  0 fail, 6 snapshots, 8 expect() calls.
 
 ## 2026-05-08 · Checkpoint 117 — terminal raster cell encoder
 
