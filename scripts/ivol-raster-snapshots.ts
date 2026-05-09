@@ -69,6 +69,7 @@ async function writeRasterSnapshot(rasterCellMode: IvolRasterCellMode): Promise<
       min: domain.min,
       max: domain.max,
       showColorLegend: true,
+      showRasterLabels: false,
       theme: { palette: ivSurfaceGradient(160) },
     }))
     root.add(new TextRenderable(root.ctx, {

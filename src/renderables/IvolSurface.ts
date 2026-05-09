@@ -66,6 +66,7 @@ export interface IvolSurfaceChartOptions extends RenderableOptions<IvolSurfaceRe
   showYLabels?: boolean
   showLegend?: boolean
   showColorLegend?: boolean
+  showRasterLabels?: boolean
   mode?: IvolSurfaceMode
   rasterCamera?: IvolRasterCamera
   rasterCellMode?: IvolRasterCellMode
@@ -90,6 +91,7 @@ export class IvolSurfaceRenderable extends Renderable {
   private showYLabels: boolean
   private showLegend: boolean
   private showColorLegend: boolean
+  private showRasterLabels: boolean
   private mode: IvolSurfaceMode
   private rasterCamera: IvolRasterCamera
   private rasterCellMode: IvolRasterCellMode
@@ -114,6 +116,7 @@ export class IvolSurfaceRenderable extends Renderable {
     this.showYLabels = options.showYLabels ?? true
     this.showLegend = options.showLegend ?? true
     this.showColorLegend = options.showColorLegend ?? false
+    this.showRasterLabels = options.showRasterLabels ?? true
     this.mode = options.mode ?? "heatmap"
     this.rasterCamera = options.rasterCamera ?? "balanced"
     this.rasterCellMode = options.rasterCellMode ?? "native"
@@ -174,6 +177,13 @@ export class IvolSurfaceRenderable extends Renderable {
   setShowColorLegend(show: boolean): void {
     if (show !== this.showColorLegend) {
       this.showColorLegend = show
+      this.requestRender()
+    }
+  }
+
+  setShowRasterLabels(show: boolean): void {
+    if (show !== this.showRasterLabels) {
+      this.showRasterLabels = show
       this.requestRender()
     }
   }
@@ -349,7 +359,7 @@ export class IvolSurfaceRenderable extends Renderable {
         buffer.drawText(cell.char, cell.x, cell.y, cell.fg, cell.bg)
       }
     }
-    this.renderRasterLabels(buffer, rect)
+    if (this.showRasterLabels) this.renderRasterLabels(buffer, rect)
   }
 
   private renderColorLegend(

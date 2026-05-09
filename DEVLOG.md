@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. IV visual polish: mesh/contour overlay experiments
-2. IV visual polish: viewport-fit projection instead of fixed camera offsets
+2. IV visual polish: viewport-fit projection needs a safer design
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP125: IV raster axis labels can be hidden
 - CP124: Recentered IV raster camera presets
 - CP123: Added IV raster PNG review snapshot script
 - CP122: Increased native IV raster supersample density
 - CP121: Snapshot all IV raster cell encoders
-- CP120: IV demo defaults to strike + raster/native
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,46 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 125 — IV raster label control
+
+**Trigger**
+
+The CP123/CP124 review PNGs made the next easy polish issue visible: raster
+axis labels were drawn with a solid background over the actual surface, leaving
+black scars through the region we are trying to judge.
+
+**What landed**
+
+- Added `showRasterLabels` to `IvolSurfaceChart`.
+- Added `setShowRasterLabels()` for live demo toggles.
+- `d:ivol` and `bun run snap:ivol` hide raster labels by default.
+- Added the `a` hotkey in `d:ivol` to toggle raster axis labels when needed.
+- Left renderable default labels enabled for direct component usage and
+  existing renderable snapshots.
+
+**Notes**
+
+- I tried a viewport-fit projector before this checkpoint, but the PNG review
+  showed it collapsed the actual surface to the right edge. That attempt was
+  backed out; viewport fitting should return as a better-designed projection
+  pass rather than another camera-constant tweak.
+
+**Tests**
+
+- Refreshed IV demo visual snapshots.
+- Regenerated raster PNG review images.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/visual/ivol-demo.visual.test.ts
+  tests/visual/ivol-surface.visual.test.ts -u` → 15 pass, 0 fail,
+  13 snapshots, 43 expect() calls.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-ivol-review bun run snap:ivol`
+  → wrote five review PNGs.
+- Opened `/tmp/opentui-tape-ivol-review/ivol-raster-native.png`; the surface
+  no longer has `IV/skew/term` label boxes punched through it.
 
 ## 2026-05-08 · Checkpoint 124 — IV raster camera fit
 

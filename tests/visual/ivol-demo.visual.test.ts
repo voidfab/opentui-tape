@@ -27,8 +27,9 @@ describe("ivol demo visual", () => {
 
     expect(frame).toContain("cam=balanced")
     expect(frame).toContain("IV")
-    expect(frame).toContain("skew")
-    expect(frame).toContain("term")
+    expect(frame).toContain("axes")
+    expect(frame).not.toContain("skew")
+    expect(frame).not.toContain("term")
     expect(frame).toMatchSnapshot()
   })
 
@@ -63,7 +64,7 @@ describe("ivol demo visual", () => {
 
     expect(frame).toContain("ivol-demo-spx.jsonl")
     expect(frame).toContain("spot 5200.00")
-    expect(frame).toContain("term")
+    expect(frame).toContain("axes")
     expect(frame).toMatchSnapshot()
   })
 
@@ -118,7 +119,7 @@ function attachIvolDemo(
   root.add(new TextRenderable(ctx, {
     width: "100%",
     height: 1,
-    content: "q quit · v view · c camera · y y-axis · o side · t theme · [/] sensitivity · l legend on · s shot",
+    content: "q quit · v view · c camera · y y-axis · o side · t theme · [/] sensitivity · l legend on · a axes off · s shot",
     fg: RGBA.fromValues(0.50, 0.50, 0.50, 1),
   }))
   return surface
@@ -141,6 +142,7 @@ function defaultIvolSurfaceOptions(): { title: string, subtitle: string, surface
       min: domain.min,
       max: domain.max,
       showColorLegend: true,
+      showRasterLabels: false,
       mode: "raster",
       rasterCamera: "balanced",
       rasterCellMode: "native",
@@ -166,6 +168,7 @@ function fixtureIvolSurfaceOptions(): { title: string, subtitle: string, surface
       min: domain.min,
       max: domain.max,
       showColorLegend: true,
+      showRasterLabels: false,
       mode: "raster",
       rasterCamera: "balanced",
       rasterCellMode: "native",
