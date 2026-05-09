@@ -207,9 +207,9 @@ screenshots/ivol-raster-review/ivol-raster-steep-native.png
 ```
 
 The manifest records dimensions, camera list, theme, sensitivity, legend, and
-overlay state. As of this checkpoint, `front` and `steep` are known to need
-camera work; keep the screenshots in the loop so future tuning does not make
-one angle better by accidentally breaking the others.
+overlay state. It also includes a `nativeReview` list containing the exact PNGs
+to open first. Keep those screenshots in the loop so future tuning does not
+make one angle better by accidentally breaking the others.
 
 ### Visual snapshot tests
 

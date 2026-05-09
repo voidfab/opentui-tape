@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP138: IV camera manifest has native review checklist
 - CP137: IV steep camera preset is usable again
 - CP136: IV front camera preset is usable again
 - CP135: Ad hoc IV camera-angle screenshot workflow
 - CP134: IV review script can emit all camera presets
-- CP133: IV raster contour overlay can be toggled/captured
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,28 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 138 — IV camera review checklist
+
+**Trigger**
+
+The ad hoc camera workflow emitted all useful PNGs, but the manifest did not
+tell reviewers which images mattered most. That still leaves room for someone
+to inspect the wrong raster encoding and miss a camera regression.
+
+**What landed**
+
+- IV raster review manifests now include `nativeReview`.
+- Each manifest output now includes a boolean `review` flag.
+- README now points reviewers at the manifest's `nativeReview` list.
+
+**Verification**
+
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-cp138
+  TAPE_IVOL_CAMERAS=all TAPE_IVOL_RASTER_MESH=false bun run snap:ivol`
+  → wrote 15 PNGs plus manifest.
+- Checked the manifest has exactly three native review entries and a boolean
+  `review` flag on every output.
 
 ## 2026-05-08 · Checkpoint 137 — IV steep camera retune
 

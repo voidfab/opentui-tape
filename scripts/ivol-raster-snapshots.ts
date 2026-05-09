@@ -53,7 +53,8 @@ const manifest: {
   rasterLabels: boolean
   rasterMesh: boolean
   rasterContours: boolean
-  outputs: Array<{ camera: IvolRasterCamera, rasterCellMode: IvolRasterCellMode, path: string }>
+  nativeReview: Array<{ camera: IvolRasterCamera, path: string }>
+  outputs: Array<{ camera: IvolRasterCamera, rasterCellMode: IvolRasterCellMode, path: string, review: boolean }>
 } = {
   kind: "ivol-raster-review",
   version: 1,
@@ -70,13 +71,16 @@ const manifest: {
   rasterLabels: SHOW_RASTER_LABELS,
   rasterMesh: SHOW_RASTER_MESH,
   rasterContours: SHOW_RASTER_CONTOURS,
+  nativeReview: [],
   outputs: [],
 }
 
 for (const camera of CAMERAS) {
   for (const mode of IVOL_RASTER_CELL_MODES) {
     const path = await writeRasterSnapshot(camera, mode)
-    manifest.outputs.push({ camera, rasterCellMode: mode, path })
+    const review = mode === "native"
+    if (review) manifest.nativeReview.push({ camera, path })
+    manifest.outputs.push({ camera, rasterCellMode: mode, path, review })
     console.log(path)
   }
 }
