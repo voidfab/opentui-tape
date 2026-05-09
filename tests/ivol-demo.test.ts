@@ -105,9 +105,15 @@ describe("ivol demo helpers", () => {
       rasterCellMode: "sextant",
       yAxis: "moneyness",
       side: "put",
+      rasterLabels: null,
+      rasterMesh: null,
     })
     expect(parseIvolDemoArgs(["--side=all"]).side).toBeNull()
     expect(parseIvolDemoArgs(["--raster-cell=native"]).rasterCellMode).toBe("native")
+    expect(parseIvolDemoArgs(["--raster-labels"]).rasterLabels).toBe(true)
+    expect(parseIvolDemoArgs(["--no-raster-labels"]).rasterLabels).toBe(false)
+    expect(parseIvolDemoArgs(["--raster-mesh"]).rasterMesh).toBe(true)
+    expect(parseIvolDemoArgs(["--no-raster-mesh"]).rasterMesh).toBe(false)
     expect(() => parseIvolDemoArgs(["--mode=surface"])).toThrow(/mode/)
     expect(() => parseIvolDemoArgs(["--raster-cell=sixel"])).toThrow(/raster-cell/)
   })

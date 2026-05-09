@@ -16,7 +16,7 @@
  *   s       save current frame as PNG into screenshots/
  *
  * Data:
- *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front --raster-cell=sextant
+ *   bun run d:ivol --quotes=quotes.jsonl --spot=5320 --mode=raster --camera=front --raster-cell=sextant --raster-mesh
  *   bun run d:ivol quotes.json
  */
 
@@ -139,6 +139,8 @@ if (args.side !== undefined) sideIdx = IVOL_SIDES.indexOf(args.side)
 if (args.mode !== null) modeIdx = MODES.indexOf(args.mode)
 if (args.camera !== null) cameraIdx = IVOL_RASTER_CAMERAS.indexOf(args.camera)
 if (args.rasterCellMode !== null) rasterCellIdx = IVOL_RASTER_CELL_MODES.indexOf(args.rasterCellMode)
+if (args.rasterLabels !== null) showRasterLabels = args.rasterLabels
+if (args.rasterMesh !== null) showRasterMesh = args.rasterMesh
 
 function refresh(): void {
   const yAxis = IVOL_Y_AXES[yAxisIdx]!

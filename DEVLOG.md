@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP127: IV raster overlay flags are startup presets
 - CP126: IV raster mesh overlay can be toggled
 - CP125: IV raster axis labels can be hidden
 - CP124: Recentered IV raster camera presets
 - CP123: Added IV raster PNG review snapshot script
-- CP122: Increased native IV raster supersample density
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 127 — IV raster overlay presets
+
+**Trigger**
+
+After labels and mesh became hotkey toggles, review states still needed a
+repeatable command-line path for screenshots and smoke runs.
+
+**What landed**
+
+- Added `--raster-labels` / `--no-raster-labels`.
+- Added `--raster-mesh` / `--no-raster-mesh`.
+- `d:ivol` applies those startup presets before first refresh.
+- Demo usage comments now show `--raster-mesh` as a reproducible review knob.
+
+**Tests**
+
+- Added parser coverage for all four raster overlay flags.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-demo.test.ts tests/ivol-surface.test.ts
+  tests/visual/ivol-demo.visual.test.ts` → 25 pass, 0 fail,
+  2 snapshots, 180 expect() calls.
+- `env -u FORCE_COLOR timeout 2 bun run d:ivol --mode=raster --raster-mesh
+  --raster-labels` → timed out as expected for live demo; stderr only
+  contained Bun's command banner.
 
 ## 2026-05-08 · Checkpoint 126 — IV raster mesh toggle
 
