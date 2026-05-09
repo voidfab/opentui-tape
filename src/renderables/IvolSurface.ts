@@ -320,26 +320,28 @@ export class IvolSurfaceRenderable extends Renderable {
     rect: { x: number, y: number, width: number, height: number },
     opts: HeatmapCellsOptions,
   ): void {
-    const cellSize = this.rasterCellMode === "native"
-      ? { width: 2, height: 4 }
-      : terminalRasterCellSize(this.rasterCellMode)
+    const isNativeRaster = this.rasterCellMode === "native"
+    const cellSize = isNativeRaster
+      ? { width: 4, height: 8 }
+      : terminalRasterCellSize(this.rasterCellMode as TerminalRasterMode)
     const pixelWidth = Math.max(1, rect.width * cellSize.width)
     const pixelHeight = Math.max(1, rect.height * cellSize.height)
     const rasterOpts: IvolSurfaceRasterOptions = {
       pixelWidth,
       pixelHeight,
-      sampleColumns: Math.max(72, rect.width * 3),
-      sampleRows: Math.max(44, rect.height * 4),
+      sampleColumns: isNativeRaster ? Math.max(120, pixelWidth) : Math.max(72, rect.width * 3),
+      sampleRows: isNativeRaster ? Math.max(72, pixelHeight) : Math.max(44, rect.height * 4),
       camera: this.rasterCamera,
       ...(opts.min !== undefined ? { min: opts.min } : {}),
       ...(opts.max !== undefined ? { max: opts.max } : {}),
     }
     const pixels = ivolSurfaceRasterPixels(surface, this.theme, rasterOpts)
-    if (this.rasterCellMode === "native") {
+    if (isNativeRaster) {
       buffer.drawSuperSampleBuffer(rect.x, rect.y, ptr(pixels), pixels.byteLength, "rgba8unorm", pixelWidth * 4)
     } else {
+      const terminalMode = this.rasterCellMode as TerminalRasterMode
       for (const cell of rgbaToTerminalCells(pixels, pixelWidth, pixelHeight, {
-        mode: this.rasterCellMode,
+        mode: terminalMode,
         originX: rect.x,
         originY: rect.y,
         background: this.theme.bg,

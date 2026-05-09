@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: tune native raster density/camera fit
+1. IV visual polish: tune native camera fit
 2. IV visual polish: mesh/contour overlay experiments
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP122: Increased native IV raster supersample density
 - CP121: Snapshot all IV raster cell encoders
 - CP120: IV demo defaults to strike + raster/native
 - CP119: IV demo can select raster cell encoder modes
 - CP118: IV raster renderable uses terminal-cell encoder by default
-- CP117: Added ctx-style RGBA-to-terminal-cell encoder
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,36 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 122 — Native IV raster density
+
+**Trigger**
+
+With `raster/native` now the review default, the renderable should spend more
+of its fidelity budget there. The previous native path used a tiny 2×4 pixel
+buffer per terminal cell, which made the surface chunkier than necessary before
+OpenTUI had a chance to downsample it.
+
+**What landed**
+
+- Raised native raster backing resolution from 2×4 to 4×8 pixels per terminal
+  cell.
+- Native sample density now scales from the backing pixel dimensions, while the
+  explicit terminal-cell encoder modes retain their lower fixed density.
+- Kept the terminal-cell modes unchanged so CP121 snapshots remain useful for
+  comparing the separate encoder path.
+
+**Tests**
+
+- Refreshed IV surface and IV demo snapshots that exercise `raster/native`.
+- Existing PNG review tests continue to assert non-trivial colour output.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/visual/ivol-surface.visual.test.ts
+  tests/visual/ivol-demo.visual.test.ts -u` → 15 pass, 0 fail,
+  13 snapshots, 42 expect() calls.
 
 ## 2026-05-08 · Checkpoint 121 — IV raster mode baselines
 
