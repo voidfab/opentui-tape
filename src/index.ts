@@ -33,6 +33,8 @@ export {
   buildIvolSurface, ivolSurfaceIsoCells, ivolSurfaceRasterPixels,
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
   type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
+  rgbaToTerminalCells, terminalRasterCellSize,
+  type TerminalRasterCell, type TerminalRasterMode, type TerminalRasterOptions,
 } from "./cell-math/index.ts"
 
 // ─── Renderables ─────────────────────────────────────────────────────────────

@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV raster cells: ctx-style quarter/sextant/Braille encoder
+1. IV renderable: use ctx-style terminal cells for raster mode
 2. IV demo controls: raster-cell mode presets and screenshot manifests
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
@@ -21,8 +21,8 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP117: Added ctx-style RGBA-to-terminal-cell encoder
 - CP116: Documented ctx.graphics IV surface adoption plan
-- CP112: Options demo colour legend uses true-colour swatches
 - CP113: Options demo can save split-pane review PNGs
 - CP114: Options screenshots write adjacent review manifests
 - CP115: Options demo accepts startup metric/theme/selection presets
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 117 — terminal raster cell encoder
+
+**Trigger**
+
+CP116 identified the ctx-style framebuffer-to-terminal-cell pass as the missing
+portable bridge for higher-fidelity IV surfaces.
+
+**What landed**
+
+- Added `rgbaToTerminalCells()` and `terminalRasterCellSize()` in
+  `src/cell-math/terminal-raster.ts`.
+- Supports `block`, `quarter`, `sextant`, and `braille` output modes.
+- Uses true-colour foreground/background pairs and a small two-cluster pass per
+  cell so sloped RGBA raster edges survive terminal downsampling.
+- Re-exported the helpers from the library entrypoint.
+
+**Tests**
+
+- Added focused unit coverage for mode geometry, quarter diagonal masks,
+  Braille dot masks, sextant detail, background skipping, and origin offsets.
+
+**Verification**
+
+- `bun test tests/terminal-raster.test.ts` → 7 pass, 0 fail,
+  25 expect() calls.
 
 ## 2026-05-08 · Checkpoint 116 — ctx.graphics IV surface plan
 

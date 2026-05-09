@@ -25,3 +25,7 @@ export {
   type IvolReferencePrice, type IvolSurface, type IvolSurfaceOptions,
   type IvolRasterCamera, type IvolSurfaceIsoOptions, type IvolSurfaceRasterOptions, type IvolXAxis, type IvolYAxis,
 } from "./ivol-surface.ts"
+export {
+  rgbaToTerminalCells, terminalRasterCellSize,
+  type TerminalRasterCell, type TerminalRasterMode, type TerminalRasterOptions,
+} from "./terminal-raster.ts"
