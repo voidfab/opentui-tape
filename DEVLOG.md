@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. IV visual polish: tune native camera fit
-2. IV visual polish: mesh/contour overlay experiments
+1. IV visual polish: mesh/contour overlay experiments
+2. IV visual polish: viewport-fit projection instead of fixed camera offsets
 3. Options polish: split-pane visual baseline; keyboard picker UX
 4. Replay UX: keyboard-navigable picker list
 5. Demo timeframe control: rebuild candles when interval changes
 
 ## Recent (≤5)
 
+- CP124: Recentered IV raster camera presets
 - CP123: Added IV raster PNG review snapshot script
 - CP122: Increased native IV raster supersample density
 - CP121: Snapshot all IV raster cell encoders
 - CP120: IV demo defaults to strike + raster/native
-- CP119: IV demo can select raster cell encoder modes
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,38 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-08 · Checkpoint 124 — IV raster camera fit
+
+**Trigger**
+
+The new CP123 review PNG made the next visual flaw obvious: the default
+balanced camera pushed the native surface into the lower-right corner, where it
+collided with the colour legend and wasted most of the left/top viewport.
+
+**What landed**
+
+- Added an explicit `xBase` to raster camera parameters.
+- Recentered all raster camera presets, with the default balanced camera moving
+  left and up.
+- Updated raster frame projection to use the same camera base as the surface.
+
+**Tests**
+
+- Refreshed IV surface and IV demo visual snapshots.
+- Re-ran PNG review generation and opened the native review image.
+
+**Verification**
+
+- `bun run typecheck` → clean.
+- `bun test tests/ivol-surface.test.ts tests/visual/ivol-surface.visual.test.ts
+  tests/visual/ivol-demo.visual.test.ts -u` → 25 pass, 0 fail,
+  13 snapshots, 171 expect() calls.
+- `TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-tape-ivol-review bun run snap:ivol`
+  → wrote five review PNGs.
+- Opened `/tmp/opentui-tape-ivol-review/ivol-raster-native.png`; default
+  surface now sits in frame much better, though a future viewport-fit projector
+  should replace hand-tuned camera constants.
 
 ## 2026-05-08 · Checkpoint 123 — IV raster review PNGs
 

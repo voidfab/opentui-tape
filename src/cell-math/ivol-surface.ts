@@ -348,7 +348,7 @@ function projectRaster(
   camera: IvolRasterCamera,
 ): RasterPoint {
   const params = rasterCameraParams(camera)
-  const px = 0.50 + (nx - ny) * params.skew
+  const px = params.xBase + (nx - ny) * params.skew
   const py = params.yBase + (nx + ny) * params.termSlope - nz * params.heightScale
   return {
     x: clampInt(Math.round(px * (width - 1)), 0, width - 1),
@@ -360,6 +360,7 @@ function projectRaster(
 }
 
 function rasterCameraParams(camera: IvolRasterCamera): {
+  xBase: number
   skew: number
   yBase: number
   termSlope: number
@@ -367,11 +368,11 @@ function rasterCameraParams(camera: IvolRasterCamera): {
 } {
   switch (camera) {
     case "front":
-      return { skew: 0.34, yBase: 0.30, termSlope: 0.04, heightScale: 0.20 }
+      return { xBase: 0.42, skew: 0.34, yBase: 0.24, termSlope: 0.04, heightScale: 0.20 }
     case "steep":
-      return { skew: 0.26, yBase: 0.36, termSlope: 0.06, heightScale: 0.22 }
+      return { xBase: 0.38, skew: 0.26, yBase: 0.28, termSlope: 0.06, heightScale: 0.22 }
     case "balanced":
-      return { skew: 0.28, yBase: 0.32, termSlope: 0.05, heightScale: 0.22 }
+      return { xBase: 0.36, skew: 0.18, yBase: 0.22, termSlope: 0.05, heightScale: 0.22 }
   }
 }
 
@@ -423,7 +424,7 @@ function rasterFramePoints(width: number, height: number, camera: IvolRasterCame
     yEnd: project(0, 1, 0),
     zEnd: project(0, 0, 1),
     farEnd: {
-      x: clampInt(Math.round((0.50 + (1 - 1) * params.skew) * (width - 1)), 0, width - 1),
+      x: clampInt(Math.round((params.xBase + (1 - 1) * params.skew) * (width - 1)), 0, width - 1),
       y: clampInt(Math.round((params.yBase + (1 + 1) * params.termSlope - 1 * params.heightScale) * (height - 1)), 0, height - 1),
     },
   }
