@@ -38,6 +38,20 @@ export interface DemoSourceAdapter {
   }): AsyncIterable<DemoSourceBookEvent>
 }
 
+export interface DemoSourceSampleOptions {
+  readonly instrumentId: string
+  readonly tradeLimit: number
+  readonly bookLimit: number
+  readonly depth?: number
+  readonly timeoutMs?: number
+  readonly signal?: AbortSignal
+}
+
+export interface DemoSourceSample {
+  readonly ticks: ReadonlyArray<Tick>
+  readonly books: ReadonlyArray<OrderBookSnapshot>
+}
+
 export function sourceTradeToTick(event: DemoSourceTradeEvent): Tick {
   return {
     symbol: event.symbol ?? event.instrumentId,
@@ -69,10 +83,15 @@ export async function collectSourceTicks(
   limit: number,
   signal?: AbortSignal,
 ): Promise<Tick[]> {
+  if (limit <= 0) return []
   const out: Tick[] = []
-  for await (const event of adapter.trades(withDefined({ instrumentId, signal }) as { readonly instrumentId: string, readonly signal?: AbortSignal })) {
-    out.push(sourceTradeToTick(event))
-    if (out.length >= limit) break
+  try {
+    for await (const event of adapter.trades(withDefined({ instrumentId, signal }) as { readonly instrumentId: string, readonly signal?: AbortSignal })) {
+      out.push(sourceTradeToTick(event))
+      if (out.length >= limit) break
+    }
+  } catch (err) {
+    if (!isAbortError(err, signal)) throw err
   }
   return out
 }
@@ -83,10 +102,57 @@ export async function collectSourceBooks(
   limit: number,
   signal?: AbortSignal,
 ): Promise<OrderBookSnapshot[]> {
+  if (limit <= 0) return []
   const out: OrderBookSnapshot[] = []
-  for await (const event of adapter.books(withDefined({ instrumentId, signal }) as { readonly instrumentId: string, readonly signal?: AbortSignal })) {
-    out.push(sourceBookToOrderBookSnapshot(event))
-    if (out.length >= limit) break
+  try {
+    for await (const event of adapter.books(withDefined({ instrumentId, signal }) as { readonly instrumentId: string, readonly signal?: AbortSignal })) {
+      out.push(sourceBookToOrderBookSnapshot(event))
+      if (out.length >= limit) break
+    }
+  } catch (err) {
+    if (!isAbortError(err, signal)) throw err
+  }
+  return out
+}
+
+export async function collectSourceSample(
+  adapter: DemoSourceAdapter,
+  options: DemoSourceSampleOptions,
+): Promise<DemoSourceSample> {
+  const controller = new AbortController()
+  const cleanupExternalAbort = forwardAbort(options.signal, controller)
+  const timer = options.timeoutMs === undefined
+    ? null
+    : setTimeout(() => controller.abort(), options.timeoutMs)
+  try {
+    const [ticks, books] = await Promise.all([
+      collectSourceTicks(adapter, options.instrumentId, options.tradeLimit, controller.signal),
+      collectSourceBooksWithDepth(adapter, options.instrumentId, options.bookLimit, options.depth, controller.signal),
+    ])
+    return { ticks, books }
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+    cleanupExternalAbort()
+    controller.abort()
+  }
+}
+
+async function collectSourceBooksWithDepth(
+  adapter: DemoSourceAdapter,
+  instrumentId: string,
+  limit: number,
+  depth: number | undefined,
+  signal?: AbortSignal,
+): Promise<OrderBookSnapshot[]> {
+  if (limit <= 0) return []
+  const out: OrderBookSnapshot[] = []
+  try {
+    for await (const event of adapter.books(withDefined({ instrumentId, depth, signal }) as { readonly instrumentId: string, readonly depth?: number, readonly signal?: AbortSignal })) {
+      out.push(sourceBookToOrderBookSnapshot(event))
+      if (out.length >= limit) break
+    }
+  } catch (err) {
+    if (!isAbortError(err, signal)) throw err
   }
   return out
 }
@@ -106,4 +172,21 @@ function withDefined<T extends Record<string, unknown>>(value: T): T {
     if (value[key] === undefined) delete value[key]
   }
   return value
+}
+
+function forwardAbort(signal: AbortSignal | undefined, controller: AbortController): () => void {
+  if (signal === undefined) return () => {}
+  if (signal.aborted) {
+    controller.abort()
+    return () => {}
+  }
+  const abort = () => controller.abort()
+  signal.addEventListener("abort", abort, { once: true })
+  return () => signal.removeEventListener("abort", abort)
+}
+
+function isAbortError(err: unknown, signal: AbortSignal | undefined): boolean {
+  if (signal?.aborted !== true) return false
+  if (err instanceof DOMException && err.name === "AbortError") return true
+  return err instanceof Error && err.name === "AbortError"
 }

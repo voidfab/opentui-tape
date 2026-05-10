@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import {
+  collectSourceSample,
   collectSourceBooks,
   collectSourceTicks,
   sourceBookToOrderBookSnapshot,
@@ -76,5 +77,64 @@ describe("demo source adapter bridge", () => {
 
     expect(ticks).toEqual([{ symbol: "DEMO", ts: 1, price: 100, size: 1, side: "trade" }])
     expect(books[0]?.symbol).toBe("DEMO")
+  })
+
+  test("collects a bounded source sample and aborts subscriptions", async () => {
+    let tradeSignal: AbortSignal | undefined
+    let bookSignal: AbortSignal | undefined
+    let requestedDepth: number | undefined
+    const adapter: DemoSourceAdapter = {
+      async *trades(subscription) {
+        tradeSignal = subscription.signal
+        yield { type: "trade", instrumentId: "DEMO", ts: 1, price: 100, size: 1, side: "buy" }
+      },
+      async *books(subscription) {
+        bookSignal = subscription.signal
+        requestedDepth = subscription.depth
+        yield {
+          type: "book-snapshot",
+          instrumentId: "DEMO",
+          ts: 1,
+          bids: [{ price: 99, size: 1 }],
+          asks: [{ price: 101, size: 1 }],
+        }
+      },
+    }
+
+    const sample = await collectSourceSample(adapter, {
+      instrumentId: "DEMO",
+      tradeLimit: 1,
+      bookLimit: 1,
+      depth: 20,
+      timeoutMs: 100,
+    })
+
+    expect(sample.ticks).toHaveLength(1)
+    expect(sample.books).toHaveLength(1)
+    expect(requestedDepth).toBe(20)
+    expect(tradeSignal?.aborted).toBe(true)
+    expect(bookSignal?.aborted).toBe(true)
+  })
+
+  test("returns partial sample on timeout abort", async () => {
+    const adapter: DemoSourceAdapter = {
+      async *trades(subscription) {
+        while (subscription.signal?.aborted !== true) await Bun.sleep(1)
+        throw new DOMException("aborted", "AbortError")
+      },
+      async *books(subscription) {
+        while (subscription.signal?.aborted !== true) await Bun.sleep(1)
+        throw new DOMException("aborted", "AbortError")
+      },
+    }
+
+    const sample = await collectSourceSample(adapter, {
+      instrumentId: "DEMO",
+      tradeLimit: 1,
+      bookLimit: 1,
+      timeoutMs: 1,
+    })
+
+    expect(sample).toEqual({ ticks: [], books: [] })
   })
 })

@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Deribit combined dashboard smoke
 2. Desk source flag: synthetic first, deribit behind adapter
-3. Deribit source bridge cancellation/timeout guardrails
+3. Demo source switch uses bounded sample helper
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP164: Source bridge sample helper aborts bounded live subscriptions
 - CP163: Demo source flags define synthetic/replay/deribit vocabulary
 - CP162: Demo source bridge maps adapter trades/books
 - CP161: Deribit option smoke is bounded and scriptable
 - CP160: Deribit WS streams support opt-in reconnect/backoff
-- CP159: Deribit source smoke CLI exercises adapter path
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,38 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 164 — Bounded source bridge sampling
+
+**Trigger**
+
+The demo source switch needs a safe way to touch a live adapter without leaving
+trade/book subscriptions running after a smoke sample completes. The existing
+bridge could collect separate bounded streams, but it did not offer one
+coordinated timeout/abort wrapper for dashboard-style sampling.
+
+**What landed**
+
+- Added `collectSourceSample(...)` to `demos/source-adapter.ts`.
+- The helper collects trades and books concurrently, forwards caller aborts,
+  enforces an optional timeout, passes book depth through, and aborts the
+  internal controller in `finally`.
+- `collectSourceTicks(...)` and `collectSourceBooks(...)` now return an empty
+  array for non-positive limits and swallow abort-like errors only when their
+  own signal was aborted.
+- Added tests for bounded sampling, depth pass-through, subscription abort, and
+  timeout partial samples.
+
+**Notes**
+
+- This keeps live demo probes from becoming runaway subscriptions. It also gives
+  the future `desk.ts --source=deribit` path a reusable preflight primitive.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-adapter.test.ts` → 5 pass,
+  0 fail, 12 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 163 — Demo source flag vocabulary
 
