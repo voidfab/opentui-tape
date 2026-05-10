@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. opentui-tape demo source switch: synthetic/replay/deribit
-2. Transport hardening: reconnect/backoff for WS streams
-3. Deribit live smoke matrix: options + combined dashboard
+2. Deribit live smoke matrix: options + combined dashboard
+3. Demo source adapter bridge for ticks/books
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP160: Deribit WS streams support opt-in reconnect/backoff
 - CP159: Deribit source smoke CLI exercises adapter path
 - CP158: Deribit HTTP 429 emits rate-limit diagnostics
 - CP157: Deribit env helpers gate authenticated smoke tests
 - CP156: Deribit client-credentials auth helper is available
-- CP155: Deribit WS diagnostics report connect/disconnect/gaps
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 160 — Deribit WebSocket reconnect/backoff
+
+**Trigger**
+
+The transport could report disconnects, but long-running live demos need an
+opt-in way to reconnect without changing the adapter contract.
+
+**What landed**
+
+- Added `reconnectMaxAttempts`, `reconnectBaseDelayMs`, and injectable `sleep`
+  to `DeribitJsonRpcPublicClient`.
+- WebSocket subscriptions can now reconnect after close while preserving the
+  same async iterable consumer path.
+- Reconnect attempts emit normalized `reconnect` diagnostics with
+  `retryAfterMs`.
+- Default behavior remains unchanged (`reconnectMaxAttempts` defaults to 0).
+- Added deterministic fake-WebSocket coverage for reconnect and resubscribe.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 29 pass,
+  0 fail, 75 expect() calls, 2 skipped smoke tests.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 159 — Deribit source smoke CLI
 
