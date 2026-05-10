@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit client transport: public HTTP + WS, disabled smoke
-2. Adapter stream diagnostics: reconnect/rate-limit/gap events
-3. Demo source switch: synthetic/replay/deribit
+1. Adapter stream diagnostics: reconnect/rate-limit/gap events
+2. Demo source switch: synthetic/replay/deribit
+3. Deribit auth helper for later private flows
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP154: Deribit public JSON-RPC transport has HTTP + WS tests
 - CP153: Deribit adapter shell composes injected public client
 - CP152: Deribit fixture mappers normalize docs-shaped payloads
 - CP151: tape-sources core contracts and mock adapter scaffolded
 - CP149: IV raster viewport-fit auto-centering is switchable
-- CP148: IV contour colour and alpha are configurable
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 154 — Deribit public JSON-RPC transport
+
+**Trigger**
+
+The adapter shell needed an actual public transport implementation before a
+demo source switch could be meaningful. Public market data is enough for the
+next integration steps; the `.env` credentials are available for later private
+flows but were intentionally not used or printed here.
+
+**What landed**
+
+- Added `.env` / `.env.*` ignores in `tape-sources`.
+- Added `DeribitJsonRpcPublicClient`.
+- HTTP JSON-RPC endpoint support covers `public/get_instruments` and
+  `public/ticker` snapshots.
+- WebSocket subscription support covers public `trades.*.100ms` and grouped
+  `book.*.none.<depth>.100ms` streams.
+- Added deterministic transport tests with injected `fetch` and `WebSocket`.
+- Added an opt-in smoke test, skipped by default, enabled with
+  `TAPE_DERIBIT_SMOKE=1`.
+
+**References**
+
+- Checked current official Deribit docs for JSON-RPC HTTP/WS endpoints,
+  public subscriptions, trade channels, grouped order-book channels, ticker,
+  and instruments.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 19 pass,
+  0 fail, 54 expect() calls, 1 skipped smoke test.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 153 — Deribit adapter shell
 
