@@ -6,6 +6,7 @@ import {
   sourceDiagnosticsWithEvent,
   sourceDiagnosticsWithPhase,
   sourceDiagnosticsWithSample,
+  summarizeSourceDiagnostics,
 } from "../demos/source-diagnostics.ts"
 
 describe("demo source diagnostics", () => {
@@ -38,5 +39,40 @@ describe("demo source diagnostics", () => {
 
     expect(diagnostics.lastErrorMessage).toBe("book stream failed loudly")
     expect(formatSourceDiagnostics(diagnostics)).toBe("error t=1 b=0 err=1/books")
+  })
+
+  test("summarizes diagnostics for dashboard status surfaces", () => {
+    let diagnostics = sourceDiagnosticsWithPhase(initialSourceDiagnostics(), "connecting")
+    diagnostics = sourceDiagnosticsWithEvent(diagnostics, "trades", 1_000)
+    diagnostics = sourceDiagnosticsWithEvent(diagnostics, "books", 1_100)
+
+    expect(summarizeSourceDiagnostics(diagnostics, { now: 1_500 })).toEqual({
+      health: "ok",
+      title: "live",
+      details: null,
+      rows: [
+        { label: "ticks", value: "1", health: "ok" },
+        { label: "books", value: "1", health: "ok" },
+        { label: "age", value: "400ms", health: "ok" },
+      ],
+    })
+  })
+
+  test("summary elevates stale and error states", () => {
+    let diagnostics = sourceDiagnosticsWithEvent(initialSourceDiagnostics("live"), "trades", 1_000)
+    expect(summarizeSourceDiagnostics(diagnostics, { now: 8_000 }).health).toBe("stale")
+
+    diagnostics = sourceDiagnosticsWithError(diagnostics, "books", new Error("socket closed unexpectedly"))
+    expect(summarizeSourceDiagnostics(diagnostics, { now: 8_000 })).toEqual({
+      health: "error",
+      title: "error",
+      details: "socket closed unexpectedly",
+      rows: [
+        { label: "ticks", value: "1", health: "error" },
+        { label: "books", value: "0", health: "error" },
+        { label: "age", value: "7s", health: "stale" },
+        { label: "errors", value: "1 (books)", health: "error" },
+      ],
+    })
   })
 })

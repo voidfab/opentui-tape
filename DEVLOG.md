@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Record Deribit live stream session smoke
-2. Source diagnostics summary for dashboard status surfaces
-3. Replay picker PTY coverage for interactive selection/search
+2. Replay picker PTY coverage for interactive selection/search
+3. Deribit source diagnostics dashboard renderable
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP177: Source diagnostics exposes dashboard-ready summary rows
 - CP176: Replay CLI rejects sidecars before OpenTUI starts
 - CP175: Desk uses source diagnostics state for Deribit status text
 - CP174: Source diagnostics helper formats live/preflight/error status
 - CP173: `@aestheta/tui-test` drives `d:ivol` through real PTY hotkeys
-- CP172: Desk Deribit mode streams live trades/books into panels
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 177 — Source diagnostics summary
+
+**Trigger**
+
+The desk title now has compact source diagnostics, but future dashboard/status
+surfaces should not parse that title text. They need a structured summary with
+health, rows, and optional detail text that can be styled by a renderable.
+
+**What landed**
+
+- Added `DemoSourceHealth`, `DemoSourceSummaryRow`, and `DemoSourceSummary`.
+- Added `summarizeSourceDiagnostics(...)`.
+- Summary output includes overall health, phase title, tick/book rows, age row
+  when timestamps are available, error row when streams fail, and compact
+  detail text for the latest error.
+- Stale and error states are elevated explicitly so a future renderable can
+  colour/status them without reimplementing source logic.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-diagnostics.test.ts` → 6 pass,
+  0 fail, 9 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 176 — Replay sidecar CLI guardrail
 

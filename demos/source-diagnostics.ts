@@ -7,6 +7,7 @@ export type DemoSourcePhase =
   | "error"
 
 export type DemoSourceStream = "trades" | "books"
+export type DemoSourceHealth = "idle" | "warming" | "ok" | "stale" | "error" | "stopped"
 
 export interface DemoSourceDiagnostics {
   readonly phase: DemoSourcePhase
@@ -18,6 +19,19 @@ export interface DemoSourceDiagnostics {
   readonly lastBookTs: number | null
   readonly lastErrorStream: DemoSourceStream | null
   readonly lastErrorMessage: string | null
+}
+
+export interface DemoSourceSummaryRow {
+  readonly label: string
+  readonly value: string
+  readonly health: DemoSourceHealth
+}
+
+export interface DemoSourceSummary {
+  readonly health: DemoSourceHealth
+  readonly title: string
+  readonly rows: readonly DemoSourceSummaryRow[]
+  readonly details: string | null
 }
 
 export function initialSourceDiagnostics(phase: DemoSourcePhase = "synthetic"): DemoSourceDiagnostics {
@@ -115,6 +129,35 @@ export function formatSourceDiagnostics(
   return parts.join(" ")
 }
 
+export function summarizeSourceDiagnostics(
+  diagnostics: DemoSourceDiagnostics,
+  options: { readonly now?: number, readonly staleAfterMs?: number } = {},
+): DemoSourceSummary {
+  const age = newestAgeMs(diagnostics, options.now)
+  const stale = age !== null && age >= (options.staleAfterMs ?? 5_000)
+  const errors = diagnostics.tradeErrors + diagnostics.bookErrors
+  const health = sourceHealth(diagnostics.phase, errors, stale)
+  const rows: DemoSourceSummaryRow[] = [
+    { label: "ticks", value: String(diagnostics.ticks), health: rowHealth(health, diagnostics.lastTradeTs) },
+    { label: "books", value: String(diagnostics.books), health: rowHealth(health, diagnostics.lastBookTs) },
+  ]
+
+  if (age !== null) {
+    rows.push({ label: "age", value: formatAge(age), health: stale ? "stale" : "ok" })
+  }
+  if (errors > 0) {
+    const stream = diagnostics.lastErrorStream ?? "trades"
+    rows.push({ label: "errors", value: `${errors} (${stream})`, health: "error" })
+  }
+
+  return {
+    health,
+    title: diagnostics.phase === "synthetic" ? "synthetic" : diagnostics.phase,
+    rows,
+    details: diagnostics.lastErrorMessage,
+  }
+}
+
 function newestAgeMs(diagnostics: DemoSourceDiagnostics, now: number | undefined): number | null {
   if (now === undefined) return null
   const newest = Math.max(diagnostics.lastTradeTs ?? -Infinity, diagnostics.lastBookTs ?? -Infinity)
@@ -131,4 +174,19 @@ function formatAge(ms: number): string {
 function compactErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err)
   return raw.replace(/\s+/g, " ").trim().slice(0, 96)
+}
+
+function sourceHealth(phase: DemoSourcePhase, errors: number, stale: boolean): DemoSourceHealth {
+  if (phase === "synthetic") return "idle"
+  if (errors > 0 || phase === "error") return "error"
+  if (stale) return "stale"
+  if (phase === "stopped") return "stopped"
+  if (phase === "preflight" || phase === "connecting") return "warming"
+  return "ok"
+}
+
+function rowHealth(health: DemoSourceHealth, lastTs: number | null): DemoSourceHealth {
+  if (health === "error" || health === "stale" || health === "stopped") return health
+  if (lastTs === null) return "warming"
+  return health === "idle" ? "idle" : "ok"
 }
