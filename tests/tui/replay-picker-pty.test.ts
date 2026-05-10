@@ -24,10 +24,11 @@ afterAll(() => {
 
 describe("replay picker PTY", () => {
   test("searches and confirms a packaged recording", async () => {
-    createRecordingSession("alpha", { notes: "quiet open", tags: ["baseline"] })
-    createRecordingSession("beta", { notes: "needle breakout", tags: ["review"] })
+    const root = join(tmpRoot, "search")
+    createRecordingSession(root, "alpha", { notes: "quiet open", tags: ["baseline"] })
+    createRecordingSession(root, "beta", { notes: "needle breakout", tags: ["review"] })
 
-    const session = await launchReplayPicker()
+    const session = await launchReplayPicker(root)
     await session.getByText("pick recording").expectVisible()
     await session.getByText("alpha", { strict: false }).expectVisible()
     await session.getByText("beta", { strict: false }).expectVisible()
@@ -45,9 +46,36 @@ describe("replay picker PTY", () => {
     expect(snapshot).toContain("tape · REPLAY")
     expect(snapshot).toContain("MAX")
   }, 15_000)
+
+  test("pages and moves the selected recording", async () => {
+    const root = join(tmpRoot, "paging")
+    for (let i = 1; i <= 12; i++) {
+      createRecordingSession(root, `nav-${i.toString().padStart(2, "0")}`, {
+        notes: `navigation fixture ${i}`,
+        tags: ["nav"],
+      })
+    }
+
+    const session = await launchReplayPicker(root)
+    await session.getByText("pick recording").expectVisible()
+    await session.getByText("> 1.", { strict: false }).expectVisible()
+
+    await session.type("d")
+    await session.press("enter")
+    await session.getByText("> 11.", { strict: false }).expectVisible()
+
+    await session.type("k")
+    await session.press("enter")
+    await session.getByText("> 10.", { strict: false }).expectVisible()
+
+    await session.type("q")
+    await session.press("enter")
+    const exitInfo = await waitForExit(session, 5_000)
+    expect(exitInfo.exitCode).toBe(0)
+  }, 15_000)
 })
 
-async function launchReplayPicker(): Promise<Session> {
+async function launchReplayPicker(recordingRoot: string): Promise<Session> {
   const session = await launchTerminal({
     command: "bun",
     args: ["demos/replay.ts", "--pick", "--fast"],
@@ -57,7 +85,7 @@ async function launchReplayPicker(): Promise<Session> {
     waitForDataTimeout: 10_000,
     env: {
       ...process.env,
-      TAPE_SCREENSHOT_DIR: tmpRoot,
+      TAPE_SCREENSHOT_DIR: recordingRoot,
       NO_COLOR: "1",
       FORCE_COLOR: undefined,
     },
@@ -67,10 +95,11 @@ async function launchReplayPicker(): Promise<Session> {
 }
 
 function createRecordingSession(
+  root: string,
   name: string,
   metadata: { readonly notes: string, readonly tags: readonly string[] },
 ): void {
-  const paths = recordingPathsForSessionDir(join(tmpRoot, name))
+  const paths = recordingPathsForSessionDir(join(root, name))
   mkdirSync(paths.sessionDir, { recursive: true })
   writeFileSync(paths.tickPath, [
     JSON.stringify({ symbol: "DEMO", ts: 1_000, price: 100, size: 1, side: "trade" }),
@@ -84,5 +113,15 @@ function createRecordingSession(
     symbol: "DEMO",
     notes: metadata.notes,
     tags: metadata.tags,
+  })
+}
+
+function waitForExit(session: Session, timeoutMs: number): Promise<{ exitCode: number, signal: number }> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed out waiting for replay picker exit")), timeoutMs)
+    session.onExit((info) => {
+      clearTimeout(timer)
+      resolve(info)
+    })
   })
 }

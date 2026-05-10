@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Record Deribit live stream session smoke
-2. Replay picker PTY coverage for paging/key navigation
-3. Deribit source diagnostics panel polish in live desk mode
+2. Deribit source diagnostics panel polish in live desk mode
+3. Record smoke should persist source mode/instrument in manifest
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP180: Replay picker PTY covers paging + movement keys
 - CP179: Desk Deribit mode has compact source diagnostics panel
 - CP178: Replay picker PTY covers search + confirm into renderer
 - CP177: Source diagnostics exposes dashboard-ready summary rows
 - CP176: Replay CLI rejects sidecars before OpenTUI starts
-- CP175: Desk uses source diagnostics state for Deribit status text
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,28 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 180 — Replay picker PTY navigation
+
+**Trigger**
+
+CP178 covered search and confirm through the real replay picker, but paging and
+movement keys were still only covered at the pure parser/window level. Those
+keys matter when the recording directory grows past the first visible page.
+
+**What landed**
+
+- Extended `tests/tui/replay-picker-pty.test.ts`.
+- The test now creates an isolated recording root per scenario.
+- Added a real PTY flow that creates 12 packaged recordings, confirms the
+  initial selection marker, pages down with `d`, moves up with `k`, and quits
+  cleanly with `q`.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/tui/replay-picker-pty.test.ts` → 2 pass,
+  0 fail, 3 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 179 — Source diagnostics panel
 
