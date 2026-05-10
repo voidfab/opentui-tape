@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP182: Desk quit while recording now finalizes manifest
 - CP181: Recording manifests persist source/instrument metadata
 - CP180: Replay picker PTY covers paging + movement keys
 - CP179: Desk Deribit mode has compact source diagnostics panel
 - CP178: Replay picker PTY covers search + confirm into renderer
-- CP177: Source diagnostics exposes dashboard-ready summary rows
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 182 — Recording finalization on quit
+
+**Trigger**
+
+The normal `c` stop path wrote final recording manifests with counts, preview
+dimensions, source metadata, and `endedAt`. Quitting while recording only did
+best-effort buffer flush/preview work, which could leave a live-stream smoke
+recording looking unfinished in the replay picker.
+
+**What landed**
+
+- Added `demos/recording-manifest.ts` for pure initial/final manifest helpers.
+- `desk.ts` now uses the same manifest helpers for record start, normal stop,
+  and quit/signal shutdown.
+- `shutdown(...)` is async and awaits active recording finalization before
+  destroying the renderer and exiting.
+- Added helper tests for synthetic and Deribit recording metadata.
+- Added a real PTY regression that starts desk, presses `c`, waits for the
+  recording directory, presses `q`, and asserts the final manifest has
+  `endedAt`, tick/book counts, preview dimensions, source metadata, and tags.
+
+**Notes**
+
+- The PTY test intentionally waits for the recording directory on disk rather
+  than checking the `REC` title badge; at 160 columns the title can clip the
+  badge off the right edge, while the artifact boundary is the actual behavior
+  we need to protect.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/tui/desk-record-pty.test.ts tests/recording-manifest.test.ts`
+  → 4 pass, 0 fail, 17 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 181 — Recording source metadata
 

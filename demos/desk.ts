@@ -80,6 +80,10 @@ import {
   parseDemoSourceArgs,
 } from "./source-controls.ts"
 import {
+  finalRecordingManifest,
+  initialRecordingManifest,
+} from "./recording-manifest.ts"
+import {
   startSourceLive,
   type DemoSourceLiveSession,
 } from "./source-adapter.ts"
@@ -368,25 +372,15 @@ let sourceLiveSession: DemoSourceLiveSession | null = null
 let lastTickTs = t
 seedFromSourcePreflight(deribitPreflight)
 
-function shutdown(exitCode: number): void {
+async function shutdown(exitCode: number): Promise<void> {
   if (!alive) return
   alive = false
   if (tickTimer !== undefined) clearInterval(tickTimer)
   sourceLiveSession?.close()
-  // Best-effort: close any active recorder so its buffer hits disk.
-  // Awaiting blocks the event loop briefly but the buffered window is
-  // small (≤ flushThreshold) so this is sub-millisecond in practice.
-  if (recorder !== null) {
-    const r = recorder
-    const bookPath = bookRecorderPath
-    const previewPath = recorderPreviewPath
-    recorder = null
-    if (previewPath !== null) {
-      try { writeRecordingPreview(previewPath) } catch (err) { logFatal("recording preview on shutdown", err) }
-    }
-    r.close().catch((err) => logFatal("recorder.close on shutdown", err))
-    flushBookRecorder().catch((err) => logFatal("bookRecorder.close on shutdown", err))
-    bookRecorderPath = bookPath
+  try {
+    await closeActiveRecording()
+  } catch (err) {
+    logFatal("recording close on shutdown", err)
   }
   try { renderer.destroy() } catch { /* destroy is idempotent in spirit */ }
   process.exit(exitCode)
@@ -417,17 +411,11 @@ async function toggleRecording(): Promise<void> {
     try {
       writeFileSync(bookRecorderPath, "")
       const reviewMeta = recordingReviewMetadataFromEnv()
-      writeRecordingManifest(recorderManifestPath, {
+      writeRecordingManifest(recorderManifestPath, initialRecordingManifest({
+        sourceArgs,
         createdAt,
-        tickPath: "recording.jsonl",
-        bookPath: "recording.book.jsonl",
-        tsIndexPath: "recording.jsonl.tsidx",
-        previewPath: "preview.png",
-        symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
-        ...recordingSourceMetadata(),
-        ...reviewMeta,
-        tags: recordingTags(reviewMeta.tags),
-      })
+        reviewMeta,
+      }))
       recorder = await TapeStore.open(recorderPath, {
         flushIntervalMs: 250,
         flushThreshold: 200,
@@ -444,48 +432,12 @@ async function toggleRecording(): Promise<void> {
       bookRecorderBuffer = []
     }
   } else {
-    const r = recorder
-    const path = recorderPath
     const manifestPath = recorderManifestPath
-    const bookPath = bookRecorderPath
-    const previewPath = recorderPreviewPath
-    const createdAt = recorderCreatedAt
-    recorder = null
-    recorderPath = null
-    recorderManifestPath = null
-    bookRecorderPath = null
-    recorderPreviewPath = null
-    recorderCreatedAt = null
     try {
-      // Capture count BEFORE close — count() includes buffered ticks
-      // that close() will flush, so the returned number is exactly
-      // what ends up on disk.
-      const count = await r.count()
-      let previewMeta: { width: number, height: number } | null = null
-      if (previewPath !== null) {
-        previewMeta = writeRecordingPreview(previewPath)
+      const closed = await closeActiveRecording()
+      if (closed !== null) {
+        flashTitle(`recorded ${closed.tickCount} ticks + ${closed.bookCount} books → ${manifestPath ?? closed.tickPath}`, DESK_THEMES[themeIdx]!.candle.bull)
       }
-      await flushBookRecorder(bookPath)
-      await r.close()
-      if (manifestPath !== null && createdAt !== null) {
-        const reviewMeta = recordingReviewMetadataFromEnv()
-        writeRecordingManifest(manifestPath, {
-          createdAt,
-          endedAt: new Date().toISOString(),
-          tickPath: "recording.jsonl",
-          bookPath: "recording.book.jsonl",
-          tsIndexPath: "recording.jsonl.tsidx",
-          previewPath: "preview.png",
-          ...(previewMeta !== null ? { previewWidth: previewMeta.width, previewHeight: previewMeta.height } : {}),
-          tickCount: count,
-          bookCount: bookRecorderCount,
-          symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
-          ...recordingSourceMetadata(),
-          ...reviewMeta,
-          tags: recordingTags(reviewMeta.tags),
-        })
-      }
-      flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${manifestPath ?? path}`, DESK_THEMES[themeIdx]!.candle.bull)
     } catch (err) {
       logFatal("toggleRecording.close", err)
     }
@@ -493,18 +445,44 @@ async function toggleRecording(): Promise<void> {
   refreshLabels()
 }
 
-function recordingTags(extra: readonly string[] = []): readonly string[] {
-  const sourceTag = `source:${sourceArgs.source}`
-  const instrumentTag = `instrument:${sourceArgs.instrumentId}`
-  return Array.from(new Set([sourceTag, instrumentTag, ...extra]))
-}
+async function closeActiveRecording(): Promise<{ tickCount: number, bookCount: number, tickPath: string | null } | null> {
+  if (recorder === null) return null
+  const r = recorder
+  const tickPath = recorderPath
+  const manifestPath = recorderManifestPath
+  const bookPath = bookRecorderPath
+  const previewPath = recorderPreviewPath
+  const createdAt = recorderCreatedAt
+  recorder = null
+  recorderPath = null
+  recorderManifestPath = null
+  bookRecorderPath = null
+  recorderPreviewPath = null
+  recorderCreatedAt = null
 
-function recordingSourceMetadata(): { source: string, instrumentId: string, currency?: string } {
-  return {
-    source: sourceArgs.source,
-    instrumentId: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
-    ...(sourceArgs.source === "deribit" ? { currency: sourceArgs.currency } : {}),
+  // Capture count BEFORE close — count() includes buffered ticks
+  // that close() will flush, so the returned number is exactly
+  // what ends up on disk.
+  const tickCount = await r.count()
+  let previewMeta: { width: number, height: number } | null = null
+  if (previewPath !== null) {
+    previewMeta = writeRecordingPreview(previewPath)
   }
+  await flushBookRecorder(bookPath)
+  await r.close()
+  if (manifestPath !== null && createdAt !== null) {
+    const reviewMeta = recordingReviewMetadataFromEnv()
+    writeRecordingManifest(manifestPath, finalRecordingManifest({
+      sourceArgs,
+      createdAt,
+      endedAt: new Date().toISOString(),
+      tickCount,
+      bookCount: bookRecorderCount,
+      reviewMeta,
+      preview: previewMeta,
+    }))
+  }
+  return { tickCount, bookCount: bookRecorderCount, tickPath }
 }
 
 function writeRecordingPreview(path: string): { width: number, height: number } {
@@ -549,8 +527,8 @@ async function flushBookRecorder(pathOverride?: string | null): Promise<void> {
   await bookRecorderInflight
 }
 
-process.on("SIGINT",  () => shutdown(0))
-process.on("SIGTERM", () => shutdown(0))
+process.on("SIGINT",  () => { void shutdown(0) })
+process.on("SIGTERM", () => { void shutdown(0) })
 
 function restartTickTimer(): void {
   if (tickTimer !== undefined) clearInterval(tickTimer)
@@ -747,7 +725,7 @@ void startLiveSourceIfNeeded().catch((err) => {
 renderer.keyInput.on("keypress", (event) => {
   switch (event.name) {
     case "q":
-      shutdown(0)
+      void shutdown(0)
       return
 
     case "t":
