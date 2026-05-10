@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Wire live source runner into desk Deribit mode
-2. Desk live source diagnostics in status surface
+1. Desk live source diagnostics refinement
+2. Record Deribit live stream session smoke
 3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP172: Desk Deribit mode streams live trades/books into panels
 - CP171: Deribit helper exposes shared adapter factory for live mode
 - CP170: Generic live source runner pumps trades/books with cancellation
 - CP169: Desk Deribit mode runs guarded preflight and seeds panels
 - CP168: Deribit preflight helper dynamically loads tape-sources
-- CP167: Desk source flags show in title and recording metadata
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,44 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 172 — Desk Deribit live streams
+
+**Trigger**
+
+The desk demo could prove Deribit data via a bounded preflight, but the
+prototype needs to continue consuming live venue streams after startup. The
+generic source runner and Deribit adapter factory are now in place, so the desk
+can wire live trades/books into existing panels without importing exchange code
+directly.
+
+**What landed**
+
+- `desk.ts --source=deribit` now creates a live Deribit adapter after the
+  preflight sample and starts the generic live source runner.
+- Live trades feed the chart rebuild buffer, trade tape, info bar, volume pane,
+  live price line, recorder, and PerfHud.
+- Live books feed the order-book/depth panel and book recorder.
+- The title bar shows live tick/book counts and stream errors are written to
+  the error artifact without killing the renderer.
+- Synthetic tick handling now shares the same panel mutation helper used by
+  live source ticks.
+
+**Notes**
+
+- This is still prototype-grade live mode: reconnect/gap/rate-limit diagnostics
+  are not yet first-class UI rows. The next polish should make those diagnostics
+  visible in a stable status surface.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-adapter.test.ts tests/source-deribit.test.ts tests/source-controls.test.ts` → 12 pass,
+  0 fail, 28 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
+- Smoke: `timeout 10 bun run demos/desk.ts --source=deribit --instrument=BTC-PERPETUAL --source-timeout-ms=10000`
+  reached timeout as expected; stderr only contained Bun colour-env warning.
+- Smoke: `timeout 2 bun run demos/desk.ts --source=synthetic` reached timeout
+  as expected; stderr only contained Bun colour-env warning.
 
 ## 2026-05-10 · Checkpoint 171 — Deribit adapter factory
 

@@ -80,6 +80,11 @@ import {
   parseDemoSourceArgs,
 } from "./source-controls.ts"
 import {
+  startSourceLive,
+  type DemoSourceLiveSession,
+} from "./source-adapter.ts"
+import {
+  createDeribitDemoSource,
   formatDeribitPreflight,
   runDeribitPreflight,
   type DeribitPreflightResult,
@@ -198,6 +203,8 @@ let lastTradePrice: number | null = null
 let recentTicks: Tick[] = []
 let displayedBars: readonly OHLC[] = []
 let sourceStatus: string | null = initialSourceStatus(deribitPreflight)
+let sourceTickCount = deribitPreflight?.sample.ticks.length ?? 0
+let sourceBookCount = deribitPreflight?.sample.books.length ?? 0
 
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
@@ -343,6 +350,7 @@ function nextTick(): Tick {
 // in the cleanup punch list since CP15.
 let alive = true
 let tickTimer: ReturnType<typeof setInterval> | undefined
+let sourceLiveSession: DemoSourceLiveSession | null = null
 let lastTickTs = t
 seedFromSourcePreflight(deribitPreflight)
 
@@ -350,6 +358,7 @@ function shutdown(exitCode: number): void {
   if (!alive) return
   alive = false
   if (tickTimer !== undefined) clearInterval(tickTimer)
+  sourceLiveSession?.close()
   // Best-effort: close any active recorder so its buffer hits disk.
   // Awaiting blocks the event loop briefly but the buffered window is
   // small (≤ flushThreshold) so this is sub-millisecond in practice.
@@ -489,6 +498,12 @@ function recordBookSnapshot(snapshot: OrderBookSnapshot): void {
   }
 }
 
+function applyBookSnapshot(snapshot: OrderBookSnapshot): void {
+  book.setBook({ bids: snapshot.bids, asks: snapshot.asks })
+  recordBookSnapshot(snapshot)
+  perfHud.poke()
+}
+
 async function flushBookRecorder(pathOverride?: string | null): Promise<void> {
   if (bookRecorderInflight !== null) await bookRecorderInflight
   const path = pathOverride ?? bookRecorderPath
@@ -526,27 +541,33 @@ function retimeTickStream(): void {
 function runTick(): void {
   if (!alive || paused || sourceArgs.source !== "synthetic") return
   const tick = nextTick()
-  rememberTick(tick)
-  lastTickTs = tick.ts
-  rebuildDisplayedBars(tick.price)
   const liveBook = bookEvolver.next(tick.price)
-  book.setBook(liveBook)
-  recordBookSnapshot({
+  applyBookSnapshot({
     ts: tick.ts,
     symbol: tick.symbol,
     asks: liveBook.asks,
     bids: liveBook.bids,
   })
+  applyTickToPanels(tick, true)
+}
+
+function applyTickToPanels(tick: Tick, inferSide: boolean): void {
+  rememberTick(tick)
+  lastTickTs = tick.ts
+  rebuildDisplayedBars(tick.price)
   // TradeTape side inference: ticks above the previous print are
   // buyer-initiated (took the ask), ticks below are seller-initiated
   // (took the bid), unchanged are neutral. The synthetic generator
   // doesn't emit `side`, so the demo derives it here. Real feeds
   // should pass through `tick.side` directly.
-  const inferredSide: Tick["side"] | undefined =
+  const inferredSide: Tick["side"] | undefined = inferSide
+    ? (
     lastTradePrice === null ? undefined
     : tick.price > lastTradePrice ? "ask"
     : tick.price < lastTradePrice ? "bid"
     : "trade"
+      )
+    : tick.side
   const enrichedTick: Tick = inferredSide === undefined ? tick : { ...tick, side: inferredSide }
   tradeTape.push(enrichedTick)
   lastTradePrice = tick.price
@@ -642,6 +663,61 @@ function initialSourceStatus(result: DeribitPreflightResult | null): string | nu
   if (result === null) return "source=pending"
   return formatDeribitPreflight(result)
 }
+
+async function startLiveSourceIfNeeded(): Promise<void> {
+  if (sourceArgs.source !== "deribit") return
+  sourceStatus = "live connecting"
+  refreshLabels()
+  const adapter = await createDeribitDemoSource()
+  if (!alive) return
+  sourceStatus = liveSourceStatus()
+  sourceLiveSession = startSourceLive(adapter, {
+    instrumentId: sourceArgs.instrumentId,
+    depth: sourceArgs.depth,
+    onTick: tick => {
+      if (!alive || paused) return
+      sourceTickCount += 1
+      applyTickToPanels(tick, false)
+      sourceStatus = liveSourceStatus()
+      refreshLabels()
+    },
+    onBook: snapshot => {
+      if (!alive || paused) return
+      sourceBookCount += 1
+      applyBookSnapshot(snapshot)
+      sourceStatus = liveSourceStatus()
+      refreshLabels()
+    },
+    onError: (err, stream) => {
+      sourceStatus = `live ${stream} error`
+      appendSourceError(stream, err)
+      refreshLabels()
+    },
+  })
+  void sourceLiveSession.done.then(() => {
+    if (!alive) return
+    sourceStatus = "live stopped"
+    refreshLabels()
+  })
+}
+
+function liveSourceStatus(): string {
+  return `live ticks=${sourceTickCount} books=${sourceBookCount}`
+}
+
+function appendSourceError(stream: "trades" | "books", err: unknown): void {
+  const ts = new Date().toISOString()
+  const stack = err instanceof Error ? err.stack ?? err.message : String(err)
+  try {
+    appendFileSync(ERR_LOG, `\n[${ts}] source ${stream}\n${stack}\n`)
+  } catch { /* ignore diagnostics write failure */ }
+}
+
+void startLiveSourceIfNeeded().catch((err) => {
+  sourceStatus = "live startup error"
+  appendSourceError("trades", err)
+  refreshLabels()
+})
 
 // ─── Hotkeys ───────────────────────────────────────────────────────────────
 
