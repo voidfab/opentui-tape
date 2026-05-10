@@ -85,10 +85,18 @@ import {
 } from "./source-adapter.ts"
 import {
   createDeribitDemoSource,
-  formatDeribitPreflight,
   runDeribitPreflight,
   type DeribitPreflightResult,
 } from "./source-deribit.ts"
+import {
+  formatSourceDiagnostics,
+  initialSourceDiagnostics,
+  sourceDiagnosticsWithError,
+  sourceDiagnosticsWithEvent,
+  sourceDiagnosticsWithPhase,
+  sourceDiagnosticsWithSample,
+  type DemoSourceDiagnostics,
+} from "./source-diagnostics.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -202,9 +210,7 @@ let currentBar = bucketOf(t)
 let lastTradePrice: number | null = null
 let recentTicks: Tick[] = []
 let displayedBars: readonly OHLC[] = []
-let sourceStatus: string | null = initialSourceStatus(deribitPreflight)
-let sourceTickCount = deribitPreflight?.sample.ticks.length ?? 0
-let sourceBookCount = deribitPreflight?.sample.books.length ?? 0
+let sourceDiagnostics: DemoSourceDiagnostics = initialDeskSourceDiagnostics(deribitPreflight)
 
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
@@ -226,6 +232,7 @@ function refreshLabels(): void {
   const rebuildWindow = formatRebuildWindow(recentTicks.length, REBUILD_TICK_LIMIT)
   const chartMode = formatDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
   const sourceTag = formatDemoSourceArgs(sourceArgs)
+  const sourceStatus = formatDeskSourceStatus()
   const statusTag = sourceStatus === null ? "" : ` · ${sourceStatus}`
   title.content = `tape · ${sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId} · ${sourceTag}${statusTag} · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
@@ -658,51 +665,50 @@ function seedFromSourcePreflight(result: DeribitPreflightResult | null): void {
   rebuildDisplayedBars(lastTradePrice)
 }
 
-function initialSourceStatus(result: DeribitPreflightResult | null): string | null {
+function initialDeskSourceDiagnostics(result: DeribitPreflightResult | null): DemoSourceDiagnostics {
+  if (sourceArgs.source === "synthetic") return initialSourceDiagnostics("synthetic")
+  const diagnostics = initialSourceDiagnostics("preflight")
+  return result === null ? diagnostics : sourceDiagnosticsWithSample(diagnostics, result.sample)
+}
+
+function formatDeskSourceStatus(): string | null {
   if (sourceArgs.source === "synthetic") return null
-  if (result === null) return "source=pending"
-  return formatDeribitPreflight(result)
+  return formatSourceDiagnostics(sourceDiagnostics, { now: Date.now() })
 }
 
 async function startLiveSourceIfNeeded(): Promise<void> {
   if (sourceArgs.source !== "deribit") return
-  sourceStatus = "live connecting"
+  sourceDiagnostics = sourceDiagnosticsWithPhase(sourceDiagnostics, "connecting")
   refreshLabels()
   const adapter = await createDeribitDemoSource()
   if (!alive) return
-  sourceStatus = liveSourceStatus()
+  sourceDiagnostics = sourceDiagnosticsWithPhase(sourceDiagnostics, "live")
   sourceLiveSession = startSourceLive(adapter, {
     instrumentId: sourceArgs.instrumentId,
     depth: sourceArgs.depth,
     onTick: tick => {
       if (!alive || paused) return
-      sourceTickCount += 1
+      sourceDiagnostics = sourceDiagnosticsWithEvent(sourceDiagnostics, "trades", tick.ts)
       applyTickToPanels(tick, false)
-      sourceStatus = liveSourceStatus()
       refreshLabels()
     },
     onBook: snapshot => {
       if (!alive || paused) return
-      sourceBookCount += 1
+      sourceDiagnostics = sourceDiagnosticsWithEvent(sourceDiagnostics, "books", snapshot.ts ?? null)
       applyBookSnapshot(snapshot)
-      sourceStatus = liveSourceStatus()
       refreshLabels()
     },
     onError: (err, stream) => {
-      sourceStatus = `live ${stream} error`
+      sourceDiagnostics = sourceDiagnosticsWithError(sourceDiagnostics, stream, err)
       appendSourceError(stream, err)
       refreshLabels()
     },
   })
   void sourceLiveSession.done.then(() => {
     if (!alive) return
-    sourceStatus = "live stopped"
+    sourceDiagnostics = sourceDiagnosticsWithPhase(sourceDiagnostics, "stopped")
     refreshLabels()
   })
-}
-
-function liveSourceStatus(): string {
-  return `live ticks=${sourceTickCount} books=${sourceBookCount}`
 }
 
 function appendSourceError(stream: "trades" | "books", err: unknown): void {
@@ -714,7 +720,7 @@ function appendSourceError(stream: "trades" | "books", err: unknown): void {
 }
 
 void startLiveSourceIfNeeded().catch((err) => {
-  sourceStatus = "live startup error"
+  sourceDiagnostics = sourceDiagnosticsWithError(sourceDiagnostics, "trades", err)
   appendSourceError("trades", err)
   refreshLabels()
 })

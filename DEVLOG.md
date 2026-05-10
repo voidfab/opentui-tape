@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Desk live source diagnostics refinement
-2. Record Deribit live stream session smoke
-3. Source diagnostics summary for dashboard status surfaces
-4. Replay picker PTY coverage with bad-target regression
-5. Future: IV contour presets if review wants named styles
+1. Record Deribit live stream session smoke
+2. Source diagnostics summary for dashboard status surfaces
+3. Replay picker PTY coverage with bad-target regression
+4. Future: IV contour presets if review wants named styles
+5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP175: Desk uses source diagnostics state for Deribit status text
 - CP174: Source diagnostics helper formats live/preflight/error status
 - CP173: `@aestheta/tui-test` drives `d:ivol` through real PTY hotkeys
 - CP172: Desk Deribit mode streams live trades/books into panels
 - CP171: Deribit helper exposes shared adapter factory for live mode
-- CP170: Generic live source runner pumps trades/books with cancellation
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,33 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 175 — Desk source diagnostics wiring
+
+**Trigger**
+
+CP174 introduced source diagnostics as data. Desk Deribit mode still needed to
+consume that state instead of manually maintaining one-off `sourceStatus`,
+`sourceTickCount`, and `sourceBookCount` variables.
+
+**What landed**
+
+- `desk.ts` now owns a `DemoSourceDiagnostics` value for source state.
+- Preflight samples seed diagnostic tick/book counts.
+- Live trade/book events update diagnostics with counts and latest timestamps.
+- Stream/startup errors update per-stream error counts and keep writing the
+  detailed stack to the existing error artifact.
+- Desk title status now uses `formatSourceDiagnostics(...)`, producing compact
+  state like `preflight t=... b=...`, `connecting t=... b=...`,
+  `live t=... b=...`, and `error t=... b=... err=...`.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-diagnostics.test.ts tests/source-adapter.test.ts tests/source-deribit.test.ts tests/source-controls.test.ts`
+  → 16 pass, 0 fail, 34 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
+- Smoke: `timeout 2 bun run demos/desk.ts --source=synthetic` reached timeout
+  as expected for a live demo.
 
 ## 2026-05-10 · Checkpoint 174 — Source diagnostics helper
 
