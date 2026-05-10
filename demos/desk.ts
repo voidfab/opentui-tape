@@ -95,6 +95,7 @@ import {
   sourceDiagnosticsWithEvent,
   sourceDiagnosticsWithPhase,
   sourceDiagnosticsWithSample,
+  summarizeSourceDiagnostics,
   type DemoSourceDiagnostics,
 } from "./source-diagnostics.ts"
 
@@ -144,6 +145,7 @@ if (sourceArgs.source === "replay") {
 const deribitPreflight = sourceArgs.source === "deribit"
   ? await runDeribitPreflight({ args: sourceArgs })
   : null
+const initialSourceDiagnosticsState = initialDeskSourceDiagnostics(deribitPreflight)
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -152,6 +154,9 @@ const renderer = await createCliRenderer({ exitOnCtrlC: true })
 const layout = createDemoLayout(renderer, {
   symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
   barIntervalMs: INTERVALS_MS[1],
+  ...(sourceArgs.source === "deribit"
+    ? { sourceSummary: summarizeSourceDiagnostics(initialSourceDiagnosticsState), sourceSummaryWidth: 42 }
+    : {}),
 })
 const {
   title,
@@ -166,6 +171,7 @@ const {
   book,
   tradeTape,
   help,
+  sourcePanel,
   perfMonitor,
   perfHud,
 } = layout
@@ -210,7 +216,7 @@ let currentBar = bucketOf(t)
 let lastTradePrice: number | null = null
 let recentTicks: Tick[] = []
 let displayedBars: readonly OHLC[] = []
-let sourceDiagnostics: DemoSourceDiagnostics = initialDeskSourceDiagnostics(deribitPreflight)
+let sourceDiagnostics: DemoSourceDiagnostics = initialSourceDiagnosticsState
 
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
@@ -234,6 +240,7 @@ function refreshLabels(): void {
   const sourceTag = formatDemoSourceArgs(sourceArgs)
   const sourceStatus = formatDeskSourceStatus()
   const statusTag = sourceStatus === null ? "" : ` · ${sourceStatus}`
+  sourcePanel?.setSummary(summarizeSourceDiagnostics(sourceDiagnostics, { now: Date.now() }))
   title.content = `tape · ${sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId} · ${sourceTag}${statusTag} · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern

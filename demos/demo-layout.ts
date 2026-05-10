@@ -18,6 +18,10 @@ import {
   XAxis,
   YAxis,
 } from "../src/index.ts"
+import {
+  SourceDiagnosticsPanelRenderable,
+} from "./source-diagnostics-panel.ts"
+import type { DemoSourceSummary } from "./source-diagnostics.ts"
 import type {
   CandleTheme,
   DepthTheme,
@@ -133,6 +137,8 @@ export interface DemoLayoutOptions {
   readonly symbol: string
   readonly barIntervalMs?: number
   readonly perfMaxEvents?: number
+  readonly sourceSummary?: DemoSourceSummary
+  readonly sourceSummaryWidth?: number
 }
 
 export interface DemoLayout {
@@ -150,6 +156,7 @@ export interface DemoLayout {
   readonly book: OrderBook
   readonly tradeTape: TradeTape
   readonly help: TextRenderable
+  readonly sourcePanel: SourceDiagnosticsPanelRenderable | null
   readonly perfMonitor: PerfMonitor
   readonly perfHud: PerfHud
 }
@@ -355,6 +362,14 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
   })
   footerRow.add(help)
 
+  const sourcePanel = opts.sourceSummary === undefined ? null : new SourceDiagnosticsPanelRenderable(renderer.root.ctx, {
+    id: "sourcePanel",
+    width: opts.sourceSummaryWidth ?? 44,
+    height: 1,
+    summary: opts.sourceSummary,
+  })
+  if (sourcePanel !== null) footerRow.add(sourcePanel)
+
   const perfMonitor = new PerfMonitor({
     windowMs: 1000,
     ...(opts.perfMaxEvents !== undefined ? { maxEvents: opts.perfMaxEvents } : {}),
@@ -382,6 +397,7 @@ export function createDemoLayout(renderer: CliRenderer, opts: DemoLayoutOptions)
     book,
     tradeTape,
     help,
+    sourcePanel,
     perfMonitor,
     perfHud,
   }
@@ -422,6 +438,16 @@ export function applyDemoTheme(layout: DemoLayout, theme: ThemeBundle): void {
     bg: theme.candle.bg,
   }
   layout.perfHud.setTheme(perfTheme)
+  layout.sourcePanel?.setTheme({
+    label: theme.help,
+    idle: theme.help,
+    warming: theme.candle.doji,
+    ok: theme.candle.bull,
+    stale: theme.candle.doji,
+    error: theme.candle.bear,
+    stopped: theme.help,
+    bg: theme.candle.bg,
+  })
 
   layout.annotation.setTheme({
     bullish: { glyph: "▲", fg: theme.candle.bull, bg: theme.candle.bg },

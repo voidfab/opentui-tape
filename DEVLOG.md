@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Record Deribit live stream session smoke
-2. Deribit source diagnostics dashboard renderable
-3. Replay picker PTY coverage for paging/key navigation
+2. Replay picker PTY coverage for paging/key navigation
+3. Deribit source diagnostics panel polish in live desk mode
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP179: Desk Deribit mode has compact source diagnostics panel
 - CP178: Replay picker PTY covers search + confirm into renderer
 - CP177: Source diagnostics exposes dashboard-ready summary rows
 - CP176: Replay CLI rejects sidecars before OpenTUI starts
 - CP175: Desk uses source diagnostics state for Deribit status text
-- CP174: Source diagnostics helper formats live/preflight/error status
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 179 — Source diagnostics panel
+
+**Trigger**
+
+CP177 made source diagnostics structured enough for dashboard/status surfaces,
+but desk Deribit mode still only surfaced the compact title text. We need a
+small renderable that can sit in a status row and make source health visible
+without each future app reparsing strings.
+
+**What landed**
+
+- Added `SourceDiagnosticsPanelRenderable` in `demos/source-diagnostics-panel.ts`.
+- Added visual snapshots for live and error states.
+- The panel renders compact row labels (`t`, `b`, `err`) so narrow footer
+  layouts do not truncate error context into unreadable fragments.
+- `createDemoLayout(...)` can now opt into a source diagnostics panel.
+- `desk.ts --source=deribit` wires the panel with the same summary state used
+  by the title status.
+
+**Notes**
+
+- This remains demo-local rather than exported from `src/`: source lifecycle
+  status is app chrome until the theta app and `opentui-aestheta` settle on the
+  reusable status-card/navigation pattern.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/visual/source-diagnostics-panel.visual.test.ts tests/source-diagnostics.test.ts`
+  → 8 pass, 0 fail, 2 snapshots, 13 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 178 — Replay picker PTY search
 

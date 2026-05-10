@@ -1,0 +1,14 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`SourceDiagnosticsPanel visual renders live source summary compactly 1`] = `
+"
+src live · t 12 b 4 age 300ms             
+"
+`;
+
+exports[`SourceDiagnosticsPanel visual renders error details on second row when available 1`] = `
+"
+src error · t 3 b 0 err 1/books       
+book stream disconnected              
+"
+`;
