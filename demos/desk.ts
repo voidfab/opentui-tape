@@ -75,6 +75,10 @@ import {
   parseRebuildTickLimit,
   rebuildDemoTimeframe,
 } from "./timeframe-controls.ts"
+import {
+  formatDemoSourceArgs,
+  parseDemoSourceArgs,
+} from "./source-controls.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -115,13 +119,14 @@ import type {
 
 const INTERVALS_MS = [250, 500, 1000] as const
 const REBUILD_TICK_LIMIT = parseRebuildTickLimit(process.env["TAPE_REBUILD_TICKS"], 20_000)
+const sourceArgs = parseDemoSourceArgs(process.argv.slice(2))
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 
 const layout = createDemoLayout(renderer, {
-  symbol: "DEMO",
+  symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
   barIntervalMs: INTERVALS_MS[1],
 })
 const {
@@ -201,7 +206,8 @@ function refreshLabels(): void {
   const depthGroup = formatDepthPriceGroup(DEPTH_PRICE_GROUPS[depthPriceGroupIdx]!)
   const rebuildWindow = formatRebuildWindow(recentTicks.length, REBUILD_TICK_LIMIT)
   const chartMode = formatDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
-  title.content = `tape · DEMO · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const sourceTag = formatDemoSourceArgs(sourceArgs)
+  title.content = `tape · ${sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId} · ${sourceTag} · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -380,8 +386,9 @@ async function toggleRecording(): Promise<void> {
         bookPath: "recording.book.jsonl",
         tsIndexPath: "recording.jsonl.tsidx",
         previewPath: "preview.png",
-        symbol: "DEMO",
+        symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
         ...reviewMeta,
+        tags: recordingTags(reviewMeta.tags),
       })
       recorder = await TapeStore.open(recorderPath, {
         flushIntervalMs: 250,
@@ -434,8 +441,9 @@ async function toggleRecording(): Promise<void> {
           ...(previewMeta !== null ? { previewWidth: previewMeta.width, previewHeight: previewMeta.height } : {}),
           tickCount: count,
           bookCount: bookRecorderCount,
-          symbol: "DEMO",
+          symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
           ...reviewMeta,
+          tags: recordingTags(reviewMeta.tags),
         })
       }
       flashTitle(`recorded ${count} ticks + ${bookRecorderCount} books → ${manifestPath ?? path}`, DESK_THEMES[themeIdx]!.candle.bull)
@@ -444,6 +452,12 @@ async function toggleRecording(): Promise<void> {
     }
   }
   refreshLabels()
+}
+
+function recordingTags(extra: readonly string[] = []): readonly string[] {
+  const sourceTag = `source:${sourceArgs.source}`
+  const instrumentTag = `instrument:${sourceArgs.instrumentId}`
+  return Array.from(new Set([sourceTag, instrumentTag, ...extra]))
 }
 
 function writeRecordingPreview(path: string): { width: number, height: number } {

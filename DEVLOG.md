@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Desk source flag: synthetic first, deribit behind adapter
+1. Deribit desk preflight before renderer startup
 2. Demo source switch uses bounded sample helper
 3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP167: Desk source flags show in title and recording metadata
 - CP165: Deribit dashboard smoke samples trades/books/options
 - CP164: Source bridge sample helper aborts bounded live subscriptions
 - CP163: Demo source flags define synthetic/replay/deribit vocabulary
 - CP162: Demo source bridge maps adapter trades/books
-- CP161: Deribit option smoke is bounded and scriptable
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 167 — Desk source flag plumbing
+
+**Trigger**
+
+The desk demo now has source flag parsing, but `desk.ts` still ignored that
+selection. Before live Deribit rendering, the visible UI and recordings need to
+acknowledge the chosen source and instrument.
+
+**What landed**
+
+- `desk.ts` now parses `--source`, `--instrument`, `--currency`,
+  `--source-depth`, and `--source-timeout-ms`.
+- The title bar includes a compact source tag.
+- Non-synthetic launches use the requested instrument as the visible symbol.
+- Recording manifests now tag sessions with `source:<kind>` and
+  `instrument:<id>`, while preserving any user-provided `TAPE_RECORD_TAGS`.
+
+**Notes**
+
+- This checkpoint does not start live Deribit streams yet. It makes the
+  source-selection state visible and durable first.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-controls.test.ts tests/replay-files.test.ts` → 22 pass,
+  0 fail, 52 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 166 — Deribit phase queue sync
 
