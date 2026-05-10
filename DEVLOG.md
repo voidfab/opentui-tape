@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Record Deribit live stream session smoke
-2. Replay picker PTY coverage for interactive selection/search
-3. Deribit source diagnostics dashboard renderable
+2. Deribit source diagnostics dashboard renderable
+3. Replay picker PTY coverage for paging/key navigation
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP178: Replay picker PTY covers search + confirm into renderer
 - CP177: Source diagnostics exposes dashboard-ready summary rows
 - CP176: Replay CLI rejects sidecars before OpenTUI starts
 - CP175: Desk uses source diagnostics state for Deribit status text
 - CP174: Source diagnostics helper formats live/preflight/error status
-- CP173: `@aestheta/tui-test` drives `d:ivol` through real PTY hotkeys
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 178 — Replay picker PTY search
+
+**Trigger**
+
+The replay picker had pure parser/window tests, and CP176 covered bad-target
+CLI exits. The remaining UX risk was the real interactive picker path: readline
+input, search filtering, confirm, and handoff into the OpenTUI replay renderer.
+
+**What landed**
+
+- Added `tests/tui/replay-picker-pty.test.ts`.
+- The test synthesizes two packaged recording sessions under a temp
+  `TAPE_SCREENSHOT_DIR`.
+- It launches `demos/replay.ts --pick --fast` through the shared real-PTY
+  harness, searches with `/needle`, confirms the filtered session, and asserts
+  the replay renderer starts with the expected title/speed state.
+
+**Notes**
+
+- This intentionally uses packaged sessions rather than flat JSONL files so the
+  picker path exercises the same manifest boundary real recordings use.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/tui/replay-picker-pty.test.ts` → 1 pass,
+  0 fail, 2 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 177 — Source diagnostics summary
 
