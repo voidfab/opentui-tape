@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP174: Source diagnostics helper formats live/preflight/error status
 - CP173: `@aestheta/tui-test` drives `d:ivol` through real PTY hotkeys
 - CP172: Desk Deribit mode streams live trades/books into panels
 - CP171: Deribit helper exposes shared adapter factory for live mode
 - CP170: Generic live source runner pumps trades/books with cancellation
-- CP169: Desk Deribit mode runs guarded preflight and seeds panels
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 174 — Source diagnostics helper
+
+**Trigger**
+
+Desk Deribit mode now streams trades/books, but status text was assembled
+inline in `desk.ts` as a single mutable string. The next source refinements need
+counts, phases, stale detection, and stream errors to be represented as data
+before they are shown in a dashboard/status surface.
+
+**What landed**
+
+- Added `demos/source-diagnostics.ts`.
+- Added `DemoSourceDiagnostics` with phase, tick/book counts, last trade/book
+  timestamps, per-stream error counts, and compact last-error text.
+- Added helpers for phase transitions, preflight samples, live trade/book
+  events, stream errors, and compact formatting.
+- Added focused tests for synthetic, preflight, live, stale, and error states.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-diagnostics.test.ts` → 4 pass,
+  0 fail, 6 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 173 — IV demo PTY coverage
 
