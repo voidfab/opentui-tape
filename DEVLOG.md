@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Run Deribit live stream record smoke via `--record-smoke-ms`
-2. Deribit source diagnostics panel polish in live desk mode
-3. Desk source status screenshot/PTY smoke for Deribit startup
+1. Deribit source diagnostics panel polish in live desk mode
+2. Desk source status screenshot/PTY smoke for Deribit startup
+3. Add recorded Deribit replay review fixture flow
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP184: Deribit live record smoke produced replayable package
 - CP183: Desk has non-interactive record-smoke mode
 - CP182: Desk quit while recording now finalizes manifest
 - CP181: Recording manifests persist source/instrument metadata
 - CP180: Replay picker PTY covers paging + movement keys
-- CP179: Desk Deribit mode has compact source diagnostics panel
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,43 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 184 — Deribit live record smoke
+
+**Trigger**
+
+CP183 added `--record-smoke-ms`; the next proof was a real Deribit run that
+records live source events and exits through the finalized recording path.
+
+**What landed**
+
+- Ran a live Deribit desk smoke with:
+  `TAPE_SCREENSHOT_DIR=/tmp/opentui-deribit-record-smoke... bun run demos/desk.ts --source=deribit --instrument=BTC-PERPETUAL --source-timeout-ms=10000 --record-smoke-ms=3000`.
+- The run exited `0`.
+- It produced a packaged session with tick JSONL, book JSONL, ts index, preview
+  PNG, and manifest.
+- Manifest evidence:
+  - `source: "deribit"`
+  - `instrumentId: "BTC-PERPETUAL"`
+  - `currency: "BTC"`
+  - `tickCount: 1`
+  - `bookCount: 8`
+  - `previewWidth: 640`
+  - `previewHeight: 384`
+  - tags `source:deribit`, `instrument:BTC-PERPETUAL`
+
+**Notes**
+
+- Stderr only contained the known Bun `NO_COLOR` / `FORCE_COLOR` warning from
+  the shell environment.
+- Tick count was low over the 3s window, but book flow was healthy. Future smoke
+  review should use a longer window or a more active instrument if trade count
+  matters.
+
+**Verification**
+
+- Manual live smoke as above → exit `0`, packaged recording created with
+  finalized manifest and replay sidecars.
 
 ## 2026-05-10 · Checkpoint 183 — Desk record-smoke mode
 
