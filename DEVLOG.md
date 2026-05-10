@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Record Deribit live stream session smoke
 2. Source diagnostics summary for dashboard status surfaces
-3. Replay picker PTY coverage with bad-target regression
+3. Replay picker PTY coverage for interactive selection/search
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP176: Replay CLI rejects sidecars before OpenTUI starts
 - CP175: Desk uses source diagnostics state for Deribit status text
 - CP174: Source diagnostics helper formats live/preflight/error status
 - CP173: `@aestheta/tui-test` drives `d:ivol` through real PTY hotkeys
 - CP172: Desk Deribit mode streams live trades/books into panels
-- CP171: Deribit helper exposes shared adapter factory for live mode
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 176 — Replay sidecar CLI guardrail
+
+**Trigger**
+
+A bad replay target such as `*.book.jsonl` or `*.jsonl.tsidx` used to create
+rough terminal UX: the replay path could enter renderer startup and leave the
+user staring at control sequences until the process was force-killed. The pure
+resolver already rejects those sidecars, but the user-visible CLI boundary
+needed a regression test proving it exits before OpenTUI starts.
+
+**What landed**
+
+- Added `tests/tui/replay-cli.test.ts`.
+- The test runs `bun demos/replay.ts <bad sidecar>` as a child process.
+- It asserts exit code `2`, the helpful sidecar message, and no alternate-screen
+  marker or demo help/title text in stdout.
+- Covered both order-book sidecars and timestamp-index sidecars.
+
+**Notes**
+
+- This is intentionally process-level rather than a pure unit test: the bug was
+  the order of CLI validation vs renderer creation.
+- The test strips `FORCE_COLOR` and sets `NO_COLOR` to avoid environment-specific
+  Bun colour warnings from becoming snapshot noise.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/tui/replay-cli.test.ts` → 2 pass,
+  0 fail, 12 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 175 — Desk source diagnostics wiring
 
