@@ -13,15 +13,15 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit phase: source contract spike
-2. Exchange adapters: normalized trades/books/options contracts
+1. Deribit mapper fixtures: raw payloads → core events
+2. Exchange adapters: live trades/books/options contracts
 3. Demo source switch: synthetic/replay/deribit
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
-- CP150: Pre-Deribit refinement breakpoint is clear
+- CP151: tape-sources core contracts and mock adapter scaffolded
 - CP149: IV raster viewport-fit auto-centering is switchable
 - CP148: IV contour colour and alpha are configurable
 - CP147: Replay picker supports paging and live search
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 151 — Source adapter contract scaffold
+
+**Trigger**
+
+The next phase needs Deribit connectivity, but implementing a venue client
+directly inside `opentui-tape` would blur the package boundary. The first step
+was to define source contracts in the sibling `tape-sources` workspace.
+
+**What landed**
+
+- Added a minimal `tape-sources` package workspace.
+- Added `@aestheta/tape-sources-core` with venue-neutral contracts for:
+  instruments, trades, book snapshots/deltas, option-chain snapshots, source
+  diagnostics, adapter capabilities, lifecycle, and cancellable subscriptions.
+- Added `@aestheta/tape-sources-mock`, a deterministic in-memory adapter for
+  wiring tests and demos before live venue code exists.
+- Kept the contracts UI-free: no OpenTUI imports, no renderer dependencies, and
+  venue-specific data remains in `meta`.
+
+**Notes**
+
+- The workspace root is not currently a jj repo. `opentui-tape` is, so this
+  devlog checkpoint can be committed there; `tape-sources` itself will need a
+  repo/jj initialization decision before its own commits can be recorded.
+- Next logical step is a Deribit mapper package: fixtures in, normalized core
+  events out, still without network code.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 7 pass,
+  0 fail, 16 expect() calls.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 150 — Pre-Deribit breakpoint review
 
