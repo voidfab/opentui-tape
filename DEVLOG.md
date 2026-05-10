@@ -16,16 +16,16 @@ hurdles, future ideas, things to keep in mind.
 1. Desk live source diagnostics refinement
 2. Record Deribit live stream session smoke
 3. Source diagnostics summary for dashboard status surfaces
-4. Future: IV contour presets if review wants named styles
-5. Future: IV viewport-fit per-camera padding presets
+4. Replay picker PTY coverage with bad-target regression
+5. Future: IV contour presets if review wants named styles
 
 ## Recent (≤5)
 
+- CP173: `@aestheta/tui-test` drives `d:ivol` through real PTY hotkeys
 - CP172: Desk Deribit mode streams live trades/books into panels
 - CP171: Deribit helper exposes shared adapter factory for live mode
 - CP170: Generic live source runner pumps trades/books with cancellation
 - CP169: Desk Deribit mode runs guarded preflight and seeds panels
-- CP168: Deribit preflight helper dynamically loads tape-sources
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,38 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 173 — IV demo PTY coverage
+
+**Trigger**
+
+`opentui-aestheta/packages/tui-test` now exposes semantic real-PTY locators and
+terminal snapshots. `opentui-tape` should consume that shared harness so demo
+regressions are caught at the same level users experience them: real stdin,
+real stdout, and a parsed terminal screen.
+
+**What landed**
+
+- Added `@aestheta/tui-test` as a local dev dependency.
+- Added `tests/tui/ivol-pty.test.ts`.
+- The new PTY tests launch `demos/ivol.ts` as a real Bun process, assert the
+  default `raster/native` surface state, press hotkeys for camera/cell/legend/
+  axes/mesh, and snapshot visible title state.
+- `test`, `test:watch`, and `prepublishOnly` now include `tests/tui/*.test.ts`;
+  `test:tui` runs only the real-PTY slice.
+
+**Notes**
+
+- OpenTUI style boundaries can split help text into styled spans, so help-row
+  assertions intentionally use regexes like `/legend.on/` rather than assuming
+  spaces are plain ASCII cells.
+- The test width is 180 columns so long hotkey help text is not clipped before
+  assertions read it.
+
+**Verification**
+
+- In `opentui-tape`: `bun run test:tui` → 3 pass, 0 fail, 3 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 172 — Desk Deribit live streams
 

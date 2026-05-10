@@ -59,9 +59,10 @@
   ],
   "scripts": {
     "build": "bun scripts/build.ts",
-    "prepublishOnly": "bun run build && bun test tests/*.test.ts tests/visual/*.test.ts",
-    "test": "bun test tests/*.test.ts tests/visual/*.test.ts",
-    "test:watch": "bun test --watch tests/*.test.ts tests/visual/*.test.ts",
+    "prepublishOnly": "bun run build && bun test tests/*.test.ts tests/visual/*.test.ts tests/tui/*.test.ts",
+    "test": "bun test tests/*.test.ts tests/visual/*.test.ts tests/tui/*.test.ts",
+    "test:tui": "bun test tests/tui/*.test.ts",
+    "test:watch": "bun test --watch tests/*.test.ts tests/visual/*.test.ts tests/tui/*.test.ts",
     "typecheck": "tsc --noEmit",
     "bench": "bun bench/index.ts",
     "demo": "bun demos/desk.ts",
@@ -78,6 +79,7 @@
     "opentui-glyphfit": ">=0.6.0"
   },
   "devDependencies": {
+    "@aestheta/tui-test": "file:../opentui-aestheta/packages/tui-test",
     "@opentui/core": "^0.2.2",
     "@types/bun": "latest",
     "@types/pngjs": "^6.0.5",
