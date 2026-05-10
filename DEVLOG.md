@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit public adapter shell: catalog/trades/books/chain
+1. Deribit client transport: public HTTP + WS, disabled smoke
 2. Adapter stream diagnostics: reconnect/rate-limit/gap events
 3. Demo source switch: synthetic/replay/deribit
 4. Future: IV contour presets if review wants named styles
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP153: Deribit adapter shell composes injected public client
 - CP152: Deribit fixture mappers normalize docs-shaped payloads
 - CP151: tape-sources core contracts and mock adapter scaffolded
 - CP149: IV raster viewport-fit auto-centering is switchable
 - CP148: IV contour colour and alpha are configurable
-- CP147: Replay picker supports paging and live search
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 153 — Deribit adapter shell
+
+**Trigger**
+
+The mapper package proved raw payload normalization, but consumers still need a
+single `ExchangeAdapter` shape to wire into demos or the future theta app. The
+transport itself should remain injectable until we decide on HTTP/WS mechanics.
+
+**What landed**
+
+- Added `DeribitPublicClient`, an injected public-client interface for catalog,
+  trade stream, book stream, and option ticker retrieval.
+- Added `DeribitSourceAdapter`, which implements the core `ExchangeAdapter`
+  contract by composing the injected client and CP152 mappers.
+- Added adapter tests with a fixture client covering instrument filtering,
+  trade/book streaming, and option-chain construction.
+- Kept network code out of this checkpoint; the next slice can implement the
+  actual public transport and smoke tests behind explicit flags.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 15 pass,
+  0 fail, 46 expect() calls.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 152 — Deribit fixture mappers
 
