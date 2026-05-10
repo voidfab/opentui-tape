@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit adapter factory for live desk mode
-2. Wire live source runner into desk Deribit mode
+1. Wire live source runner into desk Deribit mode
+2. Desk live source diagnostics in status surface
 3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP171: Deribit helper exposes shared adapter factory for live mode
 - CP170: Generic live source runner pumps trades/books with cancellation
 - CP169: Desk Deribit mode runs guarded preflight and seeds panels
 - CP168: Deribit preflight helper dynamically loads tape-sources
 - CP167: Desk source flags show in title and recording metadata
-- CP165: Deribit dashboard smoke samples trades/books/options
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 171 — Deribit adapter factory
+
+**Trigger**
+
+Preflight and live desk mode should share the same dynamic Deribit adapter
+construction. Keeping that factory in `source-deribit.ts` preserves the
+no-hard-dependency boundary while avoiding duplicated import/client setup.
+
+**What landed**
+
+- Added `createDeribitDemoSource(...)`.
+- `runDeribitPreflight(...)` now uses the shared factory.
+- The factory keeps the default reconnect behavior opt-in and local to Deribit
+  demo use.
+
+**Notes**
+
+- This is intentionally small but important: `desk.ts` can now create a live
+  adapter without importing `tape-sources` directly.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-deribit.test.ts` → 2 pass,
+  0 fail, 2 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 170 — Generic live source runner
 

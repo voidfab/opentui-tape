@@ -16,18 +16,18 @@ export interface DeribitPreflightResult {
   readonly diagnostics: readonly string[]
 }
 
+export interface DeribitAdapterFactoryOptions {
+  readonly reconnectMaxAttempts?: number
+}
+
 interface DeribitModule {
   readonly DeribitJsonRpcPublicClient: new (options?: unknown) => unknown
   readonly DeribitSourceAdapter: new (options: { readonly client: unknown }) => DemoSourceAdapter
 }
 
 export async function runDeribitPreflight(options: DeribitPreflightOptions): Promise<DeribitPreflightResult> {
-  const mod = await loadDeribitModule()
   const diagnostics: string[] = []
-  const client = new mod.DeribitJsonRpcPublicClient({
-    reconnectMaxAttempts: 1,
-  })
-  const adapter = new mod.DeribitSourceAdapter({ client })
+  const adapter = await createDeribitDemoSource({ reconnectMaxAttempts: 1 })
   const sample = await collectSourceSample(adapter, {
     instrumentId: options.args.instrumentId,
     tradeLimit: options.tradeLimit ?? 3,
@@ -37,6 +37,16 @@ export async function runDeribitPreflight(options: DeribitPreflightOptions): Pro
   })
   diagnostics.push(`deribit preflight ticks=${sample.ticks.length} books=${sample.books.length}`)
   return { sample, diagnostics }
+}
+
+export async function createDeribitDemoSource(
+  options: DeribitAdapterFactoryOptions = {},
+): Promise<DemoSourceAdapter> {
+  const mod = await loadDeribitModule()
+  const client = new mod.DeribitJsonRpcPublicClient({
+    reconnectMaxAttempts: options.reconnectMaxAttempts ?? 1,
+  })
+  return new mod.DeribitSourceAdapter({ client })
 }
 
 export function formatDeribitPreflight(result: DeribitPreflightResult): string {
