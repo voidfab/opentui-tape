@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Demo source switch: synthetic/replay/deribit
+1. opentui-tape demo source switch: synthetic/replay/deribit
 2. Transport hardening: reconnect/backoff for WS streams
-3. Deribit live smoke matrix: trade/book/options
+3. Deribit live smoke matrix: options + combined dashboard
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP159: Deribit source smoke CLI exercises adapter path
 - CP158: Deribit HTTP 429 emits rate-limit diagnostics
 - CP157: Deribit env helpers gate authenticated smoke tests
 - CP156: Deribit client-credentials auth helper is available
 - CP155: Deribit WS diagnostics report connect/disconnect/gaps
-- CP154: Deribit public JSON-RPC transport has HTTP + WS tests
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 159 — Deribit source smoke CLI
+
+**Trigger**
+
+Before wiring Deribit into the full OpenTUI desk, we need a narrow executable
+that proves the `ExchangeAdapter` path end to end: transport → adapter →
+normalized instruments/trades/books → plain summary output.
+
+**What landed**
+
+- Added `bun run source:deribit` in `tape-sources`.
+- Added `scripts/deribit-source-smoke.ts`, a focused live source smoke entry.
+- Added reusable smoke helpers for parsing CLI flags, bounded collection, and
+  summary formatting.
+- Added tests with a fixture adapter, so the workflow is covered without live
+  network access.
+
+**Usage**
+
+- `bun run source:deribit --instrument=BTC-PERPETUAL --trades=3 --books=1`
+- Optional flags: `--currency=BTC`, `--timeout-ms=10000`,
+  `--trades=N`, `--books=N`.
+
+**Notes**
+
+- This is not the big TUI source switch yet. It is the deliberately small
+  checkpoint that gives the next OpenTUI integration a known-good source path.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 28 pass,
+  0 fail, 72 expect() calls, 2 skipped smoke tests.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 158 — Deribit HTTP rate-limit diagnostics
 
