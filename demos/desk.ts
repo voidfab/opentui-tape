@@ -79,6 +79,7 @@ import {
   formatDemoSourceArgs,
   parseDemoSourceArgs,
 } from "./source-controls.ts"
+import { parseDeskSmokeControls } from "./desk-smoke-controls.ts"
 import {
   finalRecordingManifest,
   initialRecordingManifest,
@@ -143,6 +144,7 @@ import type {
 const INTERVALS_MS = [250, 500, 1000] as const
 const REBUILD_TICK_LIMIT = parseRebuildTickLimit(process.env["TAPE_REBUILD_TICKS"], 20_000)
 const sourceArgs = parseDemoSourceArgs(process.argv.slice(2))
+const smokeControls = parseDeskSmokeControls(process.argv.slice(2))
 if (sourceArgs.source === "replay") {
   throw new Error("desk --source=replay is not wired yet; use `bun run d:replay` for packaged recordings")
 }
@@ -589,8 +591,21 @@ function applyTickToPanels(tick: Tick, inferSide: boolean): void {
 }
 
 restartTickTimer()
+startRecordSmokeIfRequested()
 
 // ─── Save current frame as PNG ─────────────────────────────────────────────
+
+function startRecordSmokeIfRequested(): void {
+  if (smokeControls.recordSmokeMs === null) return
+  setTimeout(() => {
+    if (!alive || recorder !== null) return
+    void toggleRecording()
+  }, 100)
+  setTimeout(() => {
+    if (!alive) return
+    void shutdown(0)
+  }, smokeControls.recordSmokeMs + 100)
+}
 
 function saveScreenshot(): void {
   const frame = captureFrame(renderer.currentRenderBuffer)

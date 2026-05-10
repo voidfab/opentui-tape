@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Record Deribit live stream session smoke
+1. Run Deribit live stream record smoke via `--record-smoke-ms`
 2. Deribit source diagnostics panel polish in live desk mode
 3. Desk source status screenshot/PTY smoke for Deribit startup
 4. Future: IV contour presets if review wants named styles
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP183: Desk has non-interactive record-smoke mode
 - CP182: Desk quit while recording now finalizes manifest
 - CP181: Recording manifests persist source/instrument metadata
 - CP180: Replay picker PTY covers paging + movement keys
 - CP179: Desk Deribit mode has compact source diagnostics panel
-- CP178: Replay picker PTY covers search + confirm into renderer
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,36 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 183 — Desk record-smoke mode
+
+**Trigger**
+
+The next queue needs a Deribit live recording smoke, but driving it manually
+through terminal keypresses is brittle. Now that CP182 made quit-time
+finalization reliable, the demo needs a small automation hook that can start
+recording, wait briefly, finalize, and exit on its own.
+
+**What landed**
+
+- Added `--record-smoke-ms=N` to `desk.ts`.
+- The flag starts recording shortly after startup, waits `N` milliseconds, then
+  exits through the same async shutdown/finalization path as `q`.
+- Added `demos/desk-smoke-controls.ts` with focused parsing tests.
+- Added a CLI smoke test that runs the desk demo without manual key input and
+  asserts the generated manifest has `endedAt`, counts, and source metadata.
+
+**Notes**
+
+- The covered test uses synthetic source so it is deterministic and CI-safe.
+  The same flag is intended for local Deribit smoke:
+  `TAPE_SCREENSHOT_DIR=/tmp/tape-smoke bun run demos/desk.ts --source=deribit --record-smoke-ms=3000`.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/desk-smoke-controls.test.ts tests/tui/desk-record-smoke-cli.test.ts`
+  → 4 pass, 0 fail, 13 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 182 — Recording finalization on quit
 
