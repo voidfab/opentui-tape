@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit desk preflight before renderer startup
-2. Demo source switch uses bounded sample helper
+1. Wire Deribit preflight into desk startup
+2. Demo source switch seeds panels from bounded sample
 3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP168: Deribit preflight helper dynamically loads tape-sources
 - CP167: Desk source flags show in title and recording metadata
 - CP165: Deribit dashboard smoke samples trades/books/options
 - CP164: Source bridge sample helper aborts bounded live subscriptions
 - CP163: Demo source flags define synthetic/replay/deribit vocabulary
-- CP162: Demo source bridge maps adapter trades/books
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,35 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 168 — Deribit desk preflight helper
+
+**Trigger**
+
+The demo source switch needs a guarded live Deribit touchpoint, but
+`opentui-tape` should not gain a hard dependency on exchange adapters. The
+Deribit path should load the sibling implementation only when explicitly used.
+
+**What landed**
+
+- Added `demos/source-deribit.ts`.
+- `runDeribitPreflight(...)` dynamically imports the sibling
+  `tape-sources/packages/deribit` adapter, creates a public client, and collects
+  a bounded trade/book sample through the existing source bridge.
+- Added compact preflight summary formatting for startup/status messages.
+- Added unit coverage for formatting populated and empty samples.
+
+**Notes**
+
+- The dynamic import keeps default synthetic demo runs independent from
+  `tape-sources`.
+- This checkpoint adds the helper but does not yet call it from `desk.ts`.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-deribit.test.ts tests/source-adapter.test.ts` → 7 pass,
+  0 fail, 14 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 167 — Desk source flag plumbing
 
