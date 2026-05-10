@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. opentui-tape demo source switch: synthetic/replay/deribit
-2. Deribit live smoke matrix: options + combined dashboard
-3. Demo source adapter bridge for ticks/books
+2. Demo source adapter bridge for ticks/books
+3. Deribit combined dashboard smoke
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP161: Deribit option smoke is bounded and scriptable
 - CP160: Deribit WS streams support opt-in reconnect/backoff
 - CP159: Deribit source smoke CLI exercises adapter path
 - CP158: Deribit HTTP 429 emits rate-limit diagnostics
 - CP157: Deribit env helpers gate authenticated smoke tests
-- CP156: Deribit client-credentials auth helper is available
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 161 — Deribit bounded option smoke
+
+**Trigger**
+
+Option ticker smoke checks need a bounded fan-out. Fetching every option ticker
+for an underlying is too expensive for an everyday smoke command.
+
+**What landed**
+
+- Added `limit` to the Deribit `optionTickers()` request shape.
+- `DeribitJsonRpcPublicClient.optionTickers()` now slices the filtered option
+  instrument list before calling `public/ticker`.
+- Added deterministic coverage proving ticker calls are limited.
+- Added `TAPE_DERIBIT_OPTIONS_SMOKE=1` for a live one-option sample.
+- Added `bun run smoke:deribit` to run public, auth, and bounded option smoke
+  tests together.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 29 pass,
+  0 fail, 76 expect() calls, 3 skipped smoke tests.
+- In `tape-sources`: `bun run typecheck` → clean.
+- In `tape-sources`: `bun run smoke:deribit` → 3 pass, 0 fail,
+  6 expect() calls.
 
 ## 2026-05-09 · Checkpoint 160 — Deribit WebSocket reconnect/backoff
 
