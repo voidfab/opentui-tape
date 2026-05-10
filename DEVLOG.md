@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Adapter stream diagnostics: reconnect/rate-limit/gap events
-2. Demo source switch: synthetic/replay/deribit
-3. Deribit auth helper for later private flows
+1. Demo source switch: synthetic/replay/deribit
+2. Deribit auth helper for later private flows
+3. Transport hardening: reconnect/backoff + rate-limit diagnostics
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP155: Deribit WS diagnostics report connect/disconnect/gaps
 - CP154: Deribit public JSON-RPC transport has HTTP + WS tests
 - CP153: Deribit adapter shell composes injected public client
 - CP152: Deribit fixture mappers normalize docs-shaped payloads
 - CP151: tape-sources core contracts and mock adapter scaffolded
-- CP149: IV raster viewport-fit auto-centering is switchable
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 155 — Deribit stream diagnostics
+
+**Trigger**
+
+Live feeds need observability before the demo starts depending on them. The UI
+should receive normalized diagnostic events instead of needing to understand
+Deribit channel internals.
+
+**What landed**
+
+- `DeribitSourceAdapter` now forwards subscription diagnostic callbacks into
+  the injected public client.
+- `DeribitJsonRpcPublicClient` emits diagnostics for WebSocket connect,
+  disconnect, and error lifecycle events.
+- Book streams track Deribit `prev_change_id` / `change_id` links and emit
+  `gap` diagnostics when sequence continuity breaks.
+- Added deterministic tests for WebSocket lifecycle diagnostics and book-gap
+  diagnostics with an injected clock.
+
+**Notes**
+
+- Reconnect/backoff is still intentionally queued. This checkpoint makes the
+  events observable first; the next hardening pass can decide retry policy
+  without changing consumers.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 21 pass,
+  0 fail, 60 expect() calls, 1 skipped smoke test.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 154 — Deribit public JSON-RPC transport
 
