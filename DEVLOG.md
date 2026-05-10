@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. opentui-tape demo source switch: synthetic/replay/deribit
-2. Deribit combined dashboard smoke
-3. Desk source flag: synthetic first, deribit behind adapter
+1. Deribit combined dashboard smoke
+2. Desk source flag: synthetic first, deribit behind adapter
+3. Deribit source bridge cancellation/timeout guardrails
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP163: Demo source flags define synthetic/replay/deribit vocabulary
 - CP162: Demo source bridge maps adapter trades/books
 - CP161: Deribit option smoke is bounded and scriptable
 - CP160: Deribit WS streams support opt-in reconnect/backoff
 - CP159: Deribit source smoke CLI exercises adapter path
-- CP158: Deribit HTTP 429 emits rate-limit diagnostics
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,36 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 163 — Demo source flag vocabulary
+
+**Trigger**
+
+The next desk integration needs a stable CLI vocabulary before any live source
+is wired into the renderer. Synthetic should remain the default, while Deribit
+must be explicit and carry enough instrument/depth/timeout detail for guarded
+smoke paths.
+
+**What landed**
+
+- Added `demos/source-controls.ts`.
+- Added `--source=synthetic|replay|deribit`, `--instrument=...`,
+  `--currency=...`, `--source-depth=...`, and `--source-timeout-ms=...`
+  parsing helpers.
+- Kept `synthetic` as the default source.
+- Added formatting for compact title/status text.
+- Added unit coverage for defaults, Deribit parsing, and invalid inputs.
+
+**Notes**
+
+- This is intentionally only the vocabulary checkpoint. The renderer is still
+  on the synthetic path until the bounded bridge guardrails land.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-controls.test.ts` → 3 pass,
+  0 fail, 8 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 162 — Demo source adapter bridge
 
