@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Demo source switch: synthetic/replay/deribit
-2. Deribit auth helper for later private flows
-3. Transport hardening: reconnect/backoff + rate-limit diagnostics
+2. Transport hardening: reconnect/backoff + rate-limit diagnostics
+3. Deribit env-driven smoke: authenticated public/raw checks
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP156: Deribit client-credentials auth helper is available
 - CP155: Deribit WS diagnostics report connect/disconnect/gaps
 - CP154: Deribit public JSON-RPC transport has HTTP + WS tests
 - CP153: Deribit adapter shell composes injected public client
 - CP152: Deribit fixture mappers normalize docs-shaped payloads
-- CP151: tape-sources core contracts and mock adapter scaffolded
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,39 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 156 — Deribit auth helper
+
+**Trigger**
+
+Credentials are now available locally in `tape-sources/.env`, and later private
+or authenticated public flows will need a narrow auth primitive. This checkpoint
+adds the helper without reading secrets during normal tests.
+
+**What landed**
+
+- Added `authClientCredentials()` to `DeribitJsonRpcPublicClient`.
+- Added `DeribitClientCredentialsAuthRequest` and `DeribitAuthToken` types.
+- The helper calls Deribit's `public/auth` client-credentials flow and returns
+  the token payload for later private request work.
+- Added a fake-fetch test for auth request shape and token parsing.
+
+**Notes**
+
+- `.env` remains ignored and was not read, printed, or committed.
+- Client-signature auth can be added later if we want to avoid sending the
+  client secret on private infrastructure.
+
+**References**
+
+- Checked current Deribit authentication docs for `public/auth`, token shape,
+  and HTTP/WebSocket token placement rules.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 22 pass,
+  0 fail, 62 expect() calls, 1 skipped smoke test.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 155 — Deribit stream diagnostics
 
