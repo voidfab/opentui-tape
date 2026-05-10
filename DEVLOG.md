@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Wire Deribit preflight into desk startup
-2. Demo source switch seeds panels from bounded sample
+1. Live Deribit stream loop after guarded desk preflight
+2. Demo source switch records source diagnostics in status surface
 3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP169: Desk Deribit mode runs guarded preflight and seeds panels
 - CP168: Deribit preflight helper dynamically loads tape-sources
 - CP167: Desk source flags show in title and recording metadata
 - CP165: Deribit dashboard smoke samples trades/books/options
 - CP164: Source bridge sample helper aborts bounded live subscriptions
-- CP163: Demo source flags define synthetic/replay/deribit vocabulary
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,41 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 169 — Desk Deribit preflight mode
+
+**Trigger**
+
+The desk demo can parse source flags and has a Deribit preflight helper, but the
+user-facing launch path still needed to call the helper and surface the sample
+inside the existing OpenTUI panels.
+
+**What landed**
+
+- `desk.ts --source=deribit` now runs a bounded Deribit preflight before
+  creating the renderer.
+- The title bar shows a compact preflight status summary.
+- The bounded sample seeds the trade tape, chart rebuild buffer, live price
+  marker, and order book panel.
+- Non-synthetic source launches no longer continue with synthetic ticks after
+  the preflight sample; live streaming is the next explicit checkpoint.
+
+**Notes**
+
+- This is deliberately a preflight/sample mode, not a full live Deribit desk.
+  It proves the adapter path can safely hand data to the OpenTUI panels without
+  pretending a synthetic stream is real venue flow.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-deribit.test.ts tests/source-controls.test.ts tests/source-adapter.test.ts` → 10 pass,
+  0 fail, 22 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
+- Smoke: `timeout 2 bun run demos/desk.ts --source=synthetic` reached timeout
+  as expected for a live demo; stderr only contained Bun colour-env warning.
+- Smoke: `timeout 8 bun run demos/desk.ts --source=deribit --instrument=BTC-PERPETUAL --source-timeout-ms=10000`
+  reached timeout as expected after startup; stderr only contained Bun
+  colour-env warning.
 
 ## 2026-05-10 · Checkpoint 168 — Deribit desk preflight helper
 

@@ -79,6 +79,11 @@ import {
   formatDemoSourceArgs,
   parseDemoSourceArgs,
 } from "./source-controls.ts"
+import {
+  formatDeribitPreflight,
+  runDeribitPreflight,
+  type DeribitPreflightResult,
+} from "./source-deribit.ts"
 
 // ─── Error fallback ────────────────────────────────────────────────────────
 //
@@ -120,6 +125,12 @@ import type {
 const INTERVALS_MS = [250, 500, 1000] as const
 const REBUILD_TICK_LIMIT = parseRebuildTickLimit(process.env["TAPE_REBUILD_TICKS"], 20_000)
 const sourceArgs = parseDemoSourceArgs(process.argv.slice(2))
+if (sourceArgs.source === "replay") {
+  throw new Error("desk --source=replay is not wired yet; use `bun run d:replay` for packaged recordings")
+}
+const deribitPreflight = sourceArgs.source === "deribit"
+  ? await runDeribitPreflight({ args: sourceArgs })
+  : null
 
 // ─── Renderer + layout ─────────────────────────────────────────────────────
 
@@ -186,6 +197,7 @@ let currentBar = bucketOf(t)
 let lastTradePrice: number | null = null
 let recentTicks: Tick[] = []
 let displayedBars: readonly OHLC[] = []
+let sourceStatus: string | null = initialSourceStatus(deribitPreflight)
 
 function applyTheme(): void {
   applyDemoTheme(layout, DESK_THEMES[themeIdx]!)
@@ -207,7 +219,8 @@ function refreshLabels(): void {
   const rebuildWindow = formatRebuildWindow(recentTicks.length, REBUILD_TICK_LIMIT)
   const chartMode = formatDemoChartMode(DEMO_CHART_MODES[chartModeIdx]!, DEMO_RANGE_SIZES[rangeSizeIdx]!)
   const sourceTag = formatDemoSourceArgs(sourceArgs)
-  title.content = `tape · ${sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId} · ${sourceTag} · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
+  const statusTag = sourceStatus === null ? "" : ` · ${sourceStatus}`
+  title.content = `tape · ${sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId} · ${sourceTag}${statusTag} · ${t.name}${seedTag} · ${interval}ms/${chartMode} · rebuild=${rebuildWindow} · target=${targetTps} TPS · warn=${fpsWarn} FPS · depth=${depthMode}/${depthGroup} · maxSize=${maxLabel}${stateBadge}${recBadge}${patternTag}`
   // Tint the title to match the latest pattern's bias (bull / bear /
   // neutral). Themes' `title` colour is the fallback when no pattern
   // is active.
@@ -331,6 +344,7 @@ function nextTick(): Tick {
 let alive = true
 let tickTimer: ReturnType<typeof setInterval> | undefined
 let lastTickTs = t
+seedFromSourcePreflight(deribitPreflight)
 
 function shutdown(exitCode: number): void {
   if (!alive) return
@@ -510,7 +524,7 @@ function retimeTickStream(): void {
 }
 
 function runTick(): void {
-  if (!alive || paused) return
+  if (!alive || paused || sourceArgs.source !== "synthetic") return
   const tick = nextTick()
   rememberTick(tick)
   lastTickTs = tick.ts
@@ -606,6 +620,27 @@ function resetPanels(): void {
   recentTicks = []
   displayedBars = []
   lastPattern = null
+}
+
+function seedFromSourcePreflight(result: DeribitPreflightResult | null): void {
+  if (result === null) return
+  for (const tick of result.sample.ticks) {
+    rememberTick(tick)
+    tradeTape.push(tick)
+    lastTradePrice = tick.price
+    lastTickTs = tick.ts
+  }
+  const snapshot = result.sample.books.at(-1)
+  if (snapshot !== undefined) {
+    book.setBook({ bids: snapshot.bids, asks: snapshot.asks })
+  }
+  rebuildDisplayedBars(lastTradePrice)
+}
+
+function initialSourceStatus(result: DeribitPreflightResult | null): string | null {
+  if (sourceArgs.source === "synthetic") return null
+  if (result === null) return "source=pending"
+  return formatDeribitPreflight(result)
 }
 
 // ─── Hotkeys ───────────────────────────────────────────────────────────────
