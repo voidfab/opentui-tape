@@ -5,6 +5,7 @@ import {
   collectSourceTicks,
   sourceBookToOrderBookSnapshot,
   sourceTradeToTick,
+  startSourceLive,
   type DemoSourceAdapter,
 } from "../demos/source-adapter.ts"
 
@@ -137,4 +138,79 @@ describe("demo source adapter bridge", () => {
 
     expect(sample).toEqual({ ticks: [], books: [] })
   })
+
+  test("pumps live trades and books until closed", async () => {
+    let tradeAborted = false
+    let bookAborted = false
+    let requestedDepth: number | undefined
+    const adapter: DemoSourceAdapter = {
+      async *trades(subscription) {
+        yield { type: "trade", instrumentId: "DEMO", ts: 1, price: 100, size: 1, side: "buy" }
+        while (subscription.signal?.aborted !== true) await Bun.sleep(1)
+        tradeAborted = true
+      },
+      async *books(subscription) {
+        requestedDepth = subscription.depth
+        yield {
+          type: "book-snapshot",
+          instrumentId: "DEMO",
+          ts: 1,
+          bids: [{ price: 99, size: 1 }],
+          asks: [{ price: 101, size: 1 }],
+        }
+        while (subscription.signal?.aborted !== true) await Bun.sleep(1)
+        bookAborted = true
+      },
+    }
+
+    const ticks: unknown[] = []
+    const books: unknown[] = []
+    const session = startSourceLive(adapter, {
+      instrumentId: "DEMO",
+      depth: 10,
+      onTick: tick => ticks.push(tick),
+      onBook: snapshot => books.push(snapshot),
+    })
+    await waitFor(() => ticks.length === 1 && books.length === 1)
+    session.close()
+    await session.done
+
+    expect(requestedDepth).toBe(10)
+    expect(tradeAborted).toBe(true)
+    expect(bookAborted).toBe(true)
+    expect(ticks).toHaveLength(1)
+    expect(books).toHaveLength(1)
+  })
+
+  test("routes live stream errors without rejecting done", async () => {
+    const errors: string[] = []
+    const adapter: DemoSourceAdapter = {
+      async *trades() {
+        throw new Error("trade stream failed")
+      },
+      async *books(subscription) {
+        while (subscription.signal?.aborted !== true) await Bun.sleep(1)
+      },
+    }
+
+    const session = startSourceLive(adapter, {
+      instrumentId: "DEMO",
+      onTick: () => {},
+      onBook: () => {},
+      onError: (_err, stream) => errors.push(stream),
+    })
+    await waitFor(() => errors.length === 1)
+    session.close()
+    await session.done
+
+    expect(errors).toEqual(["trades"])
+  })
 })
+
+async function waitFor(predicate: () => boolean): Promise<void> {
+  for (let i = 0; i < 50; i++) {
+    if (predicate()) return
+    await Bun.sleep(1)
+  }
+  throw new Error("timed out waiting for condition")
+}

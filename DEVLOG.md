@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Live Deribit stream loop after guarded desk preflight
-2. Demo source switch records source diagnostics in status surface
+1. Deribit adapter factory for live desk mode
+2. Wire live source runner into desk Deribit mode
 3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP170: Generic live source runner pumps trades/books with cancellation
 - CP169: Desk Deribit mode runs guarded preflight and seeds panels
 - CP168: Deribit preflight helper dynamically loads tape-sources
 - CP167: Desk source flags show in title and recording metadata
 - CP165: Deribit dashboard smoke samples trades/books/options
-- CP164: Source bridge sample helper aborts bounded live subscriptions
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,37 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 170 — Generic live source runner
+
+**Trigger**
+
+Deribit desk mode needs continuous trade/book streams, but `desk.ts` should not
+own the low-level async-iterable pump mechanics. The bridge layer already maps
+source events into tape shapes, so it is the right place for a small cancellable
+live runner.
+
+**What landed**
+
+- Added `startSourceLive(...)` to `demos/source-adapter.ts`.
+- The runner starts trade and book pumps concurrently, maps events into
+  `Tick` / `OrderBookSnapshot`, forwards book depth, and exposes a `close()`
+  method plus a `done` promise.
+- Stream errors are routed to an optional `onError` callback instead of
+  creating unhandled rejections.
+- Added tests for live pumping, cancellation, depth pass-through, and error
+  routing.
+
+**Notes**
+
+- This remains adapter-neutral. Deribit wiring will use the same runner as any
+  future venue adapter.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-adapter.test.ts` → 7 pass,
+  0 fail, 18 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 169 — Desk Deribit preflight mode
 
