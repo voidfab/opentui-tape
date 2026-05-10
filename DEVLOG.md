@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. opentui-tape demo source switch: synthetic/replay/deribit
-2. Demo source adapter bridge for ticks/books
-3. Deribit combined dashboard smoke
+2. Deribit combined dashboard smoke
+3. Desk source flag: synthetic first, deribit behind adapter
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP162: Demo source bridge maps adapter trades/books
 - CP161: Deribit option smoke is bounded and scriptable
 - CP160: Deribit WS streams support opt-in reconnect/backoff
 - CP159: Deribit source smoke CLI exercises adapter path
 - CP158: Deribit HTTP 429 emits rate-limit diagnostics
-- CP157: Deribit env helpers gate authenticated smoke tests
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,36 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 162 — Demo source adapter bridge
+
+**Trigger**
+
+The Deribit adapter is ready for integration, but `opentui-tape` should not
+import venue packages directly. The demos need a tiny bridge from
+source-adapter-shaped events into tape's existing `Tick` and
+`OrderBookSnapshot` shapes.
+
+**What landed**
+
+- Added `demos/source-adapter.ts`.
+- Trade events map into `Tick`, translating taker `buy` → `ask`, `sell` →
+  `bid`, and unknown → `trade` for the existing `TradeTape` colour semantics.
+- Book events map into `OrderBookSnapshot`, filtering non-finite levels and
+  sorting bids/asks into tape's expected price ordering.
+- Added bounded collection helpers for ticks and books.
+- Added tests for trade mapping, book ordering, and bounded collection.
+
+**Notes**
+
+- This bridge is intentionally structural. It does not import `tape-sources`
+  or Deribit code, preserving the a-la-carte package boundary.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-adapter.test.ts` → 3 pass,
+  0 fail, 6 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 161 — Deribit bounded option smoke
 
