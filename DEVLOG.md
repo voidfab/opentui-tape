@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit mapper fixtures: raw payloads → core events
-2. Exchange adapters: live trades/books/options contracts
+1. Deribit public adapter shell: catalog/trades/books/chain
+2. Adapter stream diagnostics: reconnect/rate-limit/gap events
 3. Demo source switch: synthetic/replay/deribit
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP152: Deribit fixture mappers normalize docs-shaped payloads
 - CP151: tape-sources core contracts and mock adapter scaffolded
 - CP149: IV raster viewport-fit auto-centering is switchable
 - CP148: IV contour colour and alpha are configurable
 - CP147: Replay picker supports paging and live search
-- CP146: Exchange adapter phase plan is documented
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,36 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 152 — Deribit fixture mappers
+
+**Trigger**
+
+With the source contracts in place, the next lowest-risk slice was mapping
+Deribit-shaped public payloads into the venue-neutral event model without
+opening sockets or owning network lifecycle yet.
+
+**What landed**
+
+- Added `@aestheta/tape-sources-deribit`.
+- Added fixture mappers for Deribit instruments, trades, order-book snapshots,
+  option ticker rows, and option-chain snapshots.
+- Normalized Deribit option IV percentages into decimal IV values so they line
+  up with `opentui-tape` option surface expectations.
+- Preserved Deribit-specific ids, sequence numbers, state, greeks, and raw
+  payloads in `meta`.
+- Added mapper tests using docs-shaped public payload fixtures.
+
+**References**
+
+- Checked current official Deribit API docs for public instruments, ticker /
+  option greeks, order book, and trades before shaping the fixtures.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 12 pass,
+  0 fail, 39 expect() calls.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 151 — Source adapter contract scaffold
 
