@@ -424,6 +424,7 @@ async function toggleRecording(): Promise<void> {
         tsIndexPath: "recording.jsonl.tsidx",
         previewPath: "preview.png",
         symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
+        ...recordingSourceMetadata(),
         ...reviewMeta,
         tags: recordingTags(reviewMeta.tags),
       })
@@ -479,6 +480,7 @@ async function toggleRecording(): Promise<void> {
           tickCount: count,
           bookCount: bookRecorderCount,
           symbol: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
+          ...recordingSourceMetadata(),
           ...reviewMeta,
           tags: recordingTags(reviewMeta.tags),
         })
@@ -495,6 +497,14 @@ function recordingTags(extra: readonly string[] = []): readonly string[] {
   const sourceTag = `source:${sourceArgs.source}`
   const instrumentTag = `instrument:${sourceArgs.instrumentId}`
   return Array.from(new Set([sourceTag, instrumentTag, ...extra]))
+}
+
+function recordingSourceMetadata(): { source: string, instrumentId: string, currency?: string } {
+  return {
+    source: sourceArgs.source,
+    instrumentId: sourceArgs.source === "synthetic" ? "DEMO" : sourceArgs.instrumentId,
+    ...(sourceArgs.source === "deribit" ? { currency: sourceArgs.currency } : {}),
+  }
 }
 
 function writeRecordingPreview(path: string): { width: number, height: number } {

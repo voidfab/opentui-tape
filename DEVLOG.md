@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Record Deribit live stream session smoke
 2. Deribit source diagnostics panel polish in live desk mode
-3. Record smoke should persist source mode/instrument in manifest
+3. Desk source status screenshot/PTY smoke for Deribit startup
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP181: Recording manifests persist source/instrument metadata
 - CP180: Replay picker PTY covers paging + movement keys
 - CP179: Desk Deribit mode has compact source diagnostics panel
 - CP178: Replay picker PTY covers search + confirm into renderer
 - CP177: Source diagnostics exposes dashboard-ready summary rows
-- CP176: Replay CLI rejects sidecars before OpenTUI starts
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,33 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 181 — Recording source metadata
+
+**Trigger**
+
+Before leaning harder on Deribit recording smoke, packaged recording manifests
+should preserve the source mode and instrument directly. Tags already carried
+some of this information, but review/replay tooling should not have to parse
+tags to know which venue/instrument created a session.
+
+**What landed**
+
+- `RecordingManifest` and `RecordingSessionInfo` now support `source`,
+  `instrumentId`, and `currency`.
+- `desk.ts` writes source metadata when recording starts and when it finalizes
+  counts/preview metadata.
+- `packageFlatRecordingSession(...)` preserves source metadata from existing
+  manifests.
+- Replay list rows show source/instrument when present, e.g.
+  `deribit:BTC-PERPETUAL`.
+- Replay list search now indexes source, instrument, and currency metadata.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/replay-files.test.ts tests/replay-list.test.ts`
+  → 31 pass, 0 fail, 88 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 180 — Replay picker PTY navigation
 

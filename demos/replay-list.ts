@@ -108,11 +108,12 @@ export function formatRecordingPickerWindow(
 
 export function formatRecordingSessionLine(index: number, session: RecordingSessionInfo): string {
   const symbol = session.symbol === undefined ? "" : ` ${session.symbol}`
+  const source = formatSessionSource(session.source, session.instrumentId)
   const duration = formatSessionDuration(session.createdAt, session.endedAt)
   const counts = formatSessionCounts(session.tickCount, session.bookCount)
   const preview = formatSessionPreview(session.previewPath, session.previewWidth, session.previewHeight)
   const tags = formatSessionTags(session.tags)
-  return `${index}. ${session.sessionDir}${symbol} ${session.createdAt}${duration}${counts}${tags}${preview}`
+  return `${index}. ${session.sessionDir}${symbol}${source} ${session.createdAt}${duration}${counts}${tags}${preview}`
 }
 
 export type RecordingThumbnailMode = "metadata" | "ansi"
@@ -208,9 +209,18 @@ function searchableSessionText(session: RecordingSessionInfo): string {
   return [
     session.sessionDir,
     session.symbol,
+    session.source,
+    session.instrumentId,
+    session.currency,
     session.notes,
     ...(session.tags ?? []),
   ].filter((value): value is string => value !== undefined).join(" ").toLowerCase()
+}
+
+function formatSessionSource(source: string | undefined, instrumentId: string | undefined): string {
+  if (source === undefined) return ""
+  if (instrumentId === undefined) return ` ${source}`
+  return ` ${source}:${instrumentId}`
 }
 
 function normalizeTags(tags: readonly string[]): string[] {

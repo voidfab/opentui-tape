@@ -164,6 +164,9 @@ describe("replay file targeting", () => {
       tickCount: 700,
       bookCount: 7,
       symbol: "NEW",
+      source: "deribit",
+      instrumentId: "BTC-PERPETUAL",
+      currency: "BTC",
     })
     writePngHeader(newPaths.previewPath, 640, 480)
     utimesSync(oldPaths.manifestPath, new Date("2026-05-07T00:00:00.000Z"), new Date("2026-05-07T00:00:00.000Z"))
@@ -179,6 +182,9 @@ describe("replay file targeting", () => {
       tickCount: session.tickCount,
       bookCount: session.bookCount,
       endedAt: session.endedAt,
+      source: session.source,
+      instrumentId: session.instrumentId,
+      currency: session.currency,
     }))).toEqual([
       {
         sessionDir: newSession,
@@ -190,6 +196,9 @@ describe("replay file targeting", () => {
         tickCount: 700,
         bookCount: 7,
         endedAt: "2026-05-07T00:01:07.000Z",
+        source: "deribit",
+        instrumentId: "BTC-PERPETUAL",
+        currency: "BTC",
       },
       {
         sessionDir: oldSession,
@@ -201,6 +210,9 @@ describe("replay file targeting", () => {
         tickCount: undefined,
         bookCount: undefined,
         endedAt: undefined,
+        source: undefined,
+        instrumentId: undefined,
+        currency: undefined,
       },
     ])
   })
@@ -224,6 +236,8 @@ describe("replay file targeting", () => {
       tickCount: 1,
       bookCount: 1,
       symbol: "DEMO",
+      source: "synthetic",
+      instrumentId: "DEMO",
     })
 
     const packed = packageFlatRecordingSession(manifestPath)
@@ -242,6 +256,8 @@ describe("replay file targeting", () => {
       tickCount: 1,
       bookCount: 1,
       symbol: "DEMO",
+      source: "synthetic",
+      instrumentId: "DEMO",
     })
   })
 

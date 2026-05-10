@@ -48,6 +48,25 @@ describe("replay list formatting", () => {
     )
   })
 
+  test("formats and searches source metadata when present", () => {
+    const row = formatRecordingSessionLine(1, session({
+      symbol: "BTC",
+      source: "deribit",
+      instrumentId: "BTC-PERPETUAL",
+      currency: "BTC",
+    }))
+    expect(row).toContain("BTC deribit:BTC-PERPETUAL")
+
+    const sessions = [
+      session({ sessionDir: "screenshots/a", symbol: "DEMO", source: "synthetic", instrumentId: "DEMO" }),
+      session({ sessionDir: "screenshots/b", symbol: "BTC", source: "deribit", instrumentId: "BTC-PERPETUAL" }),
+    ]
+    expect(filterRecordingSessions(sessions, { query: "deribit" }).map(item => item.sessionDir))
+      .toEqual(["screenshots/b"])
+    expect(filterRecordingSessions(sessions, { query: "BTC-PERPETUAL" }).map(item => item.sessionDir))
+      .toEqual(["screenshots/b"])
+  })
+
   test("renders a compact ANSI thumbnail when preview PNG exists", () => {
     const previewPath = join(tmpRoot, "preview.png")
     writePreviewPng(previewPath)

@@ -19,6 +19,9 @@ export interface RecordingManifest {
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
+  readonly source?: string
+  readonly instrumentId?: string
+  readonly currency?: string
   readonly notes?: string
   readonly tags?: readonly string[]
 }
@@ -51,6 +54,9 @@ export interface RecordingSessionInfo extends ReplayTarget {
   readonly tickCount?: number
   readonly bookCount?: number
   readonly symbol?: string
+  readonly source?: string
+  readonly instrumentId?: string
+  readonly currency?: string
   readonly notes?: string
   readonly tags?: readonly string[]
 }
@@ -216,6 +222,9 @@ export function packageFlatRecordingSession(
     ...(oldManifest?.tickCount !== undefined ? { tickCount: oldManifest.tickCount } : {}),
     ...(oldManifest?.bookCount !== undefined ? { bookCount: oldManifest.bookCount } : {}),
     ...(oldManifest?.symbol !== undefined ? { symbol: oldManifest.symbol } : {}),
+    ...(oldManifest?.source !== undefined ? { source: oldManifest.source } : {}),
+    ...(oldManifest?.instrumentId !== undefined ? { instrumentId: oldManifest.instrumentId } : {}),
+    ...(oldManifest?.currency !== undefined ? { currency: oldManifest.currency } : {}),
     ...(notes !== undefined && notes.trim().length > 0 ? { notes: notes.trim() } : {}),
     ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
   })
@@ -393,6 +402,9 @@ function recordingSessionInfo(sessionDir: string): RecordingSessionInfo | null {
     ...(manifest.tickCount !== undefined ? { tickCount: manifest.tickCount } : {}),
     ...(manifest.bookCount !== undefined ? { bookCount: manifest.bookCount } : {}),
     ...(manifest.symbol !== undefined ? { symbol: manifest.symbol } : {}),
+    ...(manifest.source !== undefined ? { source: manifest.source } : {}),
+    ...(manifest.instrumentId !== undefined ? { instrumentId: manifest.instrumentId } : {}),
+    ...(manifest.currency !== undefined ? { currency: manifest.currency } : {}),
     ...(manifest.notes !== undefined ? { notes: manifest.notes } : {}),
     ...(manifest.tags !== undefined ? { tags: manifest.tags } : {}),
   }
@@ -463,6 +475,9 @@ function isRecordingManifest(value: unknown): value is RecordingManifest {
     (m.tickCount === undefined || isNonNegativeInteger(m.tickCount)) &&
     (m.bookCount === undefined || isNonNegativeInteger(m.bookCount)) &&
     (m.symbol === undefined || typeof m.symbol === "string") &&
+    (m.source === undefined || typeof m.source === "string") &&
+    (m.instrumentId === undefined || typeof m.instrumentId === "string") &&
+    (m.currency === undefined || typeof m.currency === "string") &&
     (m.notes === undefined || typeof m.notes === "string") &&
     (m.tags === undefined || (Array.isArray(m.tags) && m.tags.every(tag => typeof tag === "string")))
 }
