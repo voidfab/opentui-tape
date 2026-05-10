@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit combined dashboard smoke
-2. Desk source flag: synthetic first, deribit behind adapter
-3. Demo source switch uses bounded sample helper
+1. Desk source flag: synthetic first, deribit behind adapter
+2. Demo source switch uses bounded sample helper
+3. Source diagnostics summary for dashboard status surfaces
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP165: Deribit dashboard smoke samples trades/books/options
 - CP164: Source bridge sample helper aborts bounded live subscriptions
 - CP163: Demo source flags define synthetic/replay/deribit vocabulary
 - CP162: Demo source bridge maps adapter trades/books
 - CP161: Deribit option smoke is bounded and scriptable
-- CP160: Deribit WS streams support opt-in reconnect/backoff
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,24 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 166 — Deribit phase queue sync
+
+**Trigger**
+
+CP165 landed in the sibling `tape-sources` repo, so the `opentui-tape` phase
+queue needed to stop advertising the combined dashboard smoke as still next.
+
+**What landed**
+
+- Updated the `Next` queue to prioritize the actual remaining OpenTUI work:
+  `desk.ts` source flag integration, bounded sample usage, and source
+  diagnostic status surfacing.
+- Updated `Recent` to include CP165 as a cross-repo Deribit milestone.
+
+**Verification**
+
+- Docs-only; no tests run.
 
 ## 2026-05-09 · Checkpoint 164 — Bounded source bridge sampling
 
