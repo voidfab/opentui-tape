@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Demo source switch: synthetic/replay/deribit
-2. Transport hardening: reconnect/backoff + rate-limit diagnostics
-3. Deribit live smoke matrix: public/auth/trade/book/options
+2. Transport hardening: reconnect/backoff for WS streams
+3. Deribit live smoke matrix: trade/book/options
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP158: Deribit HTTP 429 emits rate-limit diagnostics
 - CP157: Deribit env helpers gate authenticated smoke tests
 - CP156: Deribit client-credentials auth helper is available
 - CP155: Deribit WS diagnostics report connect/disconnect/gaps
 - CP154: Deribit public JSON-RPC transport has HTTP + WS tests
-- CP153: Deribit adapter shell composes injected public client
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 158 — Deribit HTTP rate-limit diagnostics
+
+**Trigger**
+
+Before the demos consume live source data, HTTP failures need enough structure
+for app-level status surfaces. Deribit rate limits should be observable as
+diagnostics, not just opaque thrown errors.
+
+**What landed**
+
+- Added client-level diagnostics to `DeribitJsonRpcPublicClient`.
+- HTTP 429 responses now emit a normalized `rate-limit` diagnostic.
+- `Retry-After` headers are parsed into `retryAfterMs` when present.
+- Added fake-fetch coverage for 429 handling.
+
+**Notes**
+
+- WebSocket reconnect/backoff is still queued separately; this checkpoint only
+  hardens request/response JSON-RPC paths.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 26 pass,
+  0 fail, 68 expect() calls, 2 skipped smoke tests.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 157 — Deribit env-gated smoke helpers
 
