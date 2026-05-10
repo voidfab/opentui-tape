@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Demo source switch: synthetic/replay/deribit
 2. Transport hardening: reconnect/backoff + rate-limit diagnostics
-3. Deribit env-driven smoke: authenticated public/raw checks
+3. Deribit live smoke matrix: public/auth/trade/book/options
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP157: Deribit env helpers gate authenticated smoke tests
 - CP156: Deribit client-credentials auth helper is available
 - CP155: Deribit WS diagnostics report connect/disconnect/gaps
 - CP154: Deribit public JSON-RPC transport has HTTP + WS tests
 - CP153: Deribit adapter shell composes injected public client
-- CP152: Deribit fixture mappers normalize docs-shaped payloads
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,30 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-09 · Checkpoint 157 — Deribit env-gated smoke helpers
+
+**Trigger**
+
+The local `.env` has Deribit credentials, but normal unit tests should remain
+secret-free and deterministic. We need a clean path for opt-in authenticated
+smoke checks without leaking values into logs or commits.
+
+**What landed**
+
+- Added Deribit env parsing helpers for local `.env`-style text.
+- Added credential extraction that returns `null` when either required field is
+  missing.
+- Added a redaction helper for future diagnostics/debug output.
+- Extended smoke tests with an authenticated token check gated by
+  `TAPE_DERIBIT_AUTH_SMOKE=1`.
+- The default suite still skips live public and auth smoke tests.
+
+**Verification**
+
+- In `tape-sources`: `bun test packages/*/tests/*.test.ts` → 25 pass,
+  0 fail, 66 expect() calls, 2 skipped smoke tests.
+- In `tape-sources`: `bun run typecheck` → clean.
 
 ## 2026-05-09 · Checkpoint 156 — Deribit auth helper
 
