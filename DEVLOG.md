@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP195: IV raster snapshot script can render Deribit quote fixtures
 - CP194: Source diagnostics staleness checks oldest observed stream
 - CP193: Deribit fixture review loop documented for ivol/options
 - CP192: Options demo can load theta/Deribit bootstrap fixture JSON
 - CP191: IV demo can load theta/Deribit bootstrap fixture JSON
-- CP190: README demo GIF now cycles through chart modes
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,34 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 195 — Fixture-driven IV raster review snapshots
+
+**Trigger**
+
+The IV surface still needs visual refinement, and the useful review path should
+not depend on hand-capturing a live terminal. The existing raster snapshot
+script should be able to render the same Deribit/bootstrap fixture that `d:ivol`
+uses.
+
+**What landed**
+
+- `scripts/ivol-raster-snapshots.ts` now accepts `TAPE_IVOL_QUOTES=<path>`.
+- The script reuses the same quote-source loader as `d:ivol`, including theta
+  bootstrap and discovered-chain JSON support.
+- Snapshot subtitles and manifests now record the product label and quote
+  source (`synthetic` or the fixture path).
+- `docs/deribit-fixture-review.md` now includes a stable PNG generation command
+  using `TAPE_IVOL_QUOTES` and `TAPE_IVOL_CAMERAS=all`.
+
+**Verification**
+
+- In `opentui-tape`: `bun run typecheck` → clean.
+- In `opentui-tape`:
+  `TAPE_IVOL_QUOTES=/tmp/theta-deribit-bootstrap-default.json TAPE_IVOL_SNAPSHOT_DIR=/tmp/opentui-ivol-fixture-snap TAPE_IVOL_CAMERAS=balanced bun run snap:ivol`
+  → exit `0`; wrote 5 raster PNGs plus `manifest.ivol-raster.json`.
+- Manifest confirmed `quoteSource=/tmp/theta-deribit-bootstrap-default.json`,
+  `productLabel=deribit BTC`, and no projection clipping for balanced/native.
 
 ## 2026-05-11 · Checkpoint 194 — Source diagnostics detect per-stream stale age
 

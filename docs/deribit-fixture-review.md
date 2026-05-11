@@ -53,6 +53,24 @@ Useful controls:
 - `s`: save a screenshot.
 - `q`: quit.
 
+## Generate IV Review PNGs
+
+Use the same fixture with the raster snapshot script when you want stable PNGs
+for camera/cell-mode review:
+
+```bash
+TAPE_IVOL_QUOTES=/tmp/theta-deribit-bootstrap.json \
+TAPE_IVOL_SNAPSHOT_DIR=screenshots/ivol-deribit-review \
+TAPE_IVOL_CAMERAS=all \
+TAPE_IVOL_RASTER_MESH=false \
+TAPE_IVOL_RASTER_CONTOURS=false \
+bun run snap:ivol
+```
+
+The script writes one PNG per camera/cell mode plus
+`manifest.ivol-raster.json`. The manifest records whether the data came from a
+fixture path or the synthetic generator.
+
 ## Review Options Chain
 
 ```bash
@@ -81,4 +99,3 @@ Useful controls:
   labeled as a static visual/test fixture.
 - Keep network tests in `tape-sources`; keep render/replay tests in
   `opentui-tape`.
-
