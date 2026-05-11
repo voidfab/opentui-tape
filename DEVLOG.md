@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Desk source status screenshot/PTY smoke for Deribit startup
-2. Deribit demo-readiness checklist with exact live commands
-3. Replay sidecar UX: consider manifest/session hint in picker/list
+1. Replay sidecar UX: consider manifest/session hint in picker/list
+2. Deribit source diagnostics panel screenshot review in real terminal
+3. Start next adapter slice: instrument catalog/options discovery
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP187: Deribit demo readiness documented with live smoke evidence
 - CP186: Deribit recording package replays through PTY fixture
 - CP185: Deribit source panel shows stale/error status clearly
 - CP184: Deribit live record smoke produced replayable package
 - CP183: Desk has non-interactive record-smoke mode
-- CP182: Desk quit while recording now finalizes manifest
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 187 — Deribit demo readiness
+
+**Trigger**
+
+After CP185/CP186, the remaining question was whether the actual Deribit desk
+path is ready for human demo/review against live data, not just fixture data.
+
+**What landed**
+
+- Added [docs/deribit-demo.md](docs/deribit-demo.md) with:
+  - live desk command
+  - non-interactive record-smoke command
+  - replay command
+  - sidecar warning
+  - current limits and auth note
+- Ran a fresh live Deribit record smoke:
+  - `env -u FORCE_COLOR TAPE_SCREENSHOT_DIR=/tmp/opentui-deribit-demo-ready-... TAPE_ERROR_LOG=... NO_COLOR=1 bun run demos/desk.ts --source=deribit --instrument=BTC-PERPETUAL --source-timeout-ms=10000 --record-smoke-ms=5000`
+  - exit `0`
+  - empty stderr
+  - package files: tick JSONL, book JSONL, ts index, preview PNG, manifest
+  - manifest: `source=deribit`, `instrumentId=BTC-PERPETUAL`, `currency=BTC`,
+    `tickCount=6`, `bookCount=14`, `previewWidth=640`, `previewHeight=384`
+
+**Demo readiness**
+
+- Ready for local review with public Deribit market data.
+- Current path does not require credentials. The `.env` credentials in
+  `tape-sources` become relevant when private/authenticated flows land.
+
+**Verification**
+
+- Manual live smoke as above → exit `0`, empty stderr, finalized Deribit
+  package manifest with tick/book counts and preview metadata.
 
 ## 2026-05-10 · Checkpoint 186 — Deribit replay package fixture
 
