@@ -97,6 +97,7 @@ describe("options demo metric domains", () => {
       "--expiry=2026-03-20",
       "--strike=95",
     ])).toEqual({
+      quotesPath: null,
       metric: "openInterest",
       heatmapTheme: "side",
       sensitivity: 2,
@@ -105,6 +106,13 @@ describe("options demo metric domains", () => {
     })
     expect(parseOptionsDemoArgs(["--sensitivity=0.5"]).sensitivity).toBe(0.5)
     expect(() => parseOptionsDemoArgs(["--metric=volume"])).toThrow(/metric/)
+  })
+
+  test("parses options demo quote fixture paths", () => {
+    expect(parseOptionsDemoArgs(["fixtures/theta-bootstrap.json"]).quotesPath)
+      .toBe("fixtures/theta-bootstrap.json")
+    expect(parseOptionsDemoArgs(["--quotes=fixtures/theta-bootstrap.json"]).quotesPath)
+      .toBe("fixtures/theta-bootstrap.json")
   })
 
   test("heatmap sensitivity narrows or widens the displayed domain", () => {

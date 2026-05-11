@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Deribit source diagnostics panel screenshot review in real terminal
-2. Options demo can consume theta bootstrap fixture JSON
-3. Docs media: consider Deribit fixture based ivol screenshot/GIF
+2. Docs media: consider Deribit fixture based ivol/options screenshot
+3. Fixture workflow docs: tape-sources → ivol/options review loop
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP192: Options demo can load theta/Deribit bootstrap fixture JSON
 - CP191: IV demo can load theta/Deribit bootstrap fixture JSON
 - CP190: README demo GIF now cycles through chart modes
 - CP189: Replay list/pick empty roots now explain sidecar mistakes
 - CP188: README demo GIF recording pipeline added for synthetic desk
-- CP187: Deribit demo readiness documented with live smoke evidence
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 192 — Options demo reads theta bootstrap fixtures
+
+**Trigger**
+
+CP191 made the IV surface demo understand the theta/Deribit bootstrap artifact.
+The split calls/puts options demo should consume the same boundary artifact so
+fixture review can compare chain tables and IV surface geometry from one file.
+
+**What landed**
+
+- `demos/options.ts` now accepts `--quotes=<file>` or a positional quote file.
+- The demo reuses the IV quote-source loader, so theta bootstrap fixtures,
+  discovered-chain JSON, JSON arrays, and JSONL rows all share one parsing path.
+- Expiry and strike selectors are derived from the loaded quotes instead of the
+  synthetic grid.
+- The title includes fixture source metadata such as `deribit BTC`.
+- Synthetic mode remains the default and uses its own grid constants.
+- Screenshot manifests keep expiry as a stable string even when a fixture uses
+  numeric expiry keys.
+
+**Smoke**
+
+- Ran:
+  `timeout 2 bun run d:options --quotes=/tmp/theta-deribit-bootstrap-default.json --metric=iv --theme=surface`
+- Result:
+  - timed out as expected for a live TUI (`exit=124`)
+  - no application error; stderr only showed Bun's command echo
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/options-metrics.test.ts tests/ivol-demo.test.ts`
+  → 24 pass, 0 fail, 92 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-11 · Checkpoint 191 — IV demo reads theta bootstrap fixtures
 

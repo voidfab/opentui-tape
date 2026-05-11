@@ -12,6 +12,7 @@ export const OPTION_HEATMAP_THEMES = ["surface", "side"] as const
 export type OptionHeatmapTheme = typeof OPTION_HEATMAP_THEMES[number]
 
 export interface OptionsDemoArgs {
+  readonly quotesPath: string | null
   readonly metric: OptionMetric | null
   readonly heatmapTheme: OptionHeatmapTheme | null
   readonly sensitivity: number | null
@@ -52,13 +53,16 @@ export function optionMetricDomain(
 }
 
 export function parseOptionsDemoArgs(argv: ReadonlyArray<string>): OptionsDemoArgs {
+  let quotesPath: string | null = null
   let metric: OptionMetric | null = null
   let heatmapTheme: OptionHeatmapTheme | null = null
   let sensitivity: number | null = null
   let expiry: string | null = null
   let strike: number | null = null
   for (const arg of argv) {
-    if (arg.startsWith("--metric=")) {
+    if (arg.startsWith("--quotes=")) {
+      quotesPath = arg.slice("--quotes=".length)
+    } else if (arg.startsWith("--metric=")) {
       metric = parseOptionChoice(arg.slice("--metric=".length), ["iv", "openInterest", "bid", "ask", "theo"], "metric")
     } else if (arg.startsWith("--theme=")) {
       heatmapTheme = parseOptionChoice(arg.slice("--theme=".length), OPTION_HEATMAP_THEMES, "theme")
@@ -74,9 +78,11 @@ export function parseOptionsDemoArgs(argv: ReadonlyArray<string>): OptionsDemoAr
       const parsed = Number(raw)
       if (!Number.isFinite(parsed)) throw new Error(`invalid --strike=${raw}`)
       strike = parsed
+    } else if (!arg.startsWith("--") && quotesPath === null) {
+      quotesPath = arg
     }
   }
-  return { metric, heatmapTheme, sensitivity, expiry, strike }
+  return { quotesPath, metric, heatmapTheme, sensitivity, expiry, strike }
 }
 
 function parseOptionChoice<const T extends string>(value: string, choices: ReadonlyArray<T>, name: string): T {

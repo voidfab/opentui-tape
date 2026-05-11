@@ -16,12 +16,13 @@
 
 import { BoxRenderable, TextRenderable, createCliRenderer, RGBA } from "@opentui/core"
 import { mkdirSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { captureFrame, OptionChain, renderFrameToPng } from "../src/index.ts"
-import type { OptionMetric, OptionQuote } from "../src/index.ts"
+import type { OptionExpiry, OptionMetric, OptionQuote } from "../src/index.ts"
 import { formatOptionComparison, formatOptionDetail, selectedOptionQuote } from "./options-detail.ts"
 import { OptionColorLegendRenderable } from "./options-color-legend.ts"
 import { moveOptionSelectionIndex } from "./options-selection.ts"
+import { loadIvolQuoteSourceFile } from "./ivol-surface-demo.ts"
 import {
   OPTION_HEATMAP_SENSITIVITIES,
   OPTION_HEATMAP_THEMES,
@@ -39,10 +40,17 @@ import {
   parseOptionsDemoArgs,
 } from "./options-metrics.ts"
 
-const EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
-const STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
+const SYNTHETIC_EXPIRIES = ["2026-01-16", "2026-02-20", "2026-03-20", "2026-06-19"] as const
+const SYNTHETIC_STRIKES = [120, 115, 110, 105, 100, 95, 90, 85, 80] as const
 const METRICS: OptionMetric[] = ["iv", "openInterest", "bid", "ask", "theo"]
 const args = parseOptionsDemoArgs(process.argv.slice(2))
+const quoteSource = args.quotesPath === null
+  ? { quotes: syntheticOptionQuotes(), label: "synthetic DEMO" }
+  : loadIvolQuoteSourceFile(args.quotesPath)
+const quotes = quoteSource.quotes
+const EXPIRIES = deriveOptionExpiries(quotes)
+const STRIKES = deriveOptionStrikes(quotes)
+const productLabel = quoteSource.label ?? (args.quotesPath === null ? "synthetic DEMO" : basename(args.quotesPath))
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
 const root = renderer.root
@@ -139,11 +147,11 @@ const putTitle = new TextRenderable(root.ctx, {
 putColumn.add(putTitle)
 
 const commonChainOptions = {
-  quotes: syntheticOptionQuotes(),
+  quotes,
   min: 0,
   max: 1,
   strikeLabelWidth: 5,
-  selection: { expiry: EXPIRIES[1]!, strike: STRIKES[4]! },
+  selection: { expiry: EXPIRIES[Math.min(1, EXPIRIES.length - 1)]!, strike: STRIKES[Math.min(4, STRIKES.length - 1)]! },
   showSelection: true,
   theme: {
     bg: RGBA.fromValues(0, 0, 0, 1),
@@ -194,17 +202,21 @@ putColumn.add(putDetail)
 let metricIdx = 0
 let sensitivityIdx = 1
 let heatmapThemeIdx = 0
-let expiryIdx = 1
-let strikeIdx = 4
-const quotes = commonChainOptions.quotes
+let expiryIdx = Math.min(1, EXPIRIES.length - 1)
+let strikeIdx = Math.min(4, STRIKES.length - 1)
 let lastScreenshot: string | null = null
 if (args.metric !== null) metricIdx = METRICS.indexOf(args.metric)
 if (args.heatmapTheme !== null) heatmapThemeIdx = OPTION_HEATMAP_THEMES.indexOf(args.heatmapTheme)
 if (args.sensitivity !== null) sensitivityIdx = nearestIndex(OPTION_HEATMAP_SENSITIVITIES, args.sensitivity)
-if (args.expiry !== null && (EXPIRIES as readonly string[]).includes(args.expiry))
-  expiryIdx = (EXPIRIES as readonly string[]).indexOf(args.expiry)
-if (args.strike !== null && (STRIKES as readonly number[]).includes(args.strike))
-  strikeIdx = (STRIKES as readonly number[]).indexOf(args.strike)
+if (args.expiry !== null) {
+  const parsed = parseOptionExpiryArg(args.expiry)
+  const found = EXPIRIES.findIndex(expiry => optionExpiryKey(expiry) === optionExpiryKey(parsed))
+  if (found !== -1) expiryIdx = found
+}
+if (args.strike !== null) {
+  const found = STRIKES.indexOf(args.strike)
+  if (found !== -1) strikeIdx = found
+}
 
 function refresh(): void {
   const metric = METRICS[metricIdx]!
@@ -230,17 +242,17 @@ function refresh(): void {
   legend.content = `${formatOptionMetricLegend(metric, domain)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)}`
   colorLegend.setLegend(metric, domain, heatmapTheme)
   title.content =
-    `options · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
+    `options · ${productLabel} · split calls / puts · ${optionMetricTitle(metric)} · ${formatOptionHeatmapTheme(heatmapTheme)} · ${formatOptionHeatmapSensitivity(sensitivity)} · ${EXPIRIES[expiryIdx]} ${STRIKES[strikeIdx]}`
   help.content = `q quit · m metric · v theme · [] sensitivity · h/l expiry ${expiryIdx + 1}/${EXPIRIES.length} · k/j strike ${strikeIdx + 1}/${STRIKES.length} · s shot${lastScreenshot === null ? "" : ` ${lastScreenshot}`}`
 }
 
 function syntheticOptionQuotes(): OptionQuote[] {
   const out: OptionQuote[] = []
-  for (let expiryIdx = 0; expiryIdx < EXPIRIES.length; expiryIdx++) {
-    for (let strikeIdx = 0; strikeIdx < STRIKES.length; strikeIdx++) {
-      const strike = STRIKES[strikeIdx]!
+  for (let expiryIdx = 0; expiryIdx < SYNTHETIC_EXPIRIES.length; expiryIdx++) {
+    for (let strikeIdx = 0; strikeIdx < SYNTHETIC_STRIKES.length; strikeIdx++) {
+      const strike = SYNTHETIC_STRIKES[strikeIdx]!
       const moneyness = Math.abs(strike - 100) / 20
-      const term = expiryIdx / Math.max(1, EXPIRIES.length - 1)
+      const term = expiryIdx / Math.max(1, SYNTHETIC_EXPIRIES.length - 1)
       const smile = 0.20 + moneyness * 0.18 + term * 0.16
       for (const type of ["call", "put"] as const) {
         const callSkew = type === "call" ? Math.max(0, strike - 100) / 100 : Math.max(0, 100 - strike) / 100
@@ -250,7 +262,7 @@ function syntheticOptionQuotes(): OptionQuote[] {
         const theo = 1.20 + intrinsic * 0.35 + smile * 8 + term * 0.90
         const spread = 0.08 + moneyness * 0.06 + term * 0.04
         out.push({
-          expiry: EXPIRIES[expiryIdx]!,
+          expiry: SYNTHETIC_EXPIRIES[expiryIdx]!,
           strike,
           type,
           iv,
@@ -334,10 +346,41 @@ function saveScreenshot(): void {
     metric,
     heatmapTheme,
     sensitivity,
-    expiry: EXPIRIES[expiryIdx]!,
+    expiry: String(EXPIRIES[expiryIdx]!),
     strike: STRIKES[strikeIdx]!,
   }), null, 2)}\n`)
   lastScreenshot = filename
+}
+
+function deriveOptionExpiries(quotes: ReadonlyArray<OptionQuote>): OptionExpiry[] {
+  const out: OptionExpiry[] = []
+  const seen = new Set<string>()
+  for (const quote of quotes) {
+    const key = optionExpiryKey(quote.expiry)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(quote.expiry)
+  }
+  return out.sort(compareOptionExpiries)
+}
+
+function deriveOptionStrikes(quotes: ReadonlyArray<OptionQuote>): number[] {
+  return Array.from(new Set(quotes.map(quote => quote.strike).filter(Number.isFinite)))
+    .sort((a, b) => b - a)
+}
+
+function parseOptionExpiryArg(value: string): OptionExpiry {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : value
+}
+
+function optionExpiryKey(expiry: OptionExpiry): string {
+  return `${typeof expiry}:${expiry}`
+}
+
+function compareOptionExpiries(a: OptionExpiry, b: OptionExpiry): number {
+  if (typeof a === "number" && typeof b === "number") return a - b
+  return String(a).localeCompare(String(b))
 }
 
 function nearestIndex(values: readonly number[], target: number): number {
