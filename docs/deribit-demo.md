@@ -80,6 +80,13 @@ Use the session directory or `recording.tape.json`. Do not pass
 `recording.book.jsonl` or `recording.jsonl.tsidx`; those are sidecars and the
 CLI exits early with a targeted hint.
 
+## Options / IV Fixture Review
+
+For bounded Deribit option-chain review, generate a bootstrap fixture in
+`tape-sources`, then open the same JSON file in `d:ivol` or `d:options`.
+
+See [Deribit Fixture Review Loop](deribit-fixture-review.md).
+
 ## Known Limits
 
 - Public trades can be quiet over very short windows. A 5s smoke is enough to

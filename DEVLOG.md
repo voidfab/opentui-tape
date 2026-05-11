@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Deribit source diagnostics panel screenshot review in real terminal
 2. Docs media: consider Deribit fixture based ivol/options screenshot
-3. Fixture workflow docs: tape-sources → ivol/options review loop
+3. Saved sample fixture policy if fixture data becomes worth committing
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP193: Deribit fixture review loop documented for ivol/options
 - CP192: Options demo can load theta/Deribit bootstrap fixture JSON
 - CP191: IV demo can load theta/Deribit bootstrap fixture JSON
 - CP190: README demo GIF now cycles through chart modes
 - CP189: Replay list/pick empty roots now explain sidecar mistakes
-- CP188: README demo GIF recording pipeline added for synthetic desk
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,33 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 193 — Deribit fixture review docs
+
+**Trigger**
+
+Now that both `d:ivol` and `d:options` can read theta bootstrap fixtures, the
+cross-repo review loop needs to be easy to find without making
+`opentui-tape` depend on `tape-sources`.
+
+**What landed**
+
+- Added `docs/deribit-fixture-review.md`.
+- Documented the fixture boundary:
+  `tape-sources` creates `/tmp/theta-deribit-bootstrap.json`; `opentui-tape`
+  consumes it through `--quotes=...`.
+- Added runnable commands for:
+  - generating a bounded Deribit BTC option-chain fixture
+  - reviewing the IV surface
+  - reviewing the split calls/puts options chain
+- Added a current policy note: do not commit live Deribit fixtures by default;
+  use `/tmp` unless a tiny sanitized static fixture becomes useful.
+- Linked the fixture workflow from `docs/deribit-demo.md`.
+
+**Verification**
+
+- Docs-only checkpoint; no code tests required.
+- Reviewed commands against the currently verified CP191/CP192 smoke paths.
 
 ## 2026-05-11 · Checkpoint 192 — Options demo reads theta bootstrap fixtures
 
