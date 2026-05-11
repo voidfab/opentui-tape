@@ -21,6 +21,14 @@ describe("README recording pipeline", () => {
     expect(tape).toContain('Type "q"')
   })
 
+  test("demo tape cycles through the chart modes before quitting", () => {
+    const tape = readFileSync(join(ROOT, "recording/demo.tape"), "utf8")
+    const modeKeyPresses = tape.match(/Type "m"/g) ?? []
+
+    expect(modeKeyPresses.length).toBeGreaterThanOrEqual(6)
+    expect(tape.indexOf('Type "m"')).toBeLessThan(tape.indexOf('Type "d"'))
+  })
+
   test("record-all helper can target a single tape by stem", () => {
     const script = readFileSync(join(ROOT, "recording/record-all.sh"), "utf8")
 

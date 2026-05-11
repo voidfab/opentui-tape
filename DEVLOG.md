@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP190: README demo GIF now cycles through chart modes
 - CP189: Replay list/pick empty roots now explain sidecar mistakes
 - CP188: README demo GIF recording pipeline added for synthetic desk
 - CP187: Deribit demo readiness documented with live smoke evidence
 - CP186: Deribit recording package replays through PTY fixture
-- CP185: Deribit source panel shows stale/error status clearly
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 190 — README GIF chart-mode showcase
+
+**Trigger**
+
+The first generated README GIF looked good but only briefly showed one mode
+change. The demo should make it obvious that tape supports multiple chart
+representations.
+
+**What landed**
+
+- Extended `recording/demo.tape` to cycle through the chart-mode key (`m`) six
+  times before changing depth/group/theme.
+- Added a recording-pipeline test that keeps the mode-cycle behavior from
+  accidentally shrinking back to one keypress.
+- Regenerated `docs/media/demo.gif` at `1000x620`; new artifact is ~5.5 MB.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/recording-pipeline.test.ts`
+  → 5 pass, 0 fail, 13 expect() calls.
+- In `opentui-tape`: `bash recording/record-all.sh demo`
+  → regenerated `docs/media/demo.gif`.
+- In `opentui-tape`: `file docs/media/demo.gif`
+  → `GIF image data, version 89a, 1000 x 620`.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-11 · Checkpoint 188 — README demo GIF recorder
 
