@@ -32,6 +32,22 @@ describe("demo source diagnostics", () => {
     expect(formatSourceDiagnostics(diagnostics, { now: 1_500 })).toBe("live t=1 b=1")
   })
 
+  test("flags stale when either observed stream ages out", () => {
+    let diagnostics = sourceDiagnosticsWithPhase(initialSourceDiagnostics(), "connecting")
+    diagnostics = sourceDiagnosticsWithEvent(diagnostics, "trades", 10_000)
+    diagnostics = sourceDiagnosticsWithEvent(diagnostics, "books", 1_000)
+
+    expect(formatSourceDiagnostics(diagnostics, { now: 10_500 })).toBe("live t=1 b=1 stale=10s")
+    expect(summarizeSourceDiagnostics(diagnostics, { now: 10_500 })).toMatchObject({
+      health: "stale",
+      rows: [
+        { label: "ticks", value: "1", health: "stale" },
+        { label: "books", value: "1", health: "stale" },
+        { label: "age", value: "10s", health: "stale" },
+      ],
+    })
+  })
+
   test("tracks stream errors without losing counts", () => {
     let diagnostics = initialSourceDiagnostics("live")
     diagnostics = sourceDiagnosticsWithEvent(diagnostics, "trades", 1_000)
@@ -53,7 +69,7 @@ describe("demo source diagnostics", () => {
       rows: [
         { label: "ticks", value: "1", health: "ok" },
         { label: "books", value: "1", health: "ok" },
-        { label: "age", value: "400ms", health: "ok" },
+        { label: "age", value: "500ms", health: "ok" },
       ],
     })
   })

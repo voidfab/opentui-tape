@@ -115,7 +115,7 @@ export function formatSourceDiagnostics(
   parts.push(`t=${diagnostics.ticks}`)
   parts.push(`b=${diagnostics.books}`)
 
-  const age = newestAgeMs(diagnostics, options.now)
+  const age = oldestObservedAgeMs(diagnostics, options.now)
   if (age !== null && age >= (options.staleAfterMs ?? 5_000)) {
     parts.push(`stale=${formatAge(age)}`)
   }
@@ -133,7 +133,7 @@ export function summarizeSourceDiagnostics(
   diagnostics: DemoSourceDiagnostics,
   options: { readonly now?: number, readonly staleAfterMs?: number } = {},
 ): DemoSourceSummary {
-  const age = newestAgeMs(diagnostics, options.now)
+  const age = oldestObservedAgeMs(diagnostics, options.now)
   const stale = age !== null && age >= (options.staleAfterMs ?? 5_000)
   const errors = diagnostics.tradeErrors + diagnostics.bookErrors
   const health = sourceHealth(diagnostics.phase, errors, stale)
@@ -158,11 +158,12 @@ export function summarizeSourceDiagnostics(
   }
 }
 
-function newestAgeMs(diagnostics: DemoSourceDiagnostics, now: number | undefined): number | null {
+function oldestObservedAgeMs(diagnostics: DemoSourceDiagnostics, now: number | undefined): number | null {
   if (now === undefined) return null
-  const newest = Math.max(diagnostics.lastTradeTs ?? -Infinity, diagnostics.lastBookTs ?? -Infinity)
-  if (!Number.isFinite(newest)) return null
-  return Math.max(0, now - newest)
+  const ages = [diagnostics.lastTradeTs, diagnostics.lastBookTs]
+    .filter((ts): ts is number => ts !== null)
+    .map(ts => Math.max(0, now - ts))
+  return ages.length === 0 ? null : Math.max(...ages)
 }
 
 function formatAge(ms: number): string {

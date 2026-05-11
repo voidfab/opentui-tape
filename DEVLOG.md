@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP194: Source diagnostics staleness checks oldest observed stream
 - CP193: Deribit fixture review loop documented for ivol/options
 - CP192: Options demo can load theta/Deribit bootstrap fixture JSON
 - CP191: IV demo can load theta/Deribit bootstrap fixture JSON
 - CP190: README demo GIF now cycles through chart modes
-- CP189: Replay list/pick empty roots now explain sidecar mistakes
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,27 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 194 — Source diagnostics detect per-stream stale age
+
+**Trigger**
+
+The Deribit footer was checking source age from the newest event across trades
+and books. That can hide a stalled book stream whenever trades continue to flow,
+which is the wrong failure mode for live source review.
+
+**What landed**
+
+- Source diagnostics now compute displayed age/staleness from the oldest
+  observed stream timestamp.
+- A fresh trade no longer masks a stale book stream, and vice versa.
+- Added a regression test covering divergent trade/book timestamps.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-diagnostics.test.ts tests/source-diagnostics-panel.test.ts`
+  → 11 pass, 0 fail, 16 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-11 · Checkpoint 193 — Deribit fixture review docs
 
