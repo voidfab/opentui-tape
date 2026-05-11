@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Add recorded Deribit replay review fixture flow
-2. Desk source status screenshot/PTY smoke for Deribit startup
-3. Deribit demo-readiness checklist with exact live commands
+1. Desk source status screenshot/PTY smoke for Deribit startup
+2. Deribit demo-readiness checklist with exact live commands
+3. Replay sidecar UX: consider manifest/session hint in picker/list
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP186: Deribit recording package replays through PTY fixture
 - CP185: Deribit source panel shows stale/error status clearly
 - CP184: Deribit live record smoke produced replayable package
 - CP183: Desk has non-interactive record-smoke mode
 - CP182: Desk quit while recording now finalizes manifest
-- CP181: Recording manifests persist source/instrument metadata
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,40 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 186 — Deribit replay package fixture
+
+**Trigger**
+
+We need confidence that a live Deribit recording package is reviewable, and
+that accidentally passing sidecar files (`recording.book.jsonl` or
+`recording.jsonl.tsidx`) fails before terminal rendering starts.
+
+**What landed**
+
+- Added a PTY replay test that creates a Deribit-shaped recording session with:
+  - `recording.jsonl` ticks for `BTC-PERPETUAL`
+  - `recording.book.jsonl` order-book snapshots
+  - `recording.jsonl.tsidx`
+  - `recording.tape.json` carrying `source=deribit`, instrument, currency,
+    counts, and review tags
+- The test launches `demos/replay.ts <session-dir> --fast` through the TUI test
+  harness and verifies the replay title, manifest tag, instrument text, and
+  `books=stream:` badge.
+- Added CLI assertions that book and timestamp-index sidecars exit with code
+  `2`, empty stdout, and targeted stderr hints before renderer startup.
+
+**Notes**
+
+- The sidecar guard was already covered at the pure resolver layer. This adds
+  the integration proof that the CLI path does not enter alternate-screen /
+  renderer behavior for the same mistake.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/tui/replay-deribit-session-pty.test.ts`
+  → 2 pass, 0 fail, 11 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 185 — Source diagnostics panel polish
 
