@@ -8,6 +8,7 @@ import {
   formatIvolScreenshotName,
   formatIvolTitle,
   forwardByExpiry,
+  parseIvolQuoteSourceText,
   ivolScreenshotManifestPath,
   loadIvolQuotesFile,
   parseIvolDemoArgs,
@@ -121,6 +122,7 @@ describe("ivol demo helpers", () => {
     ])).toEqual({
       quotesPath: "demos/fixtures/ivol-demo-spx.jsonl",
       spot: 5200,
+      spotProvided: true,
       mode: "raster",
       camera: "front",
       rasterCellMode: "sextant",
@@ -179,6 +181,62 @@ describe("ivol demo helpers", () => {
     expect(quotes.map(quote => quote.expiry)).toEqual([30, 60])
     expect(() => parseIvolQuotesText(JSON.stringify([{ expiry: "2026", strike: 100, type: "straddle", iv: 0.2 }])))
       .toThrow(/type/)
+  })
+
+  test("can parse theta bootstrap fixture quotes and spot metadata", () => {
+    const source = parseIvolQuoteSourceText(JSON.stringify({
+      schema: "aestheta.theta.bootstrap.v0",
+      source: {
+        venueId: "deribit",
+        currency: "BTC",
+        referenceSpot: 80_700,
+      },
+      optionChain: {
+        spot: 80_710,
+        quotes: [{
+          instrumentId: "BTC-29MAY26-80500-C",
+          expiryTs: 1_780_128_000_000,
+          strike: 80_500,
+          optionType: "call",
+          iv: 0.31,
+          mark: 0.011,
+          openInterest: 42,
+        }],
+      },
+    }))
+
+    expect(source.spot).toBe(80_700)
+    expect(source.label).toBe("deribit BTC")
+    expect(source.quotes).toEqual([{
+      expiry: 1_780_128_000_000,
+      strike: 80_500,
+      type: "call",
+      iv: 0.31,
+      openInterest: 42,
+      theo: 0.011,
+    }])
+  })
+
+  test("can parse discovered chain JSON as an IV quote source", () => {
+    const source = parseIvolQuoteSourceText(JSON.stringify({
+      chain: {
+        spot: 80_710,
+        quotes: [{
+          expiryTs: 1_780_128_000_000,
+          strike: 80_000,
+          optionType: "put",
+          iv: 0.29,
+        }],
+      },
+    }))
+
+    expect(source.spot).toBe(80_710)
+    expect(source.quotes[0]).toMatchObject({
+      expiry: 1_780_128_000_000,
+      strike: 80_000,
+      type: "put",
+      iv: 0.29,
+    })
   })
 
   test("checked-in SPX fixture loads into a surface", () => {

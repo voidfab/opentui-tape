@@ -14,18 +14,18 @@ hurdles, future ideas, things to keep in mind.
 ## Next (≤5)
 
 1. Deribit source diagnostics panel screenshot review in real terminal
-2. Start next adapter slice: instrument catalog/options discovery
-3. Docs media: consider per-component GIFs for ivol/options demos
+2. Options demo can consume theta bootstrap fixture JSON
+3. Docs media: consider Deribit fixture based ivol screenshot/GIF
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP191: IV demo can load theta/Deribit bootstrap fixture JSON
 - CP190: README demo GIF now cycles through chart modes
 - CP189: Replay list/pick empty roots now explain sidecar mistakes
 - CP188: README demo GIF recording pipeline added for synthetic desk
 - CP187: Deribit demo readiness documented with live smoke evidence
-- CP186: Deribit recording package replays through PTY fixture
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,45 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 191 — IV demo reads theta bootstrap fixtures
+
+**Trigger**
+
+`tape-sources` can now produce a theta bootstrap fixture with bounded Deribit
+option quotes. `opentui-tape` should be able to render that artifact without
+importing `tape-sources` or making the render library venue-aware.
+
+**What landed**
+
+- Added `IvolQuoteSource` helpers in `demos/ivol-surface-demo.ts`.
+- `--quotes=<file>` now accepts:
+  - existing JSONL quote rows
+  - existing JSON quote arrays
+  - discovered chain JSON with `chain.quotes`
+  - theta bootstrap fixture JSON with `optionChain.quotes`
+- Deribit/theta fields are mapped into the existing demo quote shape:
+  `expiryTs → expiry`, `optionType → type`, and `mark → theo`.
+- The IV demo now uses fixture spot metadata (`source.referenceSpot`,
+  `optionChain.spot`, or `chain.spot`) unless `--spot` is explicitly provided.
+- Product labeling now shows fixture source metadata such as `deribit BTC`.
+- Added tests for theta bootstrap and discovered-chain quote parsing while
+  preserving JSONL compatibility.
+
+**Smoke**
+
+- Ran:
+  `timeout 2 bun run d:ivol --quotes=/tmp/theta-deribit-bootstrap-default.json --mode=raster --y-axis=strike --raster-cell=native --theme=vol`
+- Result:
+  - timed out as expected for a live TUI (`exit=124`)
+  - no application error; stderr only contained the existing FORCE_COLOR /
+    NO_COLOR environment warning
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/ivol-demo.test.ts tests/ivol-surface.test.ts`
+  → 28 pass, 0 fail, 197 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-11 · Checkpoint 190 — README GIF chart-mode showcase
 

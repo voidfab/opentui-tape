@@ -45,17 +45,20 @@ import {
   formatIvolTitle,
   ivolScreenshotManifestPath,
   forwardByExpiry,
-  loadIvolQuotesFile,
+  loadIvolQuoteSourceFile,
   parseIvolDemoArgs,
   sensitivityDomain,
   syntheticIvolQuotes,
 } from "./ivol-surface-demo.ts"
 
 const args = parseIvolDemoArgs(process.argv.slice(2))
-const SPOT = args.spot
-const quotes = args.quotesPath === null ? syntheticIvolQuotes(SPOT) : loadIvolQuotesFile(args.quotesPath)
+const quoteSource = args.quotesPath === null
+  ? { quotes: syntheticIvolQuotes(args.spot), spot: args.spot, label: "synthetic DEMO" }
+  : loadIvolQuoteSourceFile(args.quotesPath)
+const SPOT = args.spotProvided ? args.spot : quoteSource.spot ?? args.spot
+const quotes = args.quotesPath === null ? syntheticIvolQuotes(SPOT) : quoteSource.quotes
 const forwards = forwardByExpiry(SPOT)
-const productLabel = args.quotesPath === null ? "synthetic DEMO" : basename(args.quotesPath)
+const productLabel = quoteSource.label ?? (args.quotesPath === null ? "synthetic DEMO" : basename(args.quotesPath))
 const THEMES = [
   { name: "vol", palette: ivSurfaceGradient(160) },
   { name: "vol-inv", palette: [...ivSurfaceGradient(160)].reverse() },

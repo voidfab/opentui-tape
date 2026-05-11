@@ -29,6 +29,7 @@ export type IvolThemeName = typeof IVOL_THEME_NAMES[number]
 export interface IvolDemoArgs {
   readonly quotesPath: string | null
   readonly spot: number
+  readonly spotProvided: boolean
   readonly mode: IvolSurfaceMode | null
   readonly camera: IvolRasterCamera | null
   readonly rasterCellMode: IvolRasterCellMode | null
@@ -68,9 +69,16 @@ export interface IvolScreenshotManifest {
   readonly rasterViewportFit: boolean
 }
 
+export interface IvolQuoteSource {
+  readonly quotes: OptionQuote[]
+  readonly spot: number | null
+  readonly label: string | null
+}
+
 export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
   let quotesPath: string | null = null
   let spot = 100
+  let spotProvided = false
   let mode: IvolSurfaceMode | null = null
   let camera: IvolRasterCamera | null = null
   let rasterCellMode: IvolRasterCellMode | null = null
@@ -93,6 +101,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       const parsed = Number(raw)
       if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`invalid --spot=${raw}`)
       spot = parsed
+      spotProvided = true
     } else if (arg.startsWith("--mode=")) {
       mode = parseChoice(arg.slice("--mode=".length), ["raster", "heatmap", "isometric"], "mode")
     } else if (arg.startsWith("--camera=")) {
@@ -145,7 +154,7 @@ export function parseIvolDemoArgs(argv: ReadonlyArray<string>): IvolDemoArgs {
       quotesPath = arg
     }
   }
-  return { quotesPath, spot, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh, rasterContours, rasterContourLevels, rasterContourAlpha, rasterViewportFit }
+  return { quotesPath, spot, spotProvided, mode, camera, rasterCellMode, yAxis, side, theme, sensitivity, colorLegend, rasterLabels, rasterMesh, rasterContours, rasterContourLevels, rasterContourAlpha, rasterViewportFit }
 }
 
 export function sensitivityDomain(sensitivity: number, domain = IVOL_BASE_DOMAIN): { min: number, max: number } {
@@ -255,31 +264,38 @@ export function buildIvolScreenshotManifest(args: Omit<IvolScreenshotManifest, "
 }
 
 export function loadIvolQuotesFile(path: string): OptionQuote[] {
-  return parseIvolQuotesText(readFileSync(path, "utf8"), path)
+  return loadIvolQuoteSourceFile(path).quotes
+}
+
+export function loadIvolQuoteSourceFile(path: string): IvolQuoteSource {
+  return parseIvolQuoteSourceText(readFileSync(path, "utf8"), path)
 }
 
 export function parseIvolQuotesText(text: string, source = "ivol quotes"): OptionQuote[] {
+  return parseIvolQuoteSourceText(text, source).quotes
+}
+
+export function parseIvolQuoteSourceText(text: string, source = "ivol quotes"): IvolQuoteSource {
   const trimmed = text.trim()
   if (trimmed.length === 0) throw new Error(`${source}: no option quotes found`)
-  const raw = trimmed.startsWith("[")
-    ? JSON.parse(trimmed) as unknown
-    : trimmed.split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(line => line.length > 0 && !line.startsWith("#"))
-      .map(line => JSON.parse(line) as unknown)
-  const rows = Array.isArray(raw) ? raw : [raw]
+  const raw = parseJsonOrJsonl(trimmed)
+  const rows = quoteRowsFromUnknown(raw, source)
   const quotes = rows.map((row, i) => optionQuoteFromUnknown(row, `${source}:${i + 1}`))
   if (quotes.length === 0) throw new Error(`${source}: no option quotes found`)
-  return quotes
+  return {
+    quotes,
+    spot: sourceSpotFromUnknown(raw),
+    label: sourceLabelFromUnknown(raw),
+  }
 }
 
 function optionQuoteFromUnknown(value: unknown, context: string): OptionQuote {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new Error(`${context}: expected an object`)
   const row = value as Record<string, unknown>
-  const expiry = optionExpiry(row["expiry"], `${context}.expiry`)
+  const expiry = optionExpiry(row["expiry"] ?? row["expiryTs"], `${context}.expiry`)
   const strike = finiteNumber(row["strike"], `${context}.strike`)
-  const type = optionType(row["type"], `${context}.type`)
+  const type = optionType(row["type"] ?? row["optionType"], `${context}.type`)
   const iv = finiteNumber(row["iv"], `${context}.iv`)
   return {
     expiry,
@@ -289,12 +305,59 @@ function optionQuoteFromUnknown(value: unknown, context: string): OptionQuote {
     ...optionalNumber(row, "openInterest"),
     ...optionalNumber(row, "bid"),
     ...optionalNumber(row, "ask"),
-    ...optionalNumber(row, "theo"),
+    ...optionalNumberWithAlias(row, "theo", "mark"),
     ...optionalNumber(row, "delta"),
     ...optionalNumber(row, "gamma"),
     ...optionalNumber(row, "theta"),
     ...optionalNumber(row, "vega"),
   }
+}
+
+function parseJsonOrJsonl(trimmed: string): unknown {
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    try {
+      return JSON.parse(trimmed) as unknown
+    } catch (err) {
+      if (!trimmed.includes("\n")) throw err
+    }
+  }
+  return trimmed.split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.length > 0 && !line.startsWith("#"))
+    .map(line => JSON.parse(line) as unknown)
+}
+
+function quoteRowsFromUnknown(raw: unknown, source: string): unknown[] {
+  if (Array.isArray(raw)) return raw
+  if (typeof raw !== "object" || raw === null) return [raw]
+  const row = raw as Record<string, unknown>
+  const optionChain = row["optionChain"]
+  if (isObject(optionChain) && Array.isArray(optionChain["quotes"])) return optionChain["quotes"]
+  const chain = row["chain"]
+  if (isObject(chain) && Array.isArray(chain["quotes"])) return chain["quotes"]
+  return [raw]
+}
+
+function sourceSpotFromUnknown(raw: unknown): number | null {
+  if (!isObject(raw)) return null
+  const source = raw["source"]
+  const optionChain = raw["optionChain"]
+  const chain = raw["chain"]
+  return optionalFinite(source, "referenceSpot")
+    ?? optionalFinite(optionChain, "spot")
+    ?? optionalFinite(chain, "spot")
+    ?? null
+}
+
+function sourceLabelFromUnknown(raw: unknown): string | null {
+  if (!isObject(raw)) return null
+  const source = raw["source"]
+  if (isObject(source)) {
+    const venue = typeof source["venueId"] === "string" ? source["venueId"] : null
+    const currency = typeof source["currency"] === "string" ? source["currency"] : null
+    if (venue !== null && currency !== null) return `${venue} ${currency}`
+  }
+  return typeof raw["schema"] === "string" ? raw["schema"] : null
 }
 
 function optionExpiry(value: unknown, context: string): OptionExpiry {
@@ -316,4 +379,19 @@ function finiteNumber(value: unknown, context: string): number {
 function optionalNumber(row: Record<string, unknown>, key: keyof OptionQuote): Partial<OptionQuote> {
   const value = row[key]
   return typeof value === "number" && Number.isFinite(value) ? { [key]: value } : {}
+}
+
+function optionalNumberWithAlias(row: Record<string, unknown>, key: keyof OptionQuote, alias: string): Partial<OptionQuote> {
+  const value = row[key] ?? row[alias]
+  return typeof value === "number" && Number.isFinite(value) ? { [key]: value } : {}
+}
+
+function optionalFinite(value: unknown, key: string): number | null {
+  if (!isObject(value)) return null
+  const raw = value[key]
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : null
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
