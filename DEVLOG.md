@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP196: Options snapshot script renders quote fixtures to PNG
 - CP195: IV raster snapshot script can render Deribit quote fixtures
 - CP194: Source diagnostics staleness checks oldest observed stream
 - CP193: Deribit fixture review loop documented for ivol/options
 - CP192: Options demo can load theta/Deribit bootstrap fixture JSON
-- CP191: IV demo can load theta/Deribit bootstrap fixture JSON
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 196 — Fixture-driven options review snapshots
+
+**Trigger**
+
+The IV raster review script can now render quote fixtures non-interactively, but
+the split options chain still required opening the TUI and pressing `s`. Review
+artifacts should be reproducible from the same fixture file.
+
+**What landed**
+
+- Added `scripts/options-snapshot.ts`.
+- Added `bun run snap:options`.
+- The script requires `TAPE_OPTIONS_QUOTES=<path>` and writes a PNG plus the
+  existing `.options.json` screenshot manifest.
+- The snapshot uses the same fixture loader as `d:ivol`/`d:options`, so theta
+  bootstrap JSON, discovered-chain JSON, arrays, and JSONL rows stay compatible.
+- Added fixture-review docs for `snap:options` and selector env vars.
+
+**Verification**
+
+- In `opentui-tape`: `bun run typecheck` → clean.
+- In `opentui-tape`:
+  `TAPE_OPTIONS_QUOTES=/tmp/theta-deribit-bootstrap-default.json TAPE_OPTIONS_SNAPSHOT_DIR=/tmp/opentui-options-fixture-snap bun run snap:options`
+  → exit `0`; wrote a PNG plus `.options.json` manifest.
+- Added package-script coverage in `tests/recording-pipeline.test.ts`.
 
 ## 2026-05-11 · Checkpoint 195 — Fixture-driven IV raster review snapshots
 

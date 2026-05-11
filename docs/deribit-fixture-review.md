@@ -90,6 +90,22 @@ Useful controls:
 - `s`: save a screenshot.
 - `q`: quit.
 
+## Generate Options Review PNG
+
+```bash
+TAPE_OPTIONS_QUOTES=/tmp/theta-deribit-bootstrap.json \
+TAPE_OPTIONS_SNAPSHOT_DIR=screenshots/options-deribit-review \
+TAPE_OPTIONS_METRIC=iv \
+TAPE_OPTIONS_THEME=surface \
+bun run snap:options
+```
+
+Optional selectors:
+
+- `TAPE_OPTIONS_EXPIRY=<expiry>` chooses a specific expiry.
+- `TAPE_OPTIONS_STRIKE=<strike>` chooses a specific strike.
+- `TAPE_OPTIONS_SENSITIVITY=<n>` narrows or widens the heatmap domain.
+
 ## Current Policy
 
 - Do not commit live Deribit fixtures by default. They are public market data,
