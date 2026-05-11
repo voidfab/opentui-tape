@@ -5,6 +5,7 @@ import { join } from "node:path"
 import {
   bookPathForTickPath,
   findLatestRecordingSession,
+  formatNoRecordingSessionsMessage,
   listRecordingSessions,
   manifestPathForTickPath,
   packageFlatRecordingSession,
@@ -41,6 +42,24 @@ describe("replay file targeting", () => {
       tsIndexPath: "screenshots/tape-DEMO/recording.jsonl.tsidx",
       previewPath: "screenshots/tape-DEMO/preview.png",
     })
+  })
+
+  test("explains empty roots that contain only replay sidecars", () => {
+    const dir = join(tmpRoot, "sidecars-only")
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "recording.book.jsonl"), "{\"ts\":1,\"asks\":[],\"bids\":[]}\n")
+
+    expect(formatNoRecordingSessionsMessage(dir)).toContain("Found sidecar file recording.book.jsonl")
+    expect(formatNoRecordingSessionsMessage(dir)).toContain("recording.tape.json")
+  })
+
+  test("explains incomplete session directories with raw ticks", () => {
+    const dir = join(tmpRoot, "missing-manifest")
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "recording.jsonl"), "{\"symbol\":\"DEMO\",\"ts\":1,\"price\":100}\n")
+
+    expect(formatNoRecordingSessionsMessage(dir)).toContain("recording.jsonl without recording.tape.json")
+    expect(formatNoRecordingSessionsMessage(dir)).toContain("pass the tick JSONL directly")
   })
 
   test("rejects order-book sidecars with a tick/manifest hint", () => {

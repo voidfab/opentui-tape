@@ -146,6 +146,12 @@ export function listRecordingSessions(rootDir: string): RecordingSessionInfo[] {
   return sessions
 }
 
+export function formatNoRecordingSessionsMessage(rootDir: string): string {
+  const hint = replayDirectoryHint(rootDir)
+  return `replay: no recording sessions found under ${rootDir}\n` +
+    `       ${hint ?? "Record one from desk.ts with c, or pass a session directory / manifest / tick JSONL path."}\n`
+}
+
 export function writeRecordingManifest(
   path: string,
   manifest: Omit<RecordingManifest, "kind" | "version">,
@@ -449,6 +455,32 @@ function isDirectory(path: string): boolean {
   } catch {
     return false
   }
+}
+
+function replayDirectoryHint(rootDir: string): string | null {
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(rootDir, { withFileTypes: true })
+  } catch {
+    return null
+  }
+
+  const names = entries.map(entry => entry.name)
+  if (names.includes("recording.jsonl") && !names.includes("recording.tape.json")) {
+    return "Found recording.jsonl without recording.tape.json; pass the tick JSONL directly or finalize/package the session directory."
+  }
+
+  const sidecars = names.filter(name => name.endsWith(".book.jsonl") || name.endsWith(".jsonl.tsidx"))
+  if (sidecars.length > 0) {
+    const example = sidecars[0]!
+    return `Found sidecar file ${example}; pass recording.tape.json, the session directory, or the main tick JSONL instead.`
+  }
+
+  if (names.some(name => name.endsWith(".jsonl")) || names.some(name => name.endsWith(".tape.json"))) {
+    return "Found loose replay files; pass a specific tick JSONL or .tape.json path, or package them into a session directory."
+  }
+
+  return null
 }
 
 function mtimeFor(path: string): number | null {

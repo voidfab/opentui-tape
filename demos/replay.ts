@@ -61,6 +61,7 @@ import {
 } from "./depth-controls.ts"
 import {
   findLatestRecordingSession,
+  formatNoRecordingSessionsMessage,
   listRecordingSessions,
   packageFlatRecordingSession,
   ReplayInputError,
@@ -191,7 +192,7 @@ if (args.list) {
     query: args.search,
   })
   if (sessions.length === 0) {
-    process.stderr.write(`replay: no recording sessions found under ${recordingRoot}\n`)
+    process.stderr.write(formatNoRecordingSessionsMessage(recordingRoot))
     process.exit(2)
   }
   for (const [idx, session] of sessions.slice(0, 10).entries()) {
@@ -231,10 +232,7 @@ const replayPath = args.latest
     : args.path
 
 if (replayPath === null) {
-  process.stderr.write(
-    "replay: no recording sessions found.\n" +
-    "       Record one from desk.ts with c, or pass a session directory / manifest / tick JSONL path.\n",
-  )
+  process.stderr.write(formatNoRecordingSessionsMessage(recordingRoot))
   process.exit(2)
 }
 
@@ -264,7 +262,7 @@ async function pickReplayPath(
   let sessions = filterRecordingSessions(allSessions, { tags, query: currentQuery })
   if (index === "interactive") {
     if (sessions.length === 0) {
-      process.stderr.write(`replay: no recording sessions found under ${rootDir}\n`)
+      process.stderr.write(formatNoRecordingSessionsMessage(rootDir))
       process.exit(2)
     }
     let selectedIndex = 1

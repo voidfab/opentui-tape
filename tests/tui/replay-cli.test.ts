@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -38,6 +38,20 @@ describe("replay CLI guardrails", () => {
     expect(result.stdout).not.toContain("q quit")
     expect(result.stdout).not.toContain("tape ·")
   }, 10_000)
+
+  test("lists sidecar-only roots with actionable manifest/session guidance", async () => {
+    const root = join(tmpRoot, "sidecar-list")
+    mkdirSync(root, { recursive: true })
+    writeFileSync(join(root, "recording.book.jsonl"), `{"ts":1,"bids":[],"asks":[]}\n`)
+
+    const result = await runReplayList(root)
+
+    expect(result.exitCode).toBe(2)
+    expect(result.stderr).toContain("Found sidecar file recording.book.jsonl")
+    expect(result.stderr).toContain("recording.tape.json")
+    expect(result.stderr).toContain("session directory")
+    expect(result.stdout).not.toContain("\x1b[?1049h")
+  }, 10_000)
 })
 
 async function runReplay(path: string): Promise<{
@@ -50,6 +64,27 @@ async function runReplay(path: string): Promise<{
     stdout: "pipe",
     stderr: "pipe",
     env: cleanEnv(),
+  })
+  const timeout = setTimeout(() => proc.kill(), 5_000)
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  clearTimeout(timeout)
+  return { exitCode, stdout, stderr }
+}
+
+async function runReplayList(recordingRoot: string): Promise<{
+  exitCode: number
+  stdout: string
+  stderr: string
+}> {
+  const proc = Bun.spawn(["bun", "demos/replay.ts", "--list"], {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...cleanEnv(), TAPE_SCREENSHOT_DIR: recordingRoot },
   })
   const timeout = setTimeout(() => proc.kill(), 5_000)
   const [stdout, stderr, exitCode] = await Promise.all([

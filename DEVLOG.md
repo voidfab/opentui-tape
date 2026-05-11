@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Replay sidecar UX: consider manifest/session hint in picker/list
-2. Deribit source diagnostics panel screenshot review in real terminal
-3. Start next adapter slice: instrument catalog/options discovery
-4. Docs media: consider per-component GIFs for ivol/options demos
-5. Future: IV contour presets if review wants named styles
+1. Deribit source diagnostics panel screenshot review in real terminal
+2. Start next adapter slice: instrument catalog/options discovery
+3. Docs media: consider per-component GIFs for ivol/options demos
+4. Future: IV contour presets if review wants named styles
+5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP189: Replay list/pick empty roots now explain sidecar mistakes
 - CP188: README demo GIF recording pipeline added for synthetic desk
 - CP187: Deribit demo readiness documented with live smoke evidence
 - CP186: Deribit recording package replays through PTY fixture
 - CP185: Deribit source panel shows stale/error status clearly
-- CP184: Deribit live record smoke produced replayable package
 
 ## Pinned tips (≤5)
 
@@ -72,6 +72,32 @@ workflow for refreshing it.
   → regenerated `docs/media/demo.gif`.
 - In `opentui-tape`: `file docs/media/demo.gif`
   → `GIF image data, version 89a, 1000 x 620`.
+- In `opentui-tape`: `bun run typecheck` → clean.
+
+## 2026-05-11 · Checkpoint 189 — Replay empty-root sidecar guidance
+
+**Trigger**
+
+The direct sidecar path already exits cleanly, but `--list`/`--pick` still gave
+generic "no sessions" guidance when the selected recordings root contained only
+sidecars or an incomplete package. That can happen after a user browses into a
+recording directory and points tooling at the wrong level.
+
+**What landed**
+
+- Added `formatNoRecordingSessionsMessage(...)` in `demos/replay-files.ts`.
+- `demos/replay.ts --list`, `--latest`, and interactive `--pick` now reuse the
+  same richer no-session guidance.
+- Empty roots containing `recording.book.jsonl` or `recording.jsonl.tsidx` now
+  explicitly say those are sidecars and point to `recording.tape.json`, the
+  session directory, or the main tick JSONL.
+- Incomplete session directories with `recording.jsonl` but no manifest now
+  tell the user to pass the tick JSONL directly or finalize/package the session.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/replay-files.test.ts tests/tui/replay-cli.test.ts`
+  → 24 pass, 0 fail, 65 expect() calls.
 - In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 187 — Deribit demo readiness
