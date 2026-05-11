@@ -27,6 +27,30 @@ describe("SourceDiagnosticsPanel visual", () => {
     expect(frame).toMatchSnapshot()
   })
 
+  test("keeps stale health visible for live sources", async () => {
+    const frame = await renderToFrame(42, 1, (ctx, root) => {
+      const panel = new SourceDiagnosticsPanelRenderable(ctx, {
+        width: 42,
+        height: 1,
+        summary: {
+          health: "stale",
+          title: "live",
+          details: null,
+          rows: [
+            { label: "ticks", value: "1", health: "stale" },
+            { label: "books", value: "8", health: "stale" },
+            { label: "age", value: "7s", health: "stale" },
+          ],
+        },
+      })
+      root.add(panel)
+      return panel
+    })
+
+    expect(frame).toContain("live/stale")
+    expect(frame).toMatchSnapshot()
+  })
+
   test("renders error details on second row when available", async () => {
     const frame = await renderToFrame(38, 2, (ctx, root) => {
       const panel = new SourceDiagnosticsPanelRenderable(ctx, {

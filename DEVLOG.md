@@ -13,19 +13,19 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit source diagnostics panel polish in live desk mode
+1. Add recorded Deribit replay review fixture flow
 2. Desk source status screenshot/PTY smoke for Deribit startup
-3. Add recorded Deribit replay review fixture flow
+3. Deribit demo-readiness checklist with exact live commands
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP185: Deribit source panel shows stale/error status clearly
 - CP184: Deribit live record smoke produced replayable package
 - CP183: Desk has non-interactive record-smoke mode
 - CP182: Desk quit while recording now finalizes manifest
 - CP181: Recording manifests persist source/instrument metadata
-- CP180: Replay picker PTY covers paging + movement keys
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,38 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-10 · Checkpoint 185 — Source diagnostics panel polish
+
+**Trigger**
+
+The live Deribit demo needs a footer status that is readable at a glance. The
+first source panel worked, but `src live` could hide stale health during quiet
+periods, and row tokens used whitespace (`t 12`) that was harder to scan beside
+the existing title status format.
+
+**What landed**
+
+- Added pure source-panel formatting helpers so demo chrome text can be tested
+  without rendering a TUI frame.
+- Switched row tokens to explicit key/value labels: `t=12 b=4 age=300ms`.
+- Health now remains visible when it differs from the phase, e.g.
+  `src live/stale · t=1 b=8 age=7s`.
+- Error details are clipped with ASCII `...` before drawing so narrow panels do
+  not smear stale terminal contents.
+- Visual snapshots now cover live, stale, and error panel states.
+
+**Notes**
+
+- The panel remains demo-local. It is still app chrome, not a finance renderable
+  for `src/`; the later theta app / `opentui-aestheta` pass can decide whether
+  this becomes a reusable status component.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/source-diagnostics-panel.test.ts tests/visual/source-diagnostics-panel.visual.test.ts`
+  → 7 pass, 0 fail, 3 snapshots, 11 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 184 — Deribit live record smoke
 

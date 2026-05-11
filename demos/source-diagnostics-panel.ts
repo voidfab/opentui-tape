@@ -45,21 +45,40 @@ export class SourceDiagnosticsPanelRenderable extends Renderable {
 
     buffer.fillRect(this.x, this.y, width, height, this.theme.bg)
     const healthFg = this.healthColor(this.summary.health)
-    const rowText = this.summary.rows
-      .map(row => formatSummaryRow(row.label, row.value))
-      .join(" ")
+    const title = formatPanelTitle(this.summary)
 
     let col = this.x
     const right = this.x + width
     col = drawText(buffer, col, this.y, right, "src ", this.theme.label, this.theme.bg)
-    col = drawText(buffer, col, this.y, right, `${this.summary.title}`, healthFg, this.theme.bg)
-    if (rowText.length > 0) {
+    col = drawText(buffer, col, this.y, right, title, healthFg, this.theme.bg)
+    if (this.summary.rows.length > 0) {
       col = drawText(buffer, col, this.y, right, " · ", this.theme.label, this.theme.bg)
-      drawText(buffer, col, this.y, right, rowText, this.theme.label, this.theme.bg)
+      let first = true
+      for (const row of this.summary.rows) {
+        if (!first) col = drawText(buffer, col, this.y, right, " ", this.theme.label, this.theme.bg)
+        first = false
+        col = drawText(
+          buffer,
+          col,
+          this.y,
+          right,
+          formatSummaryRow(row.label, row.value),
+          this.healthColor(row.health),
+          this.theme.bg,
+        )
+      }
     }
 
     if (height > 1 && this.summary.details !== null) {
-      drawText(buffer, this.x, this.y + 1, right, this.summary.details, this.healthColor("error"), this.theme.bg)
+      drawText(
+        buffer,
+        this.x,
+        this.y + 1,
+        right,
+        truncateText(this.summary.details, width),
+        this.healthColor("error"),
+        this.theme.bg,
+      )
     }
   }
 
@@ -103,9 +122,33 @@ function drawText(
   return x + clipped.length
 }
 
+export function formatSourceDiagnosticsPanelLine(summary: DemoSourceSummary): string {
+  const rows = summary.rows.map(row => formatSummaryRow(row.label, row.value)).join(" ")
+  const title = formatPanelTitle(summary)
+  return rows.length === 0 ? `src ${title}` : `src ${title} · ${rows}`
+}
+
+export function formatSourceDiagnosticsPanelDetail(summary: DemoSourceSummary, width: number): string | null {
+  return summary.details === null ? null : truncateText(summary.details, width)
+}
+
+function formatPanelTitle(summary: DemoSourceSummary): string {
+  if (summary.health === "ok" || summary.health === "idle" || summary.title === summary.health) {
+    return summary.title
+  }
+  return `${summary.title}/${summary.health}`
+}
+
 function formatSummaryRow(label: string, value: string): string {
-  if (label === "ticks") return `t ${value}`
-  if (label === "books") return `b ${value}`
-  if (label === "errors") return `err ${value.replace(" (", "/").replace(")", "")}`
-  return `${label} ${value}`
+  if (label === "ticks") return `t=${value}`
+  if (label === "books") return `b=${value}`
+  if (label === "errors") return `err=${value.replace(" (", "/").replace(")", "")}`
+  return `${label}=${value}`
+}
+
+function truncateText(text: string, width: number): string {
+  if (width <= 0) return ""
+  if (text.length <= width) return text
+  if (width <= 3) return text.slice(0, width)
+  return `${text.slice(0, width - 3)}...`
 }

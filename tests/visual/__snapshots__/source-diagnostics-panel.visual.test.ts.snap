@@ -2,13 +2,19 @@
 
 exports[`SourceDiagnosticsPanel visual renders live source summary compactly 1`] = `
 "
-src live · t 12 b 4 age 300ms             
+src live · t=12 b=4 age=300ms             
+"
+`;
+
+exports[`SourceDiagnosticsPanel visual keeps stale health visible for live sources 1`] = `
+"
+src live/stale · t=1 b=8 age=7s           
 "
 `;
 
 exports[`SourceDiagnosticsPanel visual renders error details on second row when available 1`] = `
 "
-src error · t 3 b 0 err 1/books       
+src error · t=3 b=0 err=1/books       
 book stream disconnected              
 "
 `;
