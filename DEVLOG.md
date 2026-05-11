@@ -16,16 +16,16 @@ hurdles, future ideas, things to keep in mind.
 1. Replay sidecar UX: consider manifest/session hint in picker/list
 2. Deribit source diagnostics panel screenshot review in real terminal
 3. Start next adapter slice: instrument catalog/options discovery
-4. Future: IV contour presets if review wants named styles
-5. Future: IV viewport-fit per-camera padding presets
+4. Docs media: consider per-component GIFs for ivol/options demos
+5. Future: IV contour presets if review wants named styles
 
 ## Recent (≤5)
 
+- CP188: README demo GIF recording pipeline added for synthetic desk
 - CP187: Deribit demo readiness documented with live smoke evidence
 - CP186: Deribit recording package replays through PTY fixture
 - CP185: Deribit source panel shows stale/error status clearly
 - CP184: Deribit live record smoke produced replayable package
-- CP183: Desk has non-interactive record-smoke mode
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,43 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 188 — README demo GIF recorder
+
+**Trigger**
+
+`opentui-aestheta` recently added a programmable VHS-based GIF recording
+pipeline. `opentui-tape` already had `docs/media/demo.gif`, but no repeatable
+workflow for refreshing it.
+
+**What landed**
+
+- Added `recording/demo.tape` for the default synthetic desk demo.
+- Added `recording/record-all.sh` with the same stem-targeting workflow used by
+  `opentui-aestheta`.
+- Added `recording/README.md` documenting the synthetic-only docs-media rule and
+  refresh commands.
+- Added `bun run record` and `bun run record:demo`.
+- Added tests to keep the README tape synthetic-only and pointed at
+  `docs/media/demo.gif`.
+- Regenerated `docs/media/demo.gif` through VHS at `1000x620`.
+
+**Notes**
+
+- This intentionally does not touch Deribit. README media should be refreshable
+  without credentials, network access, or public-market timing variance.
+- Future docs polish can add separate tapes for options/ivol if the README
+  wants more than one hero GIF.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/recording-pipeline.test.ts`
+  → 4 pass, 0 fail, 11 expect() calls.
+- In `opentui-tape`: `bash recording/record-all.sh demo`
+  → regenerated `docs/media/demo.gif`.
+- In `opentui-tape`: `file docs/media/demo.gif`
+  → `GIF image data, version 89a, 1000 x 620`.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-10 · Checkpoint 187 — Deribit demo readiness
 

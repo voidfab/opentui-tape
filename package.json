@@ -66,6 +66,8 @@
     "typecheck": "tsc --noEmit",
     "bench": "bun bench/index.ts",
     "demo": "bun demos/desk.ts",
+    "record": "bash recording/record-all.sh",
+    "record:demo": "vhs recording/demo.tape",
     "d:chart": "bun demos/chart.ts",
     "d:ivol": "bun demos/ivol.ts",
     "d:options": "bun demos/options.ts",

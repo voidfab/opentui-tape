@@ -1,0 +1,36 @@
+import { describe, expect, test } from "bun:test"
+import { readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
+import pkg from "../package.json" with { type: "json" }
+
+const ROOT = new URL("..", import.meta.url).pathname
+
+describe("README recording pipeline", () => {
+  test("package scripts expose the synthetic demo recorder", () => {
+    expect(pkg.scripts.record).toBe("bash recording/record-all.sh")
+    expect(pkg.scripts["record:demo"]).toBe("vhs recording/demo.tape")
+  })
+
+  test("demo tape records the default synthetic demo into docs media", () => {
+    const tape = readFileSync(join(ROOT, "recording/demo.tape"), "utf8")
+
+    expect(tape).toContain("Output docs/media/demo.gif")
+    expect(tape).toContain('Type "bun run demo"')
+    expect(tape).not.toContain("--source=deribit")
+    expect(tape).not.toContain("DERIBIT_")
+    expect(tape).toContain('Type "q"')
+  })
+
+  test("record-all helper can target a single tape by stem", () => {
+    const script = readFileSync(join(ROOT, "recording/record-all.sh"), "utf8")
+
+    expect(script).toContain("recording/${stem}.tape")
+    expect(script).toContain("vhs \"$tape\"")
+    expect(script).toContain("mkdir -p docs/media")
+  })
+
+  test("checked-in README demo GIF is present", () => {
+    const size = statSync(join(ROOT, "docs/media/demo.gif")).size
+    expect(size).toBeGreaterThan(100_000)
+  })
+})
