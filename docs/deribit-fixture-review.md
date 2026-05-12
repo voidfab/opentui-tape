@@ -115,3 +115,5 @@ Optional selectors:
   labeled as a static visual/test fixture.
 - Keep network tests in `tape-sources`; keep render/replay tests in
   `opentui-tape`.
+
+See [Fixture And Review Artifact Policy](fixture-policy.md).

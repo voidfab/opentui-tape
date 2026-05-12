@@ -43,6 +43,17 @@ describe("README recording pipeline", () => {
     expect(script).toContain("mkdir -p docs/media")
   })
 
+  test("fixture policy keeps generated review artefacts out of source control", () => {
+    const gitignore = readFileSync(join(ROOT, ".gitignore"), "utf8")
+    const policy = readFileSync(join(ROOT, "docs/fixture-policy.md"), "utf8")
+
+    expect(gitignore).toContain("screenshots/*")
+    expect(policy).toContain("Do not commit live Deribit fixture data by default")
+    expect(policy).toContain("snap:ivol")
+    expect(policy).toContain("snap:options")
+    expect(policy).toContain("snap:source")
+  })
+
   test("checked-in README demo GIF is present", () => {
     const size = statSync(join(ROOT, "docs/media/demo.gif")).size
     expect(size).toBeGreaterThan(100_000)

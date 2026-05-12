@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Review generated Deribit/source/ivol/options PNGs in real terminal
 2. Docs media: consider Deribit fixture based ivol/options screenshot
-3. Saved sample fixture policy if fixture data becomes worth committing
+3. Future: IV contour presets if review wants named styles
 4. Future: IV contour presets if review wants named styles
 5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP198: Fixture/review artifact policy documented and tested
 - CP197: Source diagnostics review PNG script added
 - CP196: Options snapshot script renders quote fixtures to PNG
 - CP195: IV raster snapshot script can render Deribit quote fixtures
 - CP194: Source diagnostics staleness checks oldest observed stream
-- CP193: Deribit fixture review loop documented for ivol/options
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,28 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 198 — Fixture and review artifact policy
+
+**Trigger**
+
+Deribit/bootstrap fixtures and generated review PNGs are useful, but committing
+live exchange samples by accident would make reviews noisy and brittle.
+
+**What landed**
+
+- Added `docs/fixture-policy.md`.
+- Clarified the difference between committed deterministic fixtures and local
+  review artifacts.
+- Linked the policy from `docs/deribit-fixture-review.md`.
+- Added a test that keeps `screenshots/*` ignored and ensures the policy names
+  the current `snap:*` review artifacts.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/recording-pipeline.test.ts`
+  → 7 pass, 0 fail, 21 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
 
 ## 2026-05-11 · Checkpoint 197 — Source diagnostics review snapshots
 
