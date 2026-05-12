@@ -75,6 +75,7 @@
     "snap:ivol": "bun scripts/ivol-raster-snapshots.ts",
     "snap:options": "bun scripts/options-snapshot.ts",
     "snap:source": "bun scripts/source-diagnostics-snapshot.ts",
+    "snap:review": "bun scripts/review-snapshot-suite.ts",
     "adhoc:ivol-cameras": "TAPE_IVOL_CAMERAS=all TAPE_IVOL_RASTER_MESH=false TAPE_IVOL_RASTER_CONTOURS=false bun scripts/ivol-raster-snapshots.ts",
     "clean": "rm -rf dist"
   },

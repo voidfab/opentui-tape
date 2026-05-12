@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP199: Review snapshot bundle runs source/ivol/options from one fixture
 - CP198: Fixture/review artifact policy documented and tested
 - CP197: Source diagnostics review PNG script added
 - CP196: Options snapshot script renders quote fixtures to PNG
 - CP195: IV raster snapshot script can render Deribit quote fixtures
-- CP194: Source diagnostics staleness checks oldest observed stream
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,32 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 199 — Bundled Deribit review snapshots
+
+**Trigger**
+
+After adding separate source, IV, and options snapshot scripts, the review loop
+still required multiple commands and repeated fixture paths.
+
+**What landed**
+
+- Added `scripts/review-snapshot-suite.ts`.
+- Added `bun run snap:review`.
+- The suite requires `TAPE_REVIEW_QUOTES=<path>` and runs:
+  - `snap:source` into `<out>/source`
+  - `snap:ivol` into `<out>/ivol`
+  - `snap:options` into `<out>/options`
+- Added package-script/test coverage and docs in the fixture review guide.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/recording-pipeline.test.ts`
+  → 8 pass, 0 fail, 26 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
+- In `opentui-tape`:
+  `TAPE_REVIEW_QUOTES=/tmp/theta-deribit-bootstrap-default.json TAPE_REVIEW_SNAPSHOT_DIR=/tmp/opentui-review-suite bun run snap:review`
+  → exit `0`; wrote source, IV, and options review artifacts.
 
 ## 2026-05-11 · Checkpoint 198 — Fixture and review artifact policy
 

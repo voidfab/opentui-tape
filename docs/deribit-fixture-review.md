@@ -106,6 +106,18 @@ Optional selectors:
 - `TAPE_OPTIONS_STRIKE=<strike>` chooses a specific strike.
 - `TAPE_OPTIONS_SENSITIVITY=<n>` narrows or widens the heatmap domain.
 
+## Generate The Review Bundle
+
+To refresh source diagnostics, IV raster, and options PNGs together:
+
+```bash
+TAPE_REVIEW_QUOTES=/tmp/theta-deribit-bootstrap.json \
+TAPE_REVIEW_SNAPSHOT_DIR=screenshots/deribit-review \
+bun run snap:review
+```
+
+Set `TAPE_REVIEW_IVOL_CAMERAS=all` when camera comparison is the focus.
+
 ## Current Policy
 
 - Do not commit live Deribit fixtures by default. They are public market data,

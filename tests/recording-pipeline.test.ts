@@ -15,6 +15,7 @@ describe("README recording pipeline", () => {
     expect(pkg.scripts["snap:ivol"]).toBe("bun scripts/ivol-raster-snapshots.ts")
     expect(pkg.scripts["snap:options"]).toBe("bun scripts/options-snapshot.ts")
     expect(pkg.scripts["snap:source"]).toBe("bun scripts/source-diagnostics-snapshot.ts")
+    expect(pkg.scripts["snap:review"]).toBe("bun scripts/review-snapshot-suite.ts")
   })
 
   test("demo tape records the default synthetic demo into docs media", () => {
@@ -52,6 +53,15 @@ describe("README recording pipeline", () => {
     expect(policy).toContain("snap:ivol")
     expect(policy).toContain("snap:options")
     expect(policy).toContain("snap:source")
+  })
+
+  test("review snapshot suite wires the three review renderers", () => {
+    const script = readFileSync(join(ROOT, "scripts/review-snapshot-suite.ts"), "utf8")
+
+    expect(script).toContain("TAPE_REVIEW_QUOTES")
+    expect(script).toContain("scripts/source-diagnostics-snapshot.ts")
+    expect(script).toContain("scripts/ivol-raster-snapshots.ts")
+    expect(script).toContain("scripts/options-snapshot.ts")
   })
 
   test("checked-in README demo GIF is present", () => {
