@@ -14,6 +14,7 @@ describe("README recording pipeline", () => {
   test("package scripts expose deterministic review snapshot helpers", () => {
     expect(pkg.scripts["snap:ivol"]).toBe("bun scripts/ivol-raster-snapshots.ts")
     expect(pkg.scripts["snap:options"]).toBe("bun scripts/options-snapshot.ts")
+    expect(pkg.scripts["snap:source"]).toBe("bun scripts/source-diagnostics-snapshot.ts")
   })
 
   test("demo tape records the default synthetic demo into docs media", () => {

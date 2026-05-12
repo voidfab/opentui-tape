@@ -40,6 +40,12 @@ Useful hotkeys while reviewing:
 The Deribit footer status should show live source health, tick/book counts, age,
 and stale/error state when relevant.
 
+For deterministic review PNGs of those footer states:
+
+```bash
+bun run snap:source
+```
+
 ## Non-Interactive Smoke
 
 Use this when you want to prove the live path records and finalizes without

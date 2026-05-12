@@ -13,7 +13,7 @@ hurdles, future ideas, things to keep in mind.
 
 ## Next (≤5)
 
-1. Deribit source diagnostics panel screenshot review in real terminal
+1. Review generated Deribit/source/ivol/options PNGs in real terminal
 2. Docs media: consider Deribit fixture based ivol/options screenshot
 3. Saved sample fixture policy if fixture data becomes worth committing
 4. Future: IV contour presets if review wants named styles
@@ -21,11 +21,11 @@ hurdles, future ideas, things to keep in mind.
 
 ## Recent (≤5)
 
+- CP197: Source diagnostics review PNG script added
 - CP196: Options snapshot script renders quote fixtures to PNG
 - CP195: IV raster snapshot script can render Deribit quote fixtures
 - CP194: Source diagnostics staleness checks oldest observed stream
 - CP193: Deribit fixture review loop documented for ivol/options
-- CP192: Options demo can load theta/Deribit bootstrap fixture JSON
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-11 · Checkpoint 197 — Source diagnostics review snapshots
+
+**Trigger**
+
+The Deribit source diagnostics panel needed a repeatable visual review path for
+live/stale/error footer states. Waiting on live Deribit timing is too noisy for
+basic panel review.
+
+**What landed**
+
+- Added `scripts/source-diagnostics-snapshot.ts`.
+- Added `bun run snap:source`.
+- The script writes live, stale, and error source diagnostics PNGs plus a small
+  `manifest.source-diagnostics.json`.
+- Added package-script coverage and a note in `docs/deribit-demo.md`.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/recording-pipeline.test.ts`
+  → 6 pass, 0 fail, 16 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
+- In `opentui-tape`:
+  `TAPE_SOURCE_SNAPSHOT_DIR=/tmp/opentui-source-snap bun run snap:source`
+  → exit `0`; wrote live/stale/error PNGs plus manifest.
 
 ## 2026-05-11 · Checkpoint 196 — Fixture-driven options review snapshots
 
