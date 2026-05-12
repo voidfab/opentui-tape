@@ -15,17 +15,17 @@ hurdles, future ideas, things to keep in mind.
 
 1. Review generated Deribit/source/ivol/options PNGs in real terminal
 2. Docs media: consider Deribit fixture based ivol/options screenshot
-3. Future: IV contour presets if review wants named styles
-4. Future: IV viewport-fit per-camera padding presets
-5. Future: app-side source picker/prototype
+3. Future: app-side source picker/prototype
+4. Future: IV contour presets if review wants named styles
+5. Future: IV viewport-fit per-camera padding presets
 
 ## Recent (≤5)
 
+- CP201: Handoff doc captures Deribit review state and next steps
 - CP199: Review snapshot bundle runs source/ivol/options from one fixture
 - CP198: Fixture/review artifact policy documented and tested
 - CP197: Source diagnostics review PNG script added
 - CP196: Options snapshot script renders quote fixtures to PNG
-- CP195: IV raster snapshot script can render Deribit quote fixtures
 
 ## Pinned tips (≤5)
 
@@ -36,6 +36,31 @@ hurdles, future ideas, things to keep in mind.
 - All synthetic / replay streams MUST be seedable — no `Math.random` in the library or demo.
 
 ---
+
+## 2026-05-12 · Checkpoint 201 — Handoff package
+
+**Trigger**
+
+The Deribit review path now spans docs, demo loaders, snapshot scripts, and a
+sibling `tape-sources` fixture generator. The next phase needs a single
+handoff entrypoint so a future agent can resume without rediscovering the
+package boundary.
+
+**What landed**
+
+- Added `docs/handoff-2026-05-12.md`.
+- Captured current state, repo boundaries, regeneration commands, verification
+  baseline, decision points, known risks, and a copyable post-compaction prompt.
+- Added an inline boundary note to `scripts/review-snapshot-suite.ts`.
+- Trimmed the DEVLOG header so app-side source picker/prototype remains visible.
+
+**Verification**
+
+- In `opentui-tape`: `bun test tests/recording-pipeline.test.ts`
+  → 8 pass, 0 fail, 26 expect() calls.
+- In `opentui-tape`: `bun run typecheck` → clean.
+- Handoff references checked with `rg` for `handoff-2026-05-12`,
+  `TAPE_REVIEW_QUOTES`, and source-boundary notes.
 
 ## 2026-05-11 · Checkpoint 199 — Bundled Deribit review snapshots
 

@@ -37,6 +37,8 @@ const jobs: Array<{ readonly name: string, readonly script: string, readonly env
 
 for (const job of jobs) {
   console.log(`\n# ${job.name}`)
+  // Keep this suite file-oriented: tape-sources owns live exchange access;
+  // opentui-tape only consumes the already-written fixture artifact.
   const result = Bun.spawnSync({
     cmd: [process.execPath, job.script],
     env: { ...process.env, ...job.env },
@@ -49,4 +51,3 @@ for (const job of jobs) {
 }
 
 console.log(`\nreview snapshots: ${OUT_DIR}`)
-
