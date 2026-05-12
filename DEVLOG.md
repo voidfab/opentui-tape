@@ -16,8 +16,8 @@ hurdles, future ideas, things to keep in mind.
 1. Review generated Deribit/source/ivol/options PNGs in real terminal
 2. Docs media: consider Deribit fixture based ivol/options screenshot
 3. Future: IV contour presets if review wants named styles
-4. Future: IV contour presets if review wants named styles
-5. Future: IV viewport-fit per-camera padding presets
+4. Future: IV viewport-fit per-camera padding presets
+5. Future: app-side source picker/prototype
 
 ## Recent (≤5)
 
